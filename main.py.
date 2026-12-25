@@ -1,0 +1,167 @@
+
+import os
+import sqlite3
+from datetime import datetime
+from fastapi import FastAPI, HTTPException, Header
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+from google import genai
+
+app = FastAPI(title="NEXORA CORE")
+
+API_KEY = os.getenv("GEMINI_API_KEY")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
+
+db = sqlite3.connect("nexora.db", check_same_thread=False)
+db.execute("""
+CREATE TABLE IF NOT EXISTS knowledge (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question TEXT,
+    answer TEXT
+)
+""")
+db.execute("""
+CREATE TABLE IF NOT EXISTS history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question TEXT,
+    answer TEXT,
+    created_at TEXT
+)
+""")
+db.commit()
+
+class ChatRequest(BaseModel):
+    message: str
+
+class Lesson(BaseModel):
+    question: str
+    answer: str
+
+def admin_check(password):
+    if not ADMIN_PASSWORD or password != ADMIN_PASSWORD:
+        raise HTTPException(403, "Acesso negado")
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return """
+    <html>
+    <head><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NEXORA CORE</title>
+    <style>
+    body{background:#080808;color:white;font-family:Arial;
+    max-width:700px;margin:35px auto;padding:20px}
+    h1{letter-spacing:5px}
+    input,button{padding:14px;margin:6px 0;width:100%;
+    box-sizing:border-box;background:#171717;color:white;
+    border:1px solid #555;border-radius:8px}
+    button{background:white;color:black;font-weight:bold}
+    #result{white-space:pre-wrap;background:#171717;
+    padding:15px;border-radius:8px;min-height:100px}
+    </style></head>
+    <body>
+    <h1>NEXORA CORE</h1>
+    <p>Sua inteligência artificial.</p>
+    <input id="message" placeholder="Digite sua mensagem">
+    <button onclick="send()">ENVIAR</button>
+    <h3>Resposta</h3><div id="result"></div>
+    <script>
+    async function send(){
+      let m=document.getElementById('message').value;
+      let r=document.getElementById('result');
+      r.innerText='Pensando...';
+      try{
+        let response=await fetch('/chat',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({message:m})
+        });
+        let data=await response.json();
+        r.innerText=data.answer||data.detail;
+      }catch(e){r.innerText='Erro de conexão.'}
+    }
+    </script>
+    </body></html>
+    """
+
+@app.post("/chat")
+def chat(data: ChatRequest):
+    if not API_KEY:
+        raise HTTPException(503, "Configure a chave Gemini no servidor.")
+
+    client = genai.Client(api_key=API_KEY)
+
+    rows = db.execute(
+        "SELECT question, answer FROM knowledge"
+    ).fetchall()
+
+    context = "\n".join(
+        f"Pergunta: {q}\nResposta: {a}" for q, a in rows
+    )
+
+    prompt = f"""
+Você é a NEXORA CORE, uma IA útil e inteligente.
+Responda em português brasileiro.
+Use os conhecimentos cadastrados quando forem relevantes.
+
+CONHECIMENTOS:
+{context}
+
+USUÁRIO:
+{data.message}
+"""
+
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt
+    )
+
+    answer = response.text or "Não consegui responder."
+
+    db.execute(
+        "INSERT INTO history(question,answer,created_at) VALUES(?,?,?)",
+        (data.message, answer, datetime.now().isoformat())
+    )
+    db.commit()
+
+    return {"answer": answer}
+
+@app.post("/training/add")
+def add_lesson(data: Lesson, x_admin_password: str = Header()):
+    admin_check(x_admin_password)
+
+    db.execute(
+        "INSERT INTO knowledge(question,answer) VALUES(?,?)",
+        (data.question, data.answer)
+    )
+    db.commit()
+
+    return {"message": "Conhecimento cadastrado!"}
+
+@app.get("/training/knowledge")
+def list_knowledge(x_admin_password: str = Header()):
+    admin_check(x_admin_password)
+
+    rows = db.execute(
+        "SELECT id,question,answer FROM knowledge"
+    ).fetchall()
+
+    return {"knowledge": rows}
+
+@app.delete("/training/knowledge/{lesson_id}")
+def delete_lesson(lesson_id: int, x_admin_password: str = Header()):
+    admin_check(x_admin_password)
+
+    db.execute("DELETE FROM knowledge WHERE id=?", (lesson_id,))
+    db.commit()
+
+    return {"message": "Conhecimento removido!"}
+
+@app.get("/history")
+def history(x_admin_password: str = Header()):
+    admin_check(x_admin_password)
+
+    rows = db.execute(
+        "SELECT question,answer,created_at FROM history ORDER BY id DESC"
+    ).fetchall()
+
+    return {"history": rows}
