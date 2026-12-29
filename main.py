@@ -104,8 +104,8 @@ def now_iso():
 
 def format_recent_history(rows):
     """Format a short, account-scoped conversation window for the AI prompt."""
-    return "\\n".join(
-        f"Usuário: {row['question']}\\nNEXORA: {row['answer']}"
+    return chr(10).join(
+        f"Usuário: {row['question']}{chr(10)}NEXORA: {row['answer']}"
         for row in reversed(rows)
     )
 
