@@ -1,3 +1,4 @@
+import logging
 import os
 import sqlite3
 from datetime import datetime, timezone
@@ -13,7 +14,7 @@ from nexora_projects import router as projects_router, WebProjectRequest, create
 from nexora_evolution import router as evolution_router, assess_upgrade
 from nexora_terminal import router as terminal_router
 from nexora_accounts import router as accounts_router, current_user
-from nexora_operations import router as operations_router
+from nexora_operations import router as operations_router, create_startup_backup
 
 try:
     from google import genai
@@ -88,6 +89,10 @@ def init_db():
 
 
 init_db()
+try:
+    create_startup_backup()
+except Exception:
+    logging.exception("NEXORA: backup automático de inicialização falhou; confira o volume persistente.")
 
 
 class ChatRequest(BaseModel):
