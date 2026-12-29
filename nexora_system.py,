@@ -1,0 +1,76 @@
+import importlib
+from datetime import datetime
+
+MODULES = {
+    "UPDATE": "nexora_update",
+    "BUILDER": "nexora_builder",
+    "TRAINING LAB": "nexora_training",
+    "STUDIO": "nexora_studio",
+    "CHAT": "nexora_chat",
+}
+
+
+def load_modules():
+    loaded = {}
+    errors = {}
+
+    for name, module_name in MODULES.items():
+        try:
+            loaded[name] = importlib.import_module(module_name)
+        except Exception as error:
+            errors[name] = str(error)
+
+    return loaded, errors
+
+
+def get_status():
+    loaded, errors = load_modules()
+
+    systems = {}
+
+    for name, module in loaded.items():
+        try:
+            systems[name] = module.status()
+        except Exception as error:
+            systems[name] = {
+                "status": "Erro",
+                "mensagem": str(error)
+            }
+
+    return {
+        "nome": "NEXORA CORE",
+        "status": "Online" if loaded else "Aguardando módulos",
+        "versao": "2.0.0",
+        "data": datetime.now().isoformat(),
+        "modulos_carregados": len(loaded),
+        "total_modulos": len(MODULES),
+        "modulos": systems,
+        "erros": errors
+    }
+
+
+def get_module(name):
+    loaded, errors = load_modules()
+
+    if name not in MODULES:
+        raise ValueError("Módulo não encontrado.")
+
+    if name not in loaded:
+        raise RuntimeError(
+            errors.get(name, "Não foi possível carregar o módulo.")
+        )
+
+    return loaded[name]
+
+
+def system_report():
+    result = get_status()
+
+    return {
+        "sistema": result["nome"],
+        "versao": result["versao"],
+        "modulos": result["modulos_carregados"],
+        "total": result["total_modulos"],
+        "status": result["status"],
+        "erros": result["erros"]
+    }
