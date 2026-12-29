@@ -489,6 +489,10 @@ def download_game(slug: str, request: Request):
 @router.post("/games/build-apk/{slug}")
 def build_android_apk(slug: str, request: Request):
     user = current_user(request)
+    with connect() as db:
+        owned = db.execute("SELECT 1 FROM projects WHERE user_id = ? AND name = ? AND project_type = 'game'", (user["id"], safe_slug(slug))).fetchone()
+    if owned is None:
+        raise HTTPException(status_code=404, detail="Projeto não encontrado na sua conta.")
     token = os.getenv("NEXORA_GITHUB_TOKEN", "").strip()
     repo = os.getenv("NEXORA_GITHUB_REPO", "").strip()
     if not token or not repo or "/" not in repo:
