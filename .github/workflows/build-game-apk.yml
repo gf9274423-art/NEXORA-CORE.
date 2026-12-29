@@ -74,6 +74,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nexora-android-apk
-          path: ${{ inputs.project_path }}/build/nexora-debug.apk
+          path: ${{ inputs.project_path || 'nexora_projects/games/ci_smoke_test' }}/build/nexora-debug.apk
           if-no-files-found: error
           retention-days: 14
