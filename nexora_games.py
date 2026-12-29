@@ -109,9 +109,28 @@ def make_design(data):
         },
     }
     profile = genre_profiles.get(data.genre, genre_profiles["aventura"])
+    goal_profiles = {
+        "corrida": ("Pontos de controle", "#ffd166", "touch"),
+        "mundo aberto": ("Marcos descobertos", "#5eead4", "touch"),
+        "rpg": ("Fragmentos mágicos", "#a78bfa", "touch"),
+        "tiro": ("Alvos de treino", "#ff6b6b", "tap"),
+        "terror": ("Chaves da saída", "#f4d35e", "touch"),
+        "sobrevivência": ("Suprimentos", "#90be6d", "touch"),
+        "aventura": ("Cristais", "#55d6ff", "touch"),
+        "simulador": ("Atividades concluídas", "#f4a261", "touch"),
+        "estratégia": ("Zonas controladas", "#e9c46a", "touch"),
+        "plataforma": ("Marcos de fase", "#c77dff", "touch"),
+        "esportes": ("Bolas coletadas", "#fca311", "touch"),
+        "puzzle": ("Peças do enigma", "#80ed99", "touch"),
+    }
+    goal_label, goal_color, goal_interaction = goal_profiles.get(data.genre, goal_profiles["aventura"])
     design = {
         "title": data.title, "genre": data.genre,
         **profile,
+        "goal_label": goal_label,
+        "goal_color": goal_color,
+        "goal_interaction": goal_interaction,
+        "goal_count": 5,
         "world_size": 100,
         "quality_profile": "high_mobile",
         "performance_profile": "balanced",
@@ -180,6 +199,8 @@ MAIN_SCRIPT = r'''extends Node3D
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 var design: Dictionary = {}
 var collected := 0
+var goal_label := "Cristais"
+var goal_interaction := "touch"
 var score_label: Label
 var win_label: Label
 
@@ -187,6 +208,8 @@ func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
     if file:
         design = JSON.parse_string(file.get_as_text()) as Dictionary
+    goal_label = str(design.get("goal_label", "Cristais"))
+    goal_interaction = str(design.get("goal_interaction", "touch"))
     _build_world()
     _spawn_player()
     _build_hud()
@@ -268,15 +291,16 @@ func _build_world() -> void:
         block.position = Vector3(rng.randf_range(-size * 0.42, size * 0.42), sy / 2.0, rng.randf_range(-size * 0.42, size * 0.42))
         add_child(block)
 
-    for i in range(5):
+    for i in range(int(design.get("goal_count", 5))):
         var pickup := Area3D.new()
-        pickup.name = "Crystal_%d" % i
+        pickup.name = "Goal_%d" % i
         var marker := MeshInstance3D.new()
         var orb := SphereMesh.new()
         orb.radius = 0.65
         orb.height = 1.3
         marker.mesh = orb
-        marker.material_override = _material(Color(0.1, 0.85, 1.0), 0.25)
+        var goal_tint := Color.from_string(str(design.get("goal_color", "#55d6ff")), Color.CYAN)
+        marker.material_override = _material(goal_tint, 0.25)
         pickup.add_child(marker)
         var pickup_shape := CollisionShape3D.new()
         var sphere := SphereShape3D.new()
@@ -284,7 +308,8 @@ func _build_world() -> void:
         pickup_shape.shape = sphere
         pickup.add_child(pickup_shape)
         pickup.position = Vector3(-18 + i * 9, 1.4, -12)
-        pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
+        if goal_interaction == "touch":
+            pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
         add_child(pickup)
 
 func _spawn_player() -> void:
@@ -312,23 +337,50 @@ func _build_hud() -> void:
     objective.text = str(design.get("objective", "Explore o mundo"))
     column.add_child(objective)
     score_label = Label.new()
-    score_label.text = "Cristais: 0/5"
+    score_label.text = goal_label + ": 0/" + str(int(design.get("goal_count", 5)))
     column.add_child(score_label)
     var hint := Label.new()
-    hint.text = "Toque e arraste: lado esquerdo move, direito olha"
+    hint.text = "Toque nos alvos para disparar" if goal_interaction == "tap" else "Toque e arraste: lado esquerdo move, direito olha"
     column.add_child(hint)
     win_label = Label.new()
     win_label.text = ""
     win_label.add_theme_font_size_override("font_size", 24)
     column.add_child(win_label)
 
+func _unhandled_input(event: InputEvent) -> void:
+    var pressed := false
+    var point := Vector2.ZERO
+    if event is InputEventScreenTouch and event.pressed:
+        pressed = true
+        point = event.position
+    elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+        pressed = true
+        point = event.position
+    if not pressed or goal_interaction != "tap":
+        return
+    var active_camera := get_viewport().get_camera_3d()
+    if active_camera == null:
+        return
+    var origin := active_camera.project_ray_origin(point)
+    var query := PhysicsRayQueryParameters3D.create(origin, origin + active_camera.project_ray_normal(point) * 100.0)
+    query.collide_with_areas = true
+    var hit := get_world_3d().direct_space_state.intersect_ray(query)
+    var collider = hit.get("collider")
+    if collider is Area3D and str(collider.name).begins_with("Goal_"):
+        _collect_goal(collider)
+
 func _on_pickup_body_entered(body: Node3D, pickup: Area3D) -> void:
-    if body.name != "Player":
+    if body.name == "Player":
+        _collect_goal(pickup)
+
+func _collect_goal(pickup: Area3D) -> void:
+    if not is_instance_valid(pickup):
         return
     collected += 1
     pickup.queue_free()
-    score_label.text = "Cristais: %d/5" % collected
-    if collected >= 5:
+    var total := int(design.get("goal_count", 5))
+    score_label.text = goal_label + ": %d/%d" % [collected, total]
+    if collected >= total:
         win_label.text = "OBJETIVO CONCLUÍDO!"
 '''
 
