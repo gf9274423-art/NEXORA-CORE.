@@ -56,9 +56,9 @@ def test_game_contains_collectible_goal_and_victory_condition(tmp_path, monkeypa
     result = nexora_games.create_game(GameRequest(title='Ilha Jogável', description='Explore uma ilha e encontre itens', genre='aventura'))
     main_script = (tmp_path / result['game'] / 'scripts' / 'main.gd').read_text(encoding='utf-8')
     assert 'Area3D.new()' in main_script
-    assert 'Cristais: %d/5' in main_script
+    assert 'goal_label + ": 0/"' in main_script
     assert 'OBJETIVO CONCLUÍDO!' in main_script
-    assert 'Coleta de 5 cristais com colisão e condição de vitória' in result['design']['implemented_features']
+    assert 'Objetivos específicos por gênero com condição de vitória' in result['design']['implemented_features']
 
 def test_anime_site_has_search_filters_details_and_saved_list(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
@@ -98,3 +98,29 @@ def test_task_app_persists_tasks_locally(tmp_path, monkeypatch):
 
 def test_chat_detects_natural_site_request():
     assert main.detect_project_request("Faz um site de ver anime") == ("site", "site")
+
+def test_shooter_game_has_tap_to_shoot_targets():
+    design = nexora_games.make_design(GameRequest(
+        title="Treino", description="Treine sua mira tocando nos alvos", genre="tiro"))
+    assert design["goal_label"] == "Alvos de treino"
+    assert design["goal_interaction"] == "tap"
+    assert "Objetivos específicos por gênero com condição de vitória" in design["implemented_features"]
+    assert "collide_with_areas = true" in nexora_games.MAIN_SCRIPT
+    assert "Toque nos alvos para disparar" in nexora_games.MAIN_SCRIPT
+
+
+def test_rpg_game_has_rpg_specific_goal():
+    design = nexora_games.make_design(GameRequest(
+        title="Reino", description="Explore e colete itens", genre="rpg"))
+    assert design["goal_label"] == "Fragmentos mágicos"
+    assert design["goal_interaction"] == "touch"
+
+def test_generated_project_title_and_page_follow_user_brief(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
+    title = nexora_projects.suggest_project_title("Faz um site de ver anime", "site")
+    assert title == "Anime NEXORA"
+    result = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
+        title=title, description="Faz um site de ver anime com pesquisa", kind="site"))
+    page = (tmp_path / result["project"] / "index.html").read_text(encoding="utf-8")
+    assert "Pedido original" in page
+    assert "Faz um site de ver anime com pesquisa" in page

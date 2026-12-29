@@ -175,3 +175,16 @@ def test_web_project_download_requires_login(monkeypatch, tmp_path):
         title='Privado', description='Um site privado de demonstração', kind='site'))
     response = TestClient(main.app).get(created['download_url'])
     assert response.status_code == 401
+
+def test_positive_feedback_is_counted_as_learning_example():
+    client = TestClient(main.app)
+    client.post('/auth/register', json={'email': 'positivo@nexora.dev', 'password': 'senha-positiva-123'})
+    saved = client.post('/learning/feedback', json={
+        'question': 'Crie uma página de tarefas',
+        'answer': 'A página tem cadastro e conclusão de tarefas.',
+        'rating': 'good',
+        'correction': ''
+    })
+    assert saved.status_code == 200
+    status = client.get('/learning/status').json()
+    assert status['positive_examples'] == 1
