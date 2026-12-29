@@ -171,7 +171,8 @@ def create_web_project(data: WebProjectRequest):
             if path.is_file():
                 z.write(path, path.relative_to(folder))
     return {"success": True, "project": slug, "kind": data.kind, "template": template,
-            "features": features, "files": files, "download_url": f"/projects/download/{slug}"}
+            "features": features, "files": files, "download_url": f"/projects/download/{slug}",
+            "preview_url": f"/projects/preview/{slug}"}
 
 @router.post("/projects/create")
 def generate_web_project(data: WebProjectRequest, request: Request):
@@ -185,6 +186,19 @@ def generate_web_project(data: WebProjectRequest, request: Request):
         return result
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Não foi possível criar o projeto web.") from exc
+
+@router.get("/projects/preview/{slug}")
+def preview_web_project(slug: str, request: Request):
+    user = current_user(request)
+    if not re.fullmatch(r"[a-z0-9_-]{1,60}", slug):
+        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
+    with connect() as db:
+        owned = db.execute("SELECT 1 FROM projects WHERE user_id=? AND name=? AND project_type IN ('site','app')",
+                           (user["id"], slug)).fetchone()
+    page = PROJECTS_DIR / slug / "index.html"
+    if owned is None or not page.is_file():
+        raise HTTPException(status_code=404, detail="Projeto não encontrado na sua conta.")
+    return FileResponse(page, media_type="text/html")
 
 @router.get("/projects/download/{slug}")
 def download_web_project(slug: str, request: Request):
