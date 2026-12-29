@@ -415,7 +415,8 @@ function addFeedbackControls(container, question, answer){
  area.append(good,bad,correction,save,status);container.append(area);
 }
 
-$('message').addEventListener('focus',()=>setTimeout(()=>$('chatForm').scrollIntoView({block:'nearest',behavior:'smooth'}),250));\n$('chatForm').addEventListener('submit',async e=>{
+$('message').addEventListener('focus',()=>setTimeout(()=>$('chatForm').scrollIntoView({block:'nearest',behavior:'smooth'}),250));
+$('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();const value=$('message').value.trim();if(!value)return;
  bubble(value,'user');$('message').value='';$('send').disabled=true;$('send').textContent='...';$('chatStatus').textContent='NEXORA está pensando...';
  const pending=bubble('Analisando o pedido e preparando a resposta/projeto...','ai');
