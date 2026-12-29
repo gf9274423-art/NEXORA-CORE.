@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -12,6 +12,7 @@ from nexora_games import router as games_router, GameRequest, create_game
 from nexora_projects import router as projects_router, WebProjectRequest, create_web_project
 from nexora_evolution import router as evolution_router, assess_upgrade
 from nexora_terminal import router as terminal_router
+from nexora_accounts import router as accounts_router, current_user
 
 try:
     from google import genai
@@ -29,6 +30,7 @@ app.include_router(games_router)
 app.include_router(projects_router)
 app.include_router(evolution_router)
 app.include_router(terminal_router)
+app.include_router(accounts_router)
 
 
 def db_connect():
@@ -56,6 +58,12 @@ def init_db():
                     created_at TEXT NOT NULL
                 )
             """)
+            history_columns = {row["name"] for row in db.execute("PRAGMA table_info(history)").fetchall()}
+            if "user_id" not in history_columns:
+                db.execute("ALTER TABLE history ADD COLUMN user_id INTEGER REFERENCES users(id)")
+            knowledge_columns = {row["name"] for row in db.execute("PRAGMA table_info(knowledge)").fetchall()}
+            if "user_id" not in knowledge_columns:
+                db.execute("ALTER TABLE knowledge ADD COLUMN user_id INTEGER REFERENCES users(id)")
             db.execute("""
                 CREATE TABLE IF NOT EXISTS learning_feedback (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -66,6 +74,9 @@ def init_db():
                     created_at TEXT NOT NULL
                 )
             """)
+            feedback_columns = {row["name"] for row in db.execute("PRAGMA table_info(learning_feedback)").fetchall()}
+            if "user_id" not in feedback_columns:
+                db.execute("ALTER TABLE learning_feedback ADD COLUMN user_id INTEGER REFERENCES users(id)")
 
 
 init_db()
@@ -132,7 +143,8 @@ def detect_project_request(message: str):
 
 
 @app.post("/chat")
-def chat(data: ChatRequest):
+def chat(data: ChatRequest, request: Request):
+    user = current_user(request)
     if any(term in data.message.lower() for term in ("melhore a ia", "melhore a qualidade", "aumente o fps", "deixe a ia mais inteligente", "evolua a nexora", "melhore os jogos", "otimize os jogos")):
         plan = assess_upgrade(data.message)
         supported = ", ".join(plan["supported_now"]) or "Nenhuma capacidade avançada disponível ainda"
@@ -140,7 +152,7 @@ def chat(data: ChatRequest):
         answer = f"Analisei o pedido. Já posso usar: {supported}. Ainda falta: {missing}. Melhorias seguras compatíveis são aplicadas ao gerar o próximo projeto. Mudanças no código da própria NEXORA precisam de revisão e testes antes de entrar em produção."
         with DB_LOCK:
             with db_connect() as db:
-                db.execute("INSERT INTO history(question, answer, created_at) VALUES (?, ?, ?)", (data.message, answer, now_iso()))
+                db.execute("INSERT INTO history(user_id, question, answer, created_at) VALUES (?, ?, ?, ?)", (user["id"], data.message, answer, now_iso()))
         return {"answer": answer, "evolution": plan}
 
     project_intent = detect_project_request(data.message)
@@ -173,8 +185,12 @@ def chat(data: ChatRequest):
         with DB_LOCK:
             with db_connect() as db:
                 db.execute(
-                    "INSERT INTO history(question, answer, created_at) VALUES (?, ?, ?)",
-                    (data.message, answer, now_iso())
+                    "INSERT INTO history(user_id, question, answer, created_at) VALUES (?, ?, ?, ?)",
+                    (user["id"], data.message, answer, now_iso())
+                )
+                db.execute(
+                    "INSERT INTO projects(user_id, name, project_type, download_url, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (user["id"], project["name"], project["type"], project["download_url"], now_iso())
                 )
         return {"answer": answer, "project": project}
 
@@ -186,10 +202,10 @@ def chat(data: ChatRequest):
     with DB_LOCK:
         with db_connect() as db:
             lessons = db.execute(
-                "SELECT question, answer FROM knowledge ORDER BY id DESC LIMIT 30"
+                "SELECT question, answer FROM knowledge WHERE user_id = ? ORDER BY id DESC LIMIT 30", (user["id"],)
             ).fetchall()
             corrections = db.execute(
-                "SELECT question, correction FROM learning_feedback WHERE rating = 'bad' AND correction != '' ORDER BY id DESC LIMIT 20"
+                "SELECT question, correction FROM learning_feedback WHERE user_id = ? AND rating = 'bad' AND correction != '' ORDER BY id DESC LIMIT 20", (user["id"],)
             ).fetchall()
 
     knowledge = "\\n".join(
@@ -221,14 +237,15 @@ MENSAGEM:
     with DB_LOCK:
         with db_connect() as db:
             db.execute(
-                "INSERT INTO history(question, answer, created_at) VALUES (?, ?, ?)",
-                (data.message, answer, now_iso())
+                "INSERT INTO history(user_id, question, answer, created_at) VALUES (?, ?, ?, ?)",
+                (user["id"], data.message, answer, now_iso())
             )
     return {"answer": answer}
 
 
 @app.post("/learning/feedback")
-def save_learning_feedback(data: LearningFeedback):
+def save_learning_feedback(data: LearningFeedback, request: Request):
+    user = current_user(request)
     question = data.question.strip()
     answer = data.answer.strip()
     correction = data.correction.strip()
@@ -237,26 +254,27 @@ def save_learning_feedback(data: LearningFeedback):
     with DB_LOCK:
         with db_connect() as db:
             cursor = db.execute(
-                "INSERT INTO learning_feedback(question, answer, rating, correction, created_at) VALUES (?, ?, ?, ?, ?)",
-                (question, answer, data.rating, correction, now_iso())
+                "INSERT INTO learning_feedback(user_id, question, answer, rating, correction, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (user["id"], question, answer, data.rating, correction, now_iso())
             )
             if data.rating == "bad":
                 db.execute(
-                    "INSERT INTO knowledge(question, answer, created_at) VALUES (?, ?, ?)",
-                    ("Correção aprovada pelo usuário para: " + question[:2900], correction, now_iso())
+                    "INSERT INTO knowledge(user_id, question, answer, created_at) VALUES (?, ?, ?, ?)",
+                    (user["id"], "Correção aprovada pelo usuário para: " + question[:2900], correction, now_iso())
                 )
     return {"ok": True, "message": "Feedback registrado. A correção será consultada nas próximas conversas.", "id": cursor.lastrowid}
 
 
 @app.get("/learning/status")
-def learning_status():
+def learning_status(request: Request):
+    user = current_user(request)
     with DB_LOCK:
         with db_connect() as db:
-            total = db.execute("SELECT COUNT(*) FROM learning_feedback").fetchone()[0]
-            corrections = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE rating = 'bad' AND correction != ''").fetchone()[0]
-            lessons = db.execute("SELECT COUNT(*) FROM knowledge").fetchone()[0]
+            total = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE user_id = ?", (user["id"],)).fetchone()[0]
+            corrections = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE user_id = ? AND rating = 'bad' AND correction != ''", (user["id"],)).fetchone()[0]
+            lessons = db.execute("SELECT COUNT(*) FROM knowledge WHERE user_id = ?", (user["id"],)).fetchone()[0]
             recent = db.execute(
-                "SELECT question, correction, created_at FROM learning_feedback WHERE correction != '' ORDER BY id DESC LIMIT 5"
+                "SELECT question, correction, created_at FROM learning_feedback WHERE user_id = ? AND correction != '' ORDER BY id DESC LIMIT 5", (user["id"],)
             ).fetchall()
     return {
         "feedback_total": total,
@@ -268,44 +286,48 @@ def learning_status():
 
 
 @app.post("/training/add")
-def add_lesson(data: Lesson):
+def add_lesson(data: Lesson, request: Request):
+    user = current_user(request)
     with DB_LOCK:
         with db_connect() as db:
             cursor = db.execute(
-                "INSERT INTO knowledge(question, answer, created_at) VALUES (?, ?, ?)",
-                (data.question.strip(), data.answer.strip(), now_iso())
+                "INSERT INTO knowledge(user_id, question, answer, created_at) VALUES (?, ?, ?, ?)",
+                (user["id"], data.question.strip(), data.answer.strip(), now_iso())
             )
     return {"message": "Conhecimento salvo na NEXORA CORE.", "id": cursor.lastrowid}
 
 
 @app.get("/training/knowledge")
-def list_knowledge():
+def list_knowledge(request: Request):
+    user = current_user(request)
     with DB_LOCK:
         with db_connect() as db:
             rows = db.execute(
-                "SELECT id, question, answer, created_at FROM knowledge ORDER BY id DESC"
+                "SELECT id, question, answer, created_at FROM knowledge WHERE user_id = ? ORDER BY id DESC", (user["id"],)
             ).fetchall()
     return {"knowledge": [dict(row) for row in rows]}
 
 
 @app.delete("/training/knowledge/{lesson_id}")
-def delete_lesson(lesson_id: int):
+def delete_lesson(lesson_id: int, request: Request):
+    user = current_user(request)
     with DB_LOCK:
         with db_connect() as db:
-            cursor = db.execute("DELETE FROM knowledge WHERE id = ?", (lesson_id,))
+            cursor = db.execute("DELETE FROM knowledge WHERE id = ? AND user_id = ?", (lesson_id, user["id"]))
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="Conhecimento não encontrado.")
     return {"message": "Conhecimento removido."}
 
 
 @app.get("/history")
-def history(limit: int = 30):
+def history(request: Request, limit: int = 30):
+    user = current_user(request)
     limit = max(1, min(limit, 100))
     with DB_LOCK:
         with db_connect() as db:
             rows = db.execute(
-                "SELECT question, answer, created_at FROM history ORDER BY id DESC LIMIT ?",
-                (limit,)
+                "SELECT question, answer, created_at FROM history WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+                (user["id"], limit)
             ).fetchall()
     return {"history": [dict(row) for row in rows]}
 
@@ -342,9 +364,9 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </style>
 </head>
 <body>
-<header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span></p></header>
-<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
-<main>
+<section id="authPanel" style="max-width:460px;margin:9vh auto;padding:24px"><div class="item" style="padding:24px"><h2 id="authHeading">Entrar na NEXORA</h2><p class="muted">Entre ou crie sua conta para manter seus projetos e conversas salvos.</p><form id="authForm"><div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="email" required></div><div class="field"><label for="authPassword">Senha (mínimo 8 caracteres)</label><input id="authPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></div><button class="primary" id="authSubmit" style="width:100%">Entrar</button></form><button class="action" id="authToggle" type="button" style="width:100%;margin-top:10px">Criar conta</button><p id="authStatus" class="status" aria-live="polite"></p></div></section><header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span> <span id="accountBar" style="display:none;float:right"><span id="accountEmail"></span> · <button id="logoutButton" class="action" type="button">Sair</button></span></p></header>
+<nav id="appNav" style="display:none"><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="myprojects">Meus projetos</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
+<main id="appMain" style="display:none">
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
 <form id="chatForm" class="composer"><input id="message" autocomplete="off" placeholder="Peça para criar um jogo, app ou site..." required><button class="primary" id="send">Enviar</button></form>
@@ -361,6 +383,7 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </form><div id="lessons"></div><p class="status" id="trainingStatus"></p>
 </section>
 <section id="history" class="panel"><h2>Histórico recente</h2><div id="historyItems"></div></section>
+<section id="myprojects" class="panel"><h2>Meus projetos</h2><p class="muted">Projetos criados na sua conta.</p><div id="projectItems"></div></section>
 <section id="system" class="panel">
 <h2>Sistema NEXORA</h2><p class="muted">Terminal administrativo protegido: comandos de diagnóstico permitidos, sem acesso livre ao sistema operacional.</p>
 <div class="item"><strong>Status do servidor</strong><p id="systemStatus" class="status">Consultando...</p><button class="action" id="refreshSystem">Atualizar status</button></div>
@@ -395,12 +418,19 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </main>
 <script>
 const $=id=>document.getElementById(id);
+let authMode='login';
+function showApp(user){$('authPanel').style.display='none';$('appNav').style.display='flex';$('appMain').style.display='block';$('accountBar').style.display='inline';$('accountEmail').textContent=user.email;$('status').textContent='Conta conectada';}
+function showAuth(){ $('authPanel').style.display='block';$('appNav').style.display='none';$('appMain').style.display='none';$('accountBar').style.display='none'; }
+$('authToggle').addEventListener('click',()=>{authMode=authMode==='login'?'register':'login';$('authHeading').textContent=authMode==='login'?'Entrar na NEXORA':'Criar conta';$('authSubmit').textContent=authMode==='login'?'Entrar':'Criar conta';$('authToggle').textContent=authMode==='login'?'Criar conta':'Já tenho conta';$('authPassword').autocomplete=authMode==='login'?'current-password':'new-password';$('authStatus').textContent='';});
+$('authForm').addEventListener('submit',async e=>{e.preventDefault();$('authSubmit').disabled=true;$('authStatus').textContent='Aguarde...';try{const d=await api('/auth/'+authMode,{method:'POST',body:JSON.stringify({email:$('authEmail').value,password:$('authPassword').value})});showApp(d.user);$('authPassword').value='';loadHistory();}catch(err){$('authStatus').textContent=err.message;}finally{$('authSubmit').disabled=false;}});
+$('logoutButton').addEventListener('click',async()=>{try{await api('/auth/logout',{method:'POST'});}finally{showAuth();$('authStatus').textContent='Você saiu da sua conta.';}});
+api('/auth/me').then(d=>showApp(d.user)).catch(showAuth);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));
  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));
- if(b.dataset.tab==='training'){loadLessons();loadLearningStatus();}if(b.dataset.tab==='history')loadHistory();if(b.dataset.tab==='system')loadSystemStatus();if(b.dataset.tab==='studio')loadStudioConfig();
+ if(b.dataset.tab==='training'){loadLessons();loadLearningStatus();}if(b.dataset.tab==='history')loadHistory();if(b.dataset.tab==='myprojects')loadMyProjects();if(b.dataset.tab==='system')loadSystemStatus();if(b.dataset.tab==='studio')loadStudioConfig();
 }));
-async function api(url,options={}){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.detail||'Erro na solicitação');return d}
+async function api(url,options={}){const r=await fetch(url,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.detail||'Erro na solicitação');return d}
 function bubble(text,kind){const d=document.createElement('div');d.className='msg '+kind;d.textContent=text;$('messages').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
 function addFeedbackControls(container, question, answer){
  const area=document.createElement('div');area.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
@@ -511,6 +541,7 @@ $('terminalForm').addEventListener('submit',async e=>{
  catch(err){out.textContent+='Erro: '+err.message+'\\n'}
  out.scrollTop=out.scrollHeight;
 });
+async function loadMyProjects(){try{const d=await api('/my-projects');$('projectItems').replaceChildren();if(!d.projects.length){$('projectItems').textContent='Você ainda não criou projetos.';return;}d.projects.forEach(x=>{const el=document.createElement('div');el.className='item';const title=document.createElement('strong');title.textContent=x.name+' · '+x.project_type;const link=document.createElement('a');link.href=x.download_url;link.textContent='Baixar projeto (.zip)';link.style.display='block';link.style.marginTop='10px';link.style.color='white';const date=document.createElement('small');date.textContent=new Date(x.created_at).toLocaleString('pt-BR');el.append(title,link,date);$('projectItems').append(el)});}catch(e){$('projectItems').textContent=e.message}}
 async function loadHistory(){try{const d=await api('/history');$('historyItems').replaceChildren();d.history.forEach(x=>{const el=document.createElement('div');el.className='item';const q=document.createElement('strong');q.textContent='Você: '+x.question;const a=document.createElement('p');a.textContent='NEXORA: '+x.answer;el.append(q,a);$('historyItems').append(el)})}catch(e){$('historyItems').textContent=e.message}}
 api('/health').then(d=>$('status').textContent=d.gemini_configured?'Online':'Online · configure a chave Gemini').catch(()=>$('status').textContent='Verifique o servidor');
 </script>

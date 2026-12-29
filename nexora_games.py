@@ -3,12 +3,14 @@ import json
 import os
 import re
 import zipfile
+from datetime import datetime, timezone
 import httpx
 from pathlib import Path
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from nexora_evolution import apply_safe_profile
+from nexora_accounts import current_user, connect
 
 try:
     from google import genai
@@ -117,7 +119,8 @@ def make_design(data):
         "generator_version": "1.4.0",
         "implemented_features": [
             "Cenário 3D procedural", "Personagem com colisão e gravidade",
-            "Câmera em terceira pessoa", "Controles básicos para celular"
+            "Câmera em terceira pessoa", "Controles básicos para celular",
+            "Coleta de 5 cristais com colisão e condição de vitória"
         ],
         "planned_features": profile["gameplay_systems"],
     }
@@ -176,6 +179,9 @@ MAIN_SCRIPT = r'''extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 var design: Dictionary = {}
+var collected := 0
+var score_label: Label
+var win_label: Label
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -263,14 +269,23 @@ func _build_world() -> void:
         add_child(block)
 
     for i in range(5):
+        var pickup := Area3D.new()
+        pickup.name = "Crystal_%d" % i
         var marker := MeshInstance3D.new()
         var orb := SphereMesh.new()
         orb.radius = 0.65
         orb.height = 1.3
         marker.mesh = orb
         marker.material_override = _material(Color(0.1, 0.85, 1.0), 0.25)
-        marker.position = Vector3(-18 + i * 9, 1.4, -12)
-        add_child(marker)
+        pickup.add_child(marker)
+        var pickup_shape := CollisionShape3D.new()
+        var sphere := SphereShape3D.new()
+        sphere.radius = 1.15
+        pickup_shape.shape = sphere
+        pickup.add_child(pickup_shape)
+        pickup.position = Vector3(-18 + i * 9, 1.4, -12)
+        pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
+        add_child(pickup)
 
 func _spawn_player() -> void:
     var player := CharacterBody3D.new()
@@ -296,9 +311,25 @@ func _build_hud() -> void:
     var objective := Label.new()
     objective.text = str(design.get("objective", "Explore o mundo"))
     column.add_child(objective)
+    score_label = Label.new()
+    score_label.text = "Cristais: 0/5"
+    column.add_child(score_label)
     var hint := Label.new()
-    hint.text = "Celular: arraste a tela para mover e olhar"
+    hint.text = "Toque e arraste: lado esquerdo move, direito olha"
     column.add_child(hint)
+    win_label = Label.new()
+    win_label.text = ""
+    win_label.add_theme_font_size_override("font_size", 24)
+    column.add_child(win_label)
+
+func _on_pickup_body_entered(body: Node3D, pickup: Area3D) -> void:
+    if body.name != "Player":
+        return
+    collected += 1
+    pickup.queue_free()
+    score_label.text = "Cristais: %d/5" % collected
+    if collected >= 5:
+        win_label.text = "OBJETIVO CONCLUÍDO!"
 '''
 
 PLAYER_SCRIPT = r'''extends CharacterBody3D
@@ -423,23 +454,32 @@ Este pacote contém o projeto-fonte. A compilação Android no servidor NEXORA a
 
 
 @router.post("/games/create")
-def generate_game(data: GameRequest):
+def generate_game(data: GameRequest, request: Request):
+    user = current_user(request)
     try:
-        return create_game(data)
+        result = create_game(data)
+        with connect() as db:
+            db.execute("INSERT INTO projects(user_id, name, project_type, download_url, created_at) VALUES (?, ?, ?, ?, ?)", (user["id"], result["game"], "game", result["download_url"], datetime.now(timezone.utc).isoformat()))
+        return result
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Não foi possível criar o projeto de jogo.") from exc
 
 
 @router.get("/games")
-def list_games():
-    if not GAMES_DIR.exists():
-        return {"games": []}
-    return {"games": [{"name": p.stem, "download_url": f"/games/download/{p.stem}"}
-                      for p in GAMES_DIR.glob("*.zip")]}
+def list_games(request: Request):
+    user = current_user(request)
+    with connect() as db:
+        rows = db.execute("SELECT name, download_url FROM projects WHERE user_id = ? AND project_type = 'game' ORDER BY id DESC", (user["id"],)).fetchall()
+    return {"games": [dict(row) for row in rows]}
 
 
 @router.get("/games/download/{slug}")
-def download_game(slug: str):
+def download_game(slug: str, request: Request):
+    user = current_user(request)
+    with connect() as db:
+        owned = db.execute("SELECT 1 FROM projects WHERE user_id = ? AND name = ? AND project_type = 'game'", (user["id"], safe_slug(slug))).fetchone()
+    if owned is None:
+        raise HTTPException(status_code=404, detail="Projeto não encontrado na sua conta.")
     archive = GAMES_DIR / f"{safe_slug(slug)}.zip"
     if not archive.is_file():
         raise HTTPException(status_code=404, detail="Projeto não encontrado.")
@@ -447,7 +487,12 @@ def download_game(slug: str):
 
 
 @router.post("/games/build-apk/{slug}")
-def build_android_apk(slug: str):
+def build_android_apk(slug: str, request: Request):
+    user = current_user(request)
+    with connect() as db:
+        owned = db.execute("SELECT 1 FROM projects WHERE user_id = ? AND name = ? AND project_type = 'game'", (user["id"], safe_slug(slug))).fetchone()
+    if owned is None:
+        raise HTTPException(status_code=404, detail="Projeto não encontrado na sua conta.")
     token = os.getenv("NEXORA_GITHUB_TOKEN", "").strip()
     repo = os.getenv("NEXORA_GITHUB_REPO", "").strip()
     if not token or not repo or "/" not in repo:

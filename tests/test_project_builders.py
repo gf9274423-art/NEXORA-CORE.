@@ -48,3 +48,13 @@ def test_game_project_creates_zip_without_provider_key(tmp_path, monkeypatch):
     assert result["success"] is True
     assert (tmp_path / "corrida_teste.zip").is_file()
     assert result["genre"] == "corrida"
+
+def test_game_contains_collectible_goal_and_victory_condition(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, 'GAMES_DIR', tmp_path)
+    monkeypatch.setenv('GEMINI_API_KEY', '')
+    result = nexora_games.create_game(GameRequest(title='Ilha Jogável', description='Explore uma ilha e encontre itens', genre='aventura'))
+    main_script = (tmp_path / result['game'] / 'scripts' / 'main.gd').read_text(encoding='utf-8')
+    assert 'Area3D.new()' in main_script
+    assert 'Cristais: %d/5' in main_script
+    assert 'OBJETIVO CONCLUÍDO!' in main_script
+    assert 'Coleta de 5 cristais com colisão e condição de vitória' in result['design']['implemented_features']
