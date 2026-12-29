@@ -107,3 +107,20 @@ def test_apk_build_reports_missing_cloud_configuration(monkeypatch):
     response = TestClient(main.app).post("/games/build-apk/projeto-inexistente")
     assert response.status_code == 503
     assert "NEXORA_GITHUB_TOKEN" in response.json()["detail"]
+
+def test_learning_feedback_is_saved_privately_to_account():
+    client = TestClient(main.app)
+    client.post('/auth/register', json={'email': 'aprendizado@nexora.dev', 'password': 'senha-aprender-123'})
+    saved = client.post('/learning/feedback', json={'question': 'Faça um carro', 'answer': 'Resposta errada', 'rating': 'bad', 'correction': 'Precisa criar um veículo controlável.'})
+    assert saved.status_code == 200
+    status = client.get('/learning/status').json()
+    assert status['feedback_total'] == 1
+    assert status['corrections_learned'] == 1
+    lessons = client.get('/training/knowledge').json()['knowledge']
+    assert len(lessons) == 1
+    assert 'veículo controlável' in lessons[0]['answer']
+
+def test_training_lab_requires_login():
+    client = TestClient(main.app)
+    assert client.get('/training/knowledge').status_code == 401
+    assert client.get('/learning/status').status_code == 401
