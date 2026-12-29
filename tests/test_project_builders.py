@@ -114,3 +114,13 @@ def test_rpg_game_has_rpg_specific_goal():
         title="Reino", description="Explore e colete itens", genre="rpg"))
     assert design["goal_label"] == "Fragmentos mágicos"
     assert design["goal_interaction"] == "touch"
+
+def test_generated_project_title_and_page_follow_user_brief(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
+    title = nexora_projects.suggest_project_title("Faz um site de ver anime", "site")
+    assert title == "Anime NEXORA"
+    result = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
+        title=title, description="Faz um site de ver anime com pesquisa", kind="site"))
+    page = (tmp_path / result["project"] / "index.html").read_text(encoding="utf-8")
+    assert "Pedido original" in page
+    assert "Faz um site de ver anime com pesquisa" in page
