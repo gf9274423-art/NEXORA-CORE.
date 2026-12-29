@@ -1,5 +1,9 @@
 import os
 import tempfile
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # Use an isolated database so tests never touch a developer's real data.
 _TEST_DB = tempfile.NamedTemporaryFile(suffix=".sqlite3", delete=False)
