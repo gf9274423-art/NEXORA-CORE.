@@ -3,12 +3,14 @@ import json
 import os
 import re
 import zipfile
+from datetime import datetime, timezone
 import httpx
 from pathlib import Path
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from nexora_evolution import apply_safe_profile
+from nexora_accounts import current_user, connect
 
 try:
     from google import genai
@@ -452,23 +454,32 @@ Este pacote contém o projeto-fonte. A compilação Android no servidor NEXORA a
 
 
 @router.post("/games/create")
-def generate_game(data: GameRequest):
+def generate_game(data: GameRequest, request: Request):
+    user = current_user(request)
     try:
-        return create_game(data)
+        result = create_game(data)
+        with connect() as db:
+            db.execute("INSERT INTO projects(user_id, name, project_type, download_url, created_at) VALUES (?, ?, ?, ?, ?)", (user["id"], result["game"], "game", result["download_url"], datetime.now(timezone.utc).isoformat()))
+        return result
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Não foi possível criar o projeto de jogo.") from exc
 
 
 @router.get("/games")
-def list_games():
-    if not GAMES_DIR.exists():
-        return {"games": []}
-    return {"games": [{"name": p.stem, "download_url": f"/games/download/{p.stem}"}
-                      for p in GAMES_DIR.glob("*.zip")]}
+def list_games(request: Request):
+    user = current_user(request)
+    with connect() as db:
+        rows = db.execute("SELECT name, download_url FROM projects WHERE user_id = ? AND project_type = 'game' ORDER BY id DESC", (user["id"],)).fetchall()
+    return {"games": [dict(row) for row in rows]}
 
 
 @router.get("/games/download/{slug}")
-def download_game(slug: str):
+def download_game(slug: str, request: Request):
+    user = current_user(request)
+    with connect() as db:
+        owned = db.execute("SELECT 1 FROM projects WHERE user_id = ? AND name = ? AND project_type = 'game'", (user["id"], safe_slug(slug))).fetchone()
+    if owned is None:
+        raise HTTPException(status_code=404, detail="Projeto não encontrado na sua conta.")
     archive = GAMES_DIR / f"{safe_slug(slug)}.zip"
     if not archive.is_file():
         raise HTTPException(status_code=404, detail="Projeto não encontrado.")
@@ -476,7 +487,8 @@ def download_game(slug: str):
 
 
 @router.post("/games/build-apk/{slug}")
-def build_android_apk(slug: str):
+def build_android_apk(slug: str, request: Request):
+    user = current_user(request)
     token = os.getenv("NEXORA_GITHUB_TOKEN", "").strip()
     repo = os.getenv("NEXORA_GITHUB_REPO", "").strip()
     if not token or not repo or "/" not in repo:
