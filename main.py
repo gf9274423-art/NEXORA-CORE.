@@ -179,7 +179,7 @@ def chat(data: ChatRequest):
         return {"answer": answer, "project": project}
 
     if not API_KEY:
-        raise HTTPException(status_code=503, detail="A IA ainda não está conectada. Configure a conexão Gemini no servidor.")
+        raise HTTPException(status_code=503, detail="A IA ainda não está conectada. Configure GEMINI_API_KEY nas variáveis do servidor.")
     if genai is None:
         raise HTTPException(status_code=500, detail="Biblioteca google-genai não instalada.")
 
