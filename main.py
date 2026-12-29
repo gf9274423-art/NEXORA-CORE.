@@ -61,6 +61,9 @@ def init_db():
             history_columns = {row["name"] for row in db.execute("PRAGMA table_info(history)").fetchall()}
             if "user_id" not in history_columns:
                 db.execute("ALTER TABLE history ADD COLUMN user_id INTEGER REFERENCES users(id)")
+            knowledge_columns = {row["name"] for row in db.execute("PRAGMA table_info(knowledge)").fetchall()}
+            if "user_id" not in knowledge_columns:
+                db.execute("ALTER TABLE knowledge ADD COLUMN user_id INTEGER REFERENCES users(id)")
             db.execute("""
                 CREATE TABLE IF NOT EXISTS learning_feedback (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -71,6 +74,9 @@ def init_db():
                     created_at TEXT NOT NULL
                 )
             """)
+            feedback_columns = {row["name"] for row in db.execute("PRAGMA table_info(learning_feedback)").fetchall()}
+            if "user_id" not in feedback_columns:
+                db.execute("ALTER TABLE learning_feedback ADD COLUMN user_id INTEGER REFERENCES users(id)")
 
 
 init_db()
@@ -196,10 +202,10 @@ def chat(data: ChatRequest, request: Request):
     with DB_LOCK:
         with db_connect() as db:
             lessons = db.execute(
-                "SELECT question, answer FROM knowledge ORDER BY id DESC LIMIT 30"
+                "SELECT question, answer FROM knowledge WHERE user_id = ? ORDER BY id DESC LIMIT 30", (user["id"],)
             ).fetchall()
             corrections = db.execute(
-                "SELECT question, correction FROM learning_feedback WHERE rating = 'bad' AND correction != '' ORDER BY id DESC LIMIT 20"
+                "SELECT question, correction FROM learning_feedback WHERE user_id = ? AND rating = 'bad' AND correction != '' ORDER BY id DESC LIMIT 20", (user["id"],)
             ).fetchall()
 
     knowledge = "\\n".join(
@@ -238,7 +244,8 @@ MENSAGEM:
 
 
 @app.post("/learning/feedback")
-def save_learning_feedback(data: LearningFeedback):
+def save_learning_feedback(data: LearningFeedback, request: Request):
+    user = current_user(request)
     question = data.question.strip()
     answer = data.answer.strip()
     correction = data.correction.strip()
@@ -247,26 +254,27 @@ def save_learning_feedback(data: LearningFeedback):
     with DB_LOCK:
         with db_connect() as db:
             cursor = db.execute(
-                "INSERT INTO learning_feedback(question, answer, rating, correction, created_at) VALUES (?, ?, ?, ?, ?)",
-                (question, answer, data.rating, correction, now_iso())
+                "INSERT INTO learning_feedback(user_id, question, answer, rating, correction, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (user["id"], question, answer, data.rating, correction, now_iso())
             )
             if data.rating == "bad":
                 db.execute(
-                    "INSERT INTO knowledge(question, answer, created_at) VALUES (?, ?, ?)",
-                    ("Correção aprovada pelo usuário para: " + question[:2900], correction, now_iso())
+                    "INSERT INTO knowledge(user_id, question, answer, created_at) VALUES (?, ?, ?, ?)",
+                    (user["id"], "Correção aprovada pelo usuário para: " + question[:2900], correction, now_iso())
                 )
     return {"ok": True, "message": "Feedback registrado. A correção será consultada nas próximas conversas.", "id": cursor.lastrowid}
 
 
 @app.get("/learning/status")
-def learning_status():
+def learning_status(request: Request):
+    user = current_user(request)
     with DB_LOCK:
         with db_connect() as db:
-            total = db.execute("SELECT COUNT(*) FROM learning_feedback").fetchone()[0]
-            corrections = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE rating = 'bad' AND correction != ''").fetchone()[0]
-            lessons = db.execute("SELECT COUNT(*) FROM knowledge").fetchone()[0]
+            total = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE user_id = ?", (user["id"],)).fetchone()[0]
+            corrections = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE user_id = ? AND rating = 'bad' AND correction != ''", (user["id"],)).fetchone()[0]
+            lessons = db.execute("SELECT COUNT(*) FROM knowledge WHERE user_id = ?", (user["id"],)).fetchone()[0]
             recent = db.execute(
-                "SELECT question, correction, created_at FROM learning_feedback WHERE correction != '' ORDER BY id DESC LIMIT 5"
+                "SELECT question, correction, created_at FROM learning_feedback WHERE user_id = ? AND correction != '' ORDER BY id DESC LIMIT 5", (user["id"],)
             ).fetchall()
     return {
         "feedback_total": total,
@@ -278,31 +286,34 @@ def learning_status():
 
 
 @app.post("/training/add")
-def add_lesson(data: Lesson):
+def add_lesson(data: Lesson, request: Request):
+    user = current_user(request)
     with DB_LOCK:
         with db_connect() as db:
             cursor = db.execute(
-                "INSERT INTO knowledge(question, answer, created_at) VALUES (?, ?, ?)",
-                (data.question.strip(), data.answer.strip(), now_iso())
+                "INSERT INTO knowledge(user_id, question, answer, created_at) VALUES (?, ?, ?, ?)",
+                (user["id"], data.question.strip(), data.answer.strip(), now_iso())
             )
     return {"message": "Conhecimento salvo na NEXORA CORE.", "id": cursor.lastrowid}
 
 
 @app.get("/training/knowledge")
-def list_knowledge():
+def list_knowledge(request: Request):
+    user = current_user(request)
     with DB_LOCK:
         with db_connect() as db:
             rows = db.execute(
-                "SELECT id, question, answer, created_at FROM knowledge ORDER BY id DESC"
+                "SELECT id, question, answer, created_at FROM knowledge WHERE user_id = ? ORDER BY id DESC", (user["id"],)
             ).fetchall()
     return {"knowledge": [dict(row) for row in rows]}
 
 
 @app.delete("/training/knowledge/{lesson_id}")
-def delete_lesson(lesson_id: int):
+def delete_lesson(lesson_id: int, request: Request):
+    user = current_user(request)
     with DB_LOCK:
         with db_connect() as db:
-            cursor = db.execute("DELETE FROM knowledge WHERE id = ?", (lesson_id,))
+            cursor = db.execute("DELETE FROM knowledge WHERE id = ? AND user_id = ?", (lesson_id, user["id"]))
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="Conhecimento não encontrado.")
     return {"message": "Conhecimento removido."}
