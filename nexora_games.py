@@ -22,7 +22,7 @@ GAMES_DIR = ROOT / "nexora_projects" / "games"
 class GameRequest(BaseModel):
     title: str = Field(default="Meu Jogo", min_length=1, max_length=60)
     description: str = Field(min_length=8, max_length=3000)
-    genre: str = Field(default="aventura", max_length=40)
+    genre: str = Field(default="aventura", max_length=40, pattern="^(corrida|mundo aberto|rpg|tiro|terror|sobrevivência|aventura|simulador|estratégia|plataforma|esportes|puzzle)$")
 
 
 def safe_slug(value):
@@ -36,7 +36,7 @@ def make_design(data):
         "world": "Ilha de aventura com montanhas, árvores e ruínas",
         "objective": "Explore o cenário e encontre os cristais",
         "environment": "nature", "obstacles": 12,
-        "player_speed": 7.0, "world_size": 90
+        "player_speed": 7.0, "world_size": 90,\n        "quality_profile": "high_mobile", "performance_profile": "balanced",\n        "shadows": True, "target_fps": 60
     }
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if api_key and genai is not None:
@@ -337,7 +337,7 @@ Este pacote contém o projeto-fonte. A compilação Android no servidor NEXORA a
             if path.is_file():
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
-            "design": design, "files": list(files), "download_url": f"/games/download/{slug}"}
+            "design": design, "files": list(files), "download_url": f"/games/download/{slug}",\n            "limitations": ["Modelos 3D profissionais e animações complexas não estão incluídos", "Multiplayer e física veicular avançada ainda precisam ser implementados"],\n            "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
 
 @router.post("/games/create")
