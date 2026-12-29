@@ -44,10 +44,11 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          set -e
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/nexora-signing"
           KEYSTORE="$RUNNER_TEMP/nexora-signing/nexora-release.p12"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          # GitHub secrets may contain wrapped lines or copied whitespace.
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode --ignore-garbage > "$KEYSTORE"
           test -s "$KEYSTORE"
           openssl pkcs12 -in "$KEYSTORE" -passin env:ANDROID_KEYSTORE_PASSWORD -noout
           echo "valid=true" >> "$GITHUB_OUTPUT"
