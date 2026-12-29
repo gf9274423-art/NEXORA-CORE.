@@ -201,11 +201,10 @@ def chat(data: ChatRequest, request: Request):
                     "INSERT INTO history(user_id, question, answer, created_at) VALUES (?, ?, ?, ?)",
                     (user["id"], data.message, answer, now_iso())
                 )
-                if kind != "game":
-                    db.execute(
-                        "INSERT INTO projects(user_id, name, project_type, download_url, created_at) VALUES (?, ?, ?, ?, ?)",
-                        (user["id"], project["name"], project["type"], project["download_url"], now_iso())
-                    )
+                db.execute(
+                    "INSERT INTO projects(user_id, name, project_type, download_url, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (user["id"], project["name"], project["type"], project["download_url"], now_iso())
+                )
         return {"answer": answer, "project": project}
 
     if not API_KEY:
