@@ -13,6 +13,7 @@ from nexora_projects import router as projects_router, WebProjectRequest, create
 from nexora_evolution import router as evolution_router, assess_upgrade
 from nexora_terminal import router as terminal_router
 from nexora_accounts import router as accounts_router, current_user
+from nexora_operations import router as operations_router
 
 try:
     from google import genai
@@ -25,12 +26,13 @@ DB_LOCK = Lock()
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
-app = FastAPI(title="NEXORA CORE", version="1.3.0")
+app = FastAPI(title="NEXORA CORE", version=os.getenv("NEXORA_VERSION", "1.4.0"))
 app.include_router(games_router)
 app.include_router(projects_router)
 app.include_router(evolution_router)
 app.include_router(terminal_router)
 app.include_router(accounts_router)
+app.include_router(operations_router)
 
 
 def db_connect():
@@ -42,6 +44,8 @@ def db_connect():
 def init_db():
     with DB_LOCK:
         with db_connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA synchronous=NORMAL")
             db.execute("""
                 CREATE TABLE IF NOT EXISTS knowledge (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,6 +81,10 @@ def init_db():
             feedback_columns = {row["name"] for row in db.execute("PRAGMA table_info(learning_feedback)").fetchall()}
             if "user_id" not in feedback_columns:
                 db.execute("ALTER TABLE learning_feedback ADD COLUMN user_id INTEGER REFERENCES users(id)")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_history_user_id ON history(user_id, id DESC)")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_knowledge_user_id ON knowledge(user_id, id DESC)")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_feedback_user_rating ON learning_feedback(user_id, rating, id DESC)")
+            db.execute("PRAGMA optimize")
 
 
 init_db()
