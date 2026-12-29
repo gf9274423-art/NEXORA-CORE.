@@ -57,4 +57,4 @@ def test_game_contains_collectible_goal_and_victory_condition(tmp_path, monkeypa
     assert 'Area3D.new()' in main_script
     assert 'Cristais: %d/5' in main_script
     assert 'OBJETIVO CONCLUÍDO!' in main_script
-    assert 'Coleta de 5 cristais' in result['design']['implemented_features']
+    assert 'Coleta de 5 cristais com colisão e condição de vitória' in result['design']['implemented_features']
