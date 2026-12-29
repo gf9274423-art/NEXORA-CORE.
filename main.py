@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from nexora_games import router as games_router
+from nexora_terminal import router as terminal_router
 
 try:
     from google import genai
@@ -23,6 +24,7 @@ MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 app = FastAPI(title="NEXORA CORE", version="1.2.0")
 app.include_router(games_router)
+app.include_router(terminal_router)
 
 
 def db_connect():
@@ -205,7 +207,7 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </head>
 <body>
 <header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span></p></header>
-<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button></nav>
+<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button></nav>
 <main>
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
@@ -222,13 +224,35 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </form><div id="lessons"></div><p class="status" id="trainingStatus"></p>
 </section>
 <section id="history" class="panel"><h2>Histórico recente</h2><div id="historyItems"></div></section>
+<section id="system" class="panel">
+<h2>Sistema NEXORA</h2><p class="muted">Terminal administrativo protegido: comandos de diagnóstico permitidos, sem acesso livre ao sistema operacional.</p>
+<div class="item"><strong>Status do servidor</strong><p id="systemStatus" class="status">Consultando...</p><button class="action" id="refreshSystem">Atualizar status</button></div>
+<div class="item" style="background:#050505;border-color:#555"><label for="terminalCommand">NEXORA CORE — TERMINAL</label><div id="terminalOutput" role="log" aria-live="polite" style="min-height:110px;max-height:260px;overflow:auto;white-space:pre-wrap;color:#d7d7d7;background:#090909;padding:12px;border-radius:8px;margin:10px 0;font:13px monospace">Terminal pronto. Digite help para começar.</div><form id="terminalForm" style="display:flex;gap:8px"><input id="terminalCommand" autocomplete="off" maxlength="80" placeholder="Digite help..." required style="font-family:monospace"><button class="primary">Executar</button></form></div>
+</section>
+<section id="studio" class="panel">
+<h2>Editor inteligente</h2>
+<p class="muted">Peça mudanças em português. A NEXORA cria uma prévia visual, sem alterar o código do servidor.</p>
+<form id="studioForm">
+<div class="field"><label for="studioPrompt">O que você quer mudar?</label><textarea id="studioPrompt" maxlength="1200" required placeholder="Ex.: Deixe as abas mais bonitas e arrume o chat, com visual moderno preto e branco."></textarea></div>
+<button class="primary" id="studioPreview">Criar prévia</button>
+</form>
+<p class="status" id="studioStatus">As mudanças só serão salvas quando você tocar em Aplicar.</p>
+<div id="studioPreviewArea" class="item" style="display:none">
+<strong>Prévia das alterações</strong>
+<div id="studioMock" style="padding:14px;margin-top:12px;border:1px solid #555;border-radius:14px"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+<button class="primary" id="studioApply">Aplicar alterações</button>
+<button class="action" id="studioUndo">Desfazer última versão</button>
+</div>
+</div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));
  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));
- if(b.dataset.tab==='training')loadLessons();if(b.dataset.tab==='history')loadHistory();
+ if(b.dataset.tab==='training')loadLessons();if(b.dataset.tab==='history')loadHistory();if(b.dataset.tab==='system')loadSystemStatus();if(b.dataset.tab==='studio')loadStudioConfig();
 }));
 async function api(url,options={}){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.detail||'Erro na solicitação');return d}
 function bubble(text,kind){const d=document.createElement('div');d.className='msg '+kind;d.textContent=text;$('messages').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
@@ -252,6 +276,67 @@ $('gameForm').addEventListener('submit',async e=>{
  const link=document.createElement('a');link.href=d.download_url;link.textContent='Baixar projeto Godot (.zip)';link.style.display='inline-block';link.style.padding='12px';link.style.color='white';$('gameResult').append(link);
  const build=document.createElement('button');build.className='primary';build.textContent='Gerar APK Android';build.style.display='block';build.style.marginTop='12px';build.onclick=async()=>{build.disabled=true;build.textContent='Enviando para compilar...';try{const result=await api('/games/build-apk/'+encodeURIComponent(d.game),{method:'POST'});$('gameStatus').textContent=result.message;const actions=document.createElement('a');actions.href=result.actions_url;actions.textContent='Abrir compilação e baixar APK';actions.style.display='block';actions.style.marginTop='10px';actions.style.color='white';$('gameResult').append(actions)}catch(err){$('gameStatus').textContent=err.message}finally{build.disabled=false;build.textContent='Gerar APK Android'}};$('gameResult').append(build);
  }catch(err){$('gameStatus').textContent=err.message}finally{$('gameCreate').disabled=false}
+});
+let studioDraft=null;
+let studioCurrent=null;
+function applyGlobalTheme(theme){
+ let style=document.getElementById('nexoraUserTheme');
+ if(!style){style=document.createElement('style');style.id='nexoraUserTheme';document.head.append(style)}
+ const radius=theme.radius+'px';
+ style.textContent=':root{--nexora-accent:'+theme.accent+';--nexora-surface:'+theme.surface+';--nexora-bg:'+theme.background+'} body{background:var(--nexora-bg)} header{background:var(--nexora-bg);border-color:'+theme.surface+'} nav button{border-radius:'+(theme.tabs_style==='pills'?radius:'4px 4px 0 0')+';background:'+theme.surface+';color:'+theme.accent+';border-color:'+theme.surface+'} nav button.active{background:'+theme.accent+';color:'+theme.background+'} .msg.ai,.item{background:'+theme.surface+';border-color:'+theme.surface+';border-radius:'+(theme.chat_style==='square'?'6px':radius)+'} .msg.user{border-radius:'+(theme.chat_style==='square'?'6px':radius)+'} input,textarea{border-radius:'+radius+'}';
+}
+function showStudioTheme(theme){
+ const mock=$('studioMock');
+ mock.style.background=theme.background;mock.style.color=theme.accent;
+ mock.style.borderRadius=theme.radius+'px';
+ mock.innerHTML='';
+ const tabs=document.createElement('div');
+ tabs.style.display='flex';tabs.style.gap='8px';tabs.style.marginBottom='12px';
+ ['Chat IA','Criar jogos','Training Lab','Sistema'].forEach(label=>{
+  const chip=document.createElement('span');chip.textContent=label;
+  chip.style.cssText='padding:9px 12px;border-radius:'+theme.radius+'px;background:'+theme.surface+';color:'+theme.accent+';font-size:12px';
+  if(theme.tabs_style==='underline')chip.style.borderBottom='2px solid '+theme.accent;
+  tabs.append(chip);
+ });
+ const bubble=document.createElement('div');bubble.textContent='Olá! Vamos criar algo incrível?';
+ bubble.style.cssText='padding:14px;background:'+theme.surface+';border-radius:'+(theme.chat_style==='square'?'6px':theme.radius+'px')+';margin-bottom:8px';
+ const user=document.createElement('div');user.textContent='Deixe o nosso app mais bonito.';
+ user.style.cssText='padding:12px;background:'+theme.surface+';border-radius:'+(theme.chat_style==='square'?'6px':theme.radius+'px')+';text-align:right;margin-left:18%';
+ mock.append(tabs,bubble,user);
+}
+async function loadStudioConfig(){
+ try{const d=await api('/studio/config');studioCurrent=d.theme;showStudioTheme(studioCurrent);applyGlobalTheme(studioCurrent)}
+ catch(e){$('studioStatus').textContent=e.message}
+}
+$('studioForm').addEventListener('submit',async e=>{
+ e.preventDefault();$('studioPreview').disabled=true;$('studioStatus').textContent='A NEXORA está preparando sua prévia...';
+ try{const d=await api('/studio/preview',{method:'POST',body:JSON.stringify({instruction:$('studioPrompt').value})});studioDraft=d.theme;showStudioTheme(studioDraft);$('studioPreviewArea').style.display='block';$('studioStatus').textContent=d.message}
+ catch(err){$('studioStatus').textContent=err.message}
+ finally{$('studioPreview').disabled=false}
+});
+$('studioApply').addEventListener('click',async()=>{
+ if(!studioDraft)return;$('studioApply').disabled=true;
+ try{const d=await api('/studio/apply',{method:'POST',body:JSON.stringify({theme:studioDraft})});studioCurrent=d.theme;studioDraft=null;showStudioTheme(studioCurrent);applyGlobalTheme(studioCurrent);$('studioStatus').textContent=d.message}
+ catch(e){$('studioStatus').textContent=e.message}
+ finally{$('studioApply').disabled=false}
+});
+$('studioUndo').addEventListener('click',async()=>{
+ $('studioUndo').disabled=true;
+ try{const d=await api('/studio/undo',{method:'POST'});studioCurrent=d.theme;studioDraft=null;showStudioTheme(studioCurrent);applyGlobalTheme(studioCurrent);$('studioStatus').textContent=d.message}
+ catch(e){$('studioStatus').textContent=e.message}
+ finally{$('studioUndo').disabled=false}
+});
+async function loadSystemStatus(){
+ try{const d=await api('/system/status');$('systemStatus').textContent='Online · versão '+d.version+' · Gemini '+(d.gemini_configured?'conectado':'não configurado')+' · ativo há '+d.uptime_seconds+'s'}
+ catch(e){$('systemStatus').textContent='Não foi possível consultar: '+e.message}
+}
+$('refreshSystem').addEventListener('click',loadSystemStatus);
+$('terminalForm').addEventListener('submit',async e=>{
+ e.preventDefault();const command=$('terminalCommand').value.trim();if(!command)return;
+ const out=$('terminalOutput');out.textContent+='\\n> '+command+'\\n';$('terminalCommand').value='';
+ try{const d=await api('/system/terminal',{method:'POST',body:JSON.stringify({command})});out.textContent+=d.output+'\\n'}
+ catch(err){out.textContent+='Erro: '+err.message+'\\n'}
+ out.scrollTop=out.scrollHeight;
 });
 async function loadHistory(){try{const d=await api('/history');$('historyItems').replaceChildren();d.history.forEach(x=>{const el=document.createElement('div');el.className='item';const q=document.createElement('strong');q.textContent='Você: '+x.question;const a=document.createElement('p');a.textContent='NEXORA: '+x.answer;el.append(q,a);$('historyItems').append(el)})}catch(e){$('historyItems').textContent=e.message}}
 api('/health').then(d=>$('status').textContent=d.gemini_configured?'Online':'Online · configure a chave Gemini').catch(()=>$('status').textContent='Verifique o servidor');
