@@ -46,7 +46,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           mkdir -p "$RUNNER_TEMP/nexora-signing"
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nexora-signing/nexora-release.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nexora-signing/nexora-release.p12"
           test -s "$RUNNER_TEMP/nexora-signing/nexora-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/nexora-signing/nexora-release.jks" >> "$GITHUB_ENV"
       - name: Compilar APK de produção assinado
