@@ -4,6 +4,7 @@ from pydantic import ValidationError
 
 import nexora_games
 import nexora_projects
+import main
 from nexora_evolution import apply_safe_profile, assess_upgrade
 from nexora_games import GameRequest
 
