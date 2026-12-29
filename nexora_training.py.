@@ -1,0 +1,109 @@
+import json
+from pathlib import Path
+from datetime import datetime
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "nexora_training_data"
+
+ERRORS_FILE = DATA_DIR / "errors.json"
+LEARNINGS_FILE = DATA_DIR / "learnings.json"
+HISTORY_FILE = DATA_DIR / "history.json"
+
+
+def load_data(path):
+    if not path.exists():
+        return []
+
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def save_data(path, data):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2),
+        encoding="utf-8"
+    )
+    temporary.replace(path)
+
+
+def register_error(error, context=""):
+    errors = load_data(ERRORS_FILE)
+
+    item = {
+        "erro": str(error)[:3000],
+        "contexto": str(context)[:2000],
+        "data": datetime.now().isoformat()
+    }
+
+    errors.append(item)
+    save_data(ERRORS_FILE, errors)
+
+    return {
+        "sucesso": True,
+        "mensagem": "Erro registrado para análise."
+    }
+
+
+def teach(topic, lesson, solution=""):
+    learnings = load_data(LEARNINGS_FILE)
+
+    item = {
+        "assunto": str(topic)[:200],
+        "aprendizado": str(lesson)[:4000],
+        "solucao": str(solution)[:4000],
+        "data": datetime.now().isoformat()
+    }
+
+    learnings.append(item)
+    save_data(LEARNINGS_FILE, learnings)
+
+    history = load_data(HISTORY_FILE)
+    history.append({
+        "acao": "treinamento",
+        "assunto": str(topic)[:200],
+        "data": datetime.now().isoformat()
+    })
+    save_data(HISTORY_FILE, history)
+
+    return {
+        "sucesso": True,
+        "mensagem": "Aprendizado salvo no Training Lab."
+    }
+
+
+def search_learning(query):
+    query = str(query).lower()
+    learnings = load_data(LEARNINGS_FILE)
+
+    return [
+        item for item in learnings
+        if query in item["assunto"].lower()
+        or query in item["aprendizado"].lower()
+        or query in item["solucao"].lower()
+    ]
+
+
+def get_training_data():
+    return {
+        "erros": load_data(ERRORS_FILE),
+        "aprendizados": load_data(LEARNINGS_FILE),
+        "historico": load_data(HISTORY_FILE)
+    }
+
+
+def status():
+    data = get_training_data()
+
+    return {
+        "sistema": "NEXORA TRAINING LAB",
+        "status": "Online",
+        "protecao_por_senha": False,
+        "total_erros": len(data["erros"]),
+        "total_aprendizados": len(data["aprendizados"]),
+        "treinamento": True
+    }
