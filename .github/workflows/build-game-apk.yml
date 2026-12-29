@@ -1,0 +1,51 @@
+name: Build NEXORA Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_path:
+        description: "Caminho do projeto Godot dentro do repositório"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+      - name: Preparar templates Godot
+        shell: bash
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/
+          mkdir -p ~/.config/
+          mv /root/.config/godot ~/.config/godot
+          mv /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/4.3.stable
+      - name: Validar projeto
+        shell: bash
+        run: |
+          PROJECT_PATH="${{ inputs.project_path }}"
+          if [[ "$PROJECT_PATH" != nexora_projects/games/* ]]; then
+            echo "Caminho de projeto não permitido."
+            exit 1
+          fi
+          test -f "$PROJECT_PATH/project.godot"
+          test -f "$PROJECT_PATH/export_presets.cfg"
+      - name: Compilar APK de teste
+        shell: bash
+        run: |
+          PROJECT_PATH="${{ inputs.project_path }}"
+          mkdir -p "$PROJECT_PATH/build"
+          godot --headless --path "$PROJECT_PATH" --export-debug "Android" "$PROJECT_PATH/build/nexora-debug.apk"
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-android-apk
+          path: ${{ inputs.project_path }}/build/nexora-debug.apk
+          if-no-files-found: error
+          retention-days: 14
