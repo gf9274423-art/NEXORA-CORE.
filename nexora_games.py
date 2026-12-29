@@ -176,6 +176,9 @@ MAIN_SCRIPT = r'''extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 var design: Dictionary = {}
+var collected := 0
+var score_label: Label
+var win_label: Label
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -263,14 +266,23 @@ func _build_world() -> void:
         add_child(block)
 
     for i in range(5):
+        var pickup := Area3D.new()
+        pickup.name = "Crystal_%d" % i
         var marker := MeshInstance3D.new()
         var orb := SphereMesh.new()
         orb.radius = 0.65
         orb.height = 1.3
         marker.mesh = orb
         marker.material_override = _material(Color(0.1, 0.85, 1.0), 0.25)
-        marker.position = Vector3(-18 + i * 9, 1.4, -12)
-        add_child(marker)
+        pickup.add_child(marker)
+        var pickup_shape := CollisionShape3D.new()
+        var sphere := SphereShape3D.new()
+        sphere.radius = 1.15
+        pickup_shape.shape = sphere
+        pickup.add_child(pickup_shape)
+        pickup.position = Vector3(-18 + i * 9, 1.4, -12)
+        pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
+        add_child(pickup)
 
 func _spawn_player() -> void:
     var player := CharacterBody3D.new()
@@ -296,9 +308,25 @@ func _build_hud() -> void:
     var objective := Label.new()
     objective.text = str(design.get("objective", "Explore o mundo"))
     column.add_child(objective)
+    score_label = Label.new()
+    score_label.text = "Cristais: 0/5"
+    column.add_child(score_label)
     var hint := Label.new()
-    hint.text = "Celular: arraste a tela para mover e olhar"
+    hint.text = "Toque e arraste: lado esquerdo move, direito olha"
     column.add_child(hint)
+    win_label = Label.new()
+    win_label.text = ""
+    win_label.add_theme_font_size_override("font_size", 24)
+    column.add_child(win_label)
+
+func _on_pickup_body_entered(body: Node3D, pickup: Area3D) -> void:
+    if body.name != "Player":
+        return
+    collected += 1
+    pickup.queue_free()
+    score_label.text = "Cristais: %d/5" % collected
+    if collected >= 5:
+        win_label.text = "OBJETIVO CONCLUÍDO!"
 '''
 
 PLAYER_SCRIPT = r'''extends CharacterBody3D
