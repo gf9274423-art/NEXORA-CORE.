@@ -211,6 +211,9 @@ def chat(data: ChatRequest, request: Request):
             corrections = db.execute(
                 "SELECT question, correction FROM learning_feedback WHERE user_id = ? AND rating = 'bad' AND correction != '' ORDER BY id DESC LIMIT 20", (user["id"],)
             ).fetchall()
+            positive_examples = db.execute(
+                "SELECT question, answer FROM learning_feedback WHERE user_id = ? AND rating = 'good' ORDER BY id DESC LIMIT 10", (user["id"],)
+            ).fetchall()
 
     knowledge = "\\n".join(
         f"Pergunta: {row['question']}\\nResposta: {row['answer']}" for row in reversed(lessons)
@@ -218,6 +221,10 @@ def chat(data: ChatRequest, request: Request):
     learned_corrections = "\\n".join(
         f"Pedido anterior: {row['question']}\\nCorreção aprovada pelo usuário: {row['correction']}"
         for row in reversed(corrections)
+    )
+    approved_examples = "\\n".join(
+        f"Pedido: {row['question']}\\nResposta aprovada: {row['answer']}"
+        for row in reversed(positive_examples)
     )
     prompt = f"""Você é a NEXORA CORE, uma IA criadora de jogos, aplicativos e sites.
 Responda em português brasileiro, de forma objetiva. Não diga que criou, testou ou
@@ -228,6 +235,9 @@ CONHECIMENTOS SALVOS:
 
 CORREÇÕES APROVADAS:
 {learned_corrections or "Ainda não há correções registradas."}
+
+EXEMPLOS AVALIADOS POSITIVAMENTE:
+{approved_examples or "Ainda não há exemplos aprovados."}
 
 MENSAGEM:
 {data.message}
@@ -276,6 +286,7 @@ def learning_status(request: Request):
         with db_connect() as db:
             total = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE user_id = ?", (user["id"],)).fetchone()[0]
             corrections = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE user_id = ? AND rating = 'bad' AND correction != ''", (user["id"],)).fetchone()[0]
+            positive = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE user_id = ? AND rating = 'good'", (user["id"],)).fetchone()[0]
             lessons = db.execute("SELECT COUNT(*) FROM knowledge WHERE user_id = ?", (user["id"],)).fetchone()[0]
             recent = db.execute(
                 "SELECT question, correction, created_at FROM learning_feedback WHERE user_id = ? AND correction != '' ORDER BY id DESC LIMIT 5", (user["id"],)
@@ -283,6 +294,7 @@ def learning_status(request: Request):
     return {
         "feedback_total": total,
         "corrections_learned": corrections,
+        "positive_examples": positive,
         "knowledge_total": lessons,
         "recent_corrections": [dict(row) for row in recent],
         "learning_mode": "feedback-supervision"
