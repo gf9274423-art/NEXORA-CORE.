@@ -192,8 +192,8 @@ def test_positive_feedback_is_counted_as_learning_example():
 
 def test_recent_conversation_context_is_formatted_in_chronological_order():
     rows = [
-        {"question": "Primeira pergunta", "answer": "Primeira resposta"},
         {"question": "Segunda pergunta", "answer": "Segunda resposta"},
+        {"question": "Primeira pergunta", "answer": "Primeira resposta"},
     ]
     context = main.format_recent_history(rows)
     assert context.index("Primeira pergunta") < context.index("Segunda pergunta")
