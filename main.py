@@ -102,6 +102,14 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
+def format_recent_history(rows):
+    """Format a short, account-scoped conversation window for the AI prompt."""
+    return "\\n".join(
+        f"Usuário: {row['question']}\\nNEXORA: {row['answer']}"
+        for row in reversed(rows)
+    )
+
+
 @app.get("/health")
 def health():
     return {"name": "NEXORA CORE", "status": "online", "version": app.version,
@@ -193,10 +201,11 @@ def chat(data: ChatRequest, request: Request):
                     "INSERT INTO history(user_id, question, answer, created_at) VALUES (?, ?, ?, ?)",
                     (user["id"], data.message, answer, now_iso())
                 )
-                db.execute(
-                    "INSERT INTO projects(user_id, name, project_type, download_url, created_at) VALUES (?, ?, ?, ?, ?)",
-                    (user["id"], project["name"], project["type"], project["download_url"], now_iso())
-                )
+                if kind != "game":
+                    db.execute(
+                        "INSERT INTO projects(user_id, name, project_type, download_url, created_at) VALUES (?, ?, ?, ?, ?)",
+                        (user["id"], project["name"], project["type"], project["download_url"], now_iso())
+                    )
         return {"answer": answer, "project": project}
 
     if not API_KEY:
@@ -206,6 +215,9 @@ def chat(data: ChatRequest, request: Request):
 
     with DB_LOCK:
         with db_connect() as db:
+            recent_history = db.execute(
+                "SELECT question, answer FROM history WHERE user_id = ? ORDER BY id DESC LIMIT 8", (user["id"],)
+            ).fetchall()
             lessons = db.execute(
                 "SELECT question, answer FROM knowledge WHERE user_id = ? ORDER BY id DESC LIMIT 30", (user["id"],)
             ).fetchall()
@@ -216,6 +228,7 @@ def chat(data: ChatRequest, request: Request):
                 "SELECT question, answer FROM learning_feedback WHERE user_id = ? AND rating = 'good' ORDER BY id DESC LIMIT 10", (user["id"],)
             ).fetchall()
 
+    conversation_context = format_recent_history(recent_history)
     knowledge = "\\n".join(
         f"Pergunta: {row['question']}\\nResposta: {row['answer']}" for row in reversed(lessons)
     )
@@ -230,6 +243,9 @@ def chat(data: ChatRequest, request: Request):
     prompt = f"""Você é a NEXORA CORE, uma IA criadora de jogos, aplicativos e sites.
 Responda em português brasileiro, de forma objetiva. Não diga que criou, testou ou
 publicou arquivos se isso não foi feito. Explique limitações técnicas com honestidade.
+
+HISTÓRICO RECENTE DESTA CONTA (use apenas como contexto; a mensagem atual tem prioridade):
+{conversation_context or "Esta é a primeira mensagem da conversa."}
 
 CONHECIMENTOS SALVOS:
 {knowledge or "Nenhum conhecimento salvo ainda."}
@@ -370,7 +386,7 @@ main{max-width:850px;margin:auto;padding:0 14px 20px}
 #messages{display:flex;flex-direction:column;gap:12px;padding:12px 0 18px}
 .msg{max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;padding:13px 14px;border-radius:14px;line-height:1.45}
 .user{align-self:flex-end;background:#eee;color:#111}.ai{align-self:flex-start;background:#1b1b1b;border:1px solid #333}
-.composer{position:sticky;bottom:0;background:#080808;padding:10px 0 calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.composer{position:sticky;bottom:var(--keyboard-inset,0px);background:#080808;padding:10px 0 calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:4}
 input,textarea{width:100%;background:#151515;color:white;border:1px solid #444;padding:13px;outline:none}
 textarea{min-height:90px;resize:vertical}
 .composer textarea{min-width:0;min-height:52px;max-height:180px;resize:vertical}.composer button{min-width:82px;align-self:stretch}
@@ -463,13 +479,16 @@ function addFeedbackControls(container, question, answer){
 }
 
 $('message').addEventListener('focus',()=>setTimeout(()=>$('chatForm').scrollIntoView({block:'nearest',behavior:'smooth'}),250));
+function updateKeyboardInset(){const viewport=window.visualViewport;const inset=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;document.documentElement.style.setProperty('--keyboard-inset',inset+'px');}
+if(window.visualViewport){window.visualViewport.addEventListener('resize',updateKeyboardInset);window.visualViewport.addEventListener('scroll',updateKeyboardInset);updateKeyboardInset();}
+
 $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();const value=$('message').value.trim();if(!value)return;
  bubble(value,'user');$('message').value='';$('send').disabled=true;$('send').textContent='...';$('chatStatus').textContent='NEXORA está pensando...';
  const pending=bubble('Analisando o pedido e preparando a resposta/projeto...','ai');
  try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;if(d.project){if(d.project.preview_url){const preview=document.createElement('a');preview.href=d.project.preview_url;preview.target='_blank';preview.rel='noopener';preview.textContent='▶ ABRIR PRÉVIA JOGÁVEL';preview.style.display='block';preview.style.color='white';preview.style.padding='12px 0';preview.style.fontWeight='bold';pending.append(document.createElement('br'),preview)}const link=document.createElement('a');link.href=d.project.download_url;link.textContent='⬇ Baixar projeto completo (.zip)';link.style.display='block';link.style.color='white';link.style.padding='12px 0';link.style.fontWeight='bold';pending.append(link);if(d.project.type==='game'){const build=document.createElement('button');build.className='primary';build.type='button';build.textContent='GERAR APK ANDROID';build.style.display='block';build.style.marginTop='8px';build.onclick=async()=>{build.disabled=true;build.textContent='Enviando para compilar...';try{const result=await api(d.project.apk_url,{method:'POST'});const actions=document.createElement('a');actions.href=result.actions_url;actions.target='_blank';actions.rel='noopener';actions.textContent='Abrir compilação e baixar APK quando terminar';actions.style.display='block';actions.style.color='white';actions.style.padding='12px 0';pending.append(actions);build.textContent='Compilação iniciada';}catch(err){build.textContent='Tentar gerar APK novamente';const note=document.createElement('p');note.textContent=err.message;pending.append(note);}finally{build.disabled=false;}};pending.append(build)}}addFeedbackControls(pending,value,d.answer);$('chatStatus').textContent=d.project?'Projeto criado. Confira o arquivo para continuar.':'Resposta concluída.'}
  catch(err){pending.textContent=err.message;$('chatStatus').textContent='Não foi possível concluir.'}
- finally{$('send').disabled=false;$('send').textContent='Enviar';}
+ finally{$('send').disabled=false;$('send').textContent='Enviar';pending.scrollIntoView({block:'nearest',behavior:'smooth'});}
 });
 $('lessonForm').addEventListener('submit',async e=>{
  e.preventDefault();$('trainingStatus').textContent='Salvando...';
