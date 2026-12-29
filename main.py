@@ -1,0 +1,248 @@
+import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from threading import Lock
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+try:
+    from google import genai
+except ImportError:
+    genai = None
+
+APP_DIR = Path(__file__).resolve().parent
+DB_PATH = Path(os.getenv("NEXORA_DB_PATH", str(APP_DIR / "nexora.db")))
+DB_LOCK = Lock()
+API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+
+app = FastAPI(title="NEXORA CORE", version="1.1.0")
+
+
+def db_connect():
+    connection = sqlite3.connect(DB_PATH, timeout=20)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def init_db():
+    with DB_LOCK:
+        with db_connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS knowledge (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    question TEXT NOT NULL,
+                    answer TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    question TEXT NOT NULL,
+                    answer TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+
+
+init_db()
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=12000)
+
+
+class Lesson(BaseModel):
+    question: str = Field(min_length=1, max_length=3000)
+    answer: str = Field(min_length=1, max_length=12000)
+
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+@app.get("/health")
+def health():
+    return {"name": "NEXORA CORE", "status": "online", "version": app.version,
+            "gemini_configured": bool(API_KEY)}
+
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    return HTMLResponse(PAGE)
+
+
+@app.post("/chat")
+def chat(data: ChatRequest):
+    if not API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="A IA ainda não está conectada. Configure GEMINI_API_KEY nas variáveis do servidor."
+        )
+    if genai is None:
+        raise HTTPException(status_code=500, detail="Biblioteca google-genai não instalada.")
+
+    with DB_LOCK:
+        with db_connect() as db:
+            lessons = db.execute(
+                "SELECT question, answer FROM knowledge ORDER BY id DESC LIMIT 30"
+            ).fetchall()
+
+    knowledge = "\n".join(
+        f"Pergunta: {row['question']}\nResposta: {row['answer']}"
+        for row in reversed(lessons)
+    )
+    prompt = f"""Você é a NEXORA CORE, uma inteligência artificial criadora de jogos,
+aplicativos e sites. Responda em português brasileiro, com clareza e objetividade.
+Quando o usuário pedir um projeto, explique o que consegue criar e não afirme que
+gerou ou testou arquivos que não foram realmente criados.
+
+CONHECIMENTOS SALVOS:
+{knowledge or "Nenhum conhecimento salvo ainda."}
+
+MENSAGEM DO USUÁRIO:
+{data.message}
+"""
+    try:
+        client = genai.Client(api_key=API_KEY)
+        result = client.models.generate_content(model=MODEL_NAME, contents=prompt)
+        answer = (getattr(result, "text", None) or "").strip()
+        if not answer:
+            answer = "Não consegui gerar uma resposta desta vez. Tente novamente."
+    except Exception as exc:
+        # Do not expose provider secrets or internal exception details to the browser.
+        raise HTTPException(status_code=502, detail="Falha ao consultar a IA. Verifique a chave Gemini e tente novamente.") from exc
+
+    with DB_LOCK:
+        with db_connect() as db:
+            db.execute(
+                "INSERT INTO history(question, answer, created_at) VALUES (?, ?, ?)",
+                (data.message, answer, now_iso())
+            )
+    return {"answer": answer}
+
+
+@app.post("/training/add")
+def add_lesson(data: Lesson):
+    with DB_LOCK:
+        with db_connect() as db:
+            cursor = db.execute(
+                "INSERT INTO knowledge(question, answer, created_at) VALUES (?, ?, ?)",
+                (data.question.strip(), data.answer.strip(), now_iso())
+            )
+    return {"message": "Conhecimento salvo na NEXORA CORE.", "id": cursor.lastrowid}
+
+
+@app.get("/training/knowledge")
+def list_knowledge():
+    with DB_LOCK:
+        with db_connect() as db:
+            rows = db.execute(
+                "SELECT id, question, answer, created_at FROM knowledge ORDER BY id DESC"
+            ).fetchall()
+    return {"knowledge": [dict(row) for row in rows]}
+
+
+@app.delete("/training/knowledge/{lesson_id}")
+def delete_lesson(lesson_id: int):
+    with DB_LOCK:
+        with db_connect() as db:
+            cursor = db.execute("DELETE FROM knowledge WHERE id = ?", (lesson_id,))
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Conhecimento não encontrado.")
+    return {"message": "Conhecimento removido."}
+
+
+@app.get("/history")
+def history(limit: int = 30):
+    limit = max(1, min(limit, 100))
+    with DB_LOCK:
+        with db_connect() as db:
+            rows = db.execute(
+                "SELECT question, answer, created_at FROM history ORDER BY id DESC LIMIT ?",
+                (limit,)
+            ).fetchall()
+    return {"history": [dict(row) for row in rows]}
+
+
+PAGE = r"""<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<title>NEXORA CORE</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#080808;color:#f5f5f5;font:16px Arial,sans-serif;min-height:100vh}
+header{padding:18px 16px;border-bottom:1px solid #292929;background:#0d0d0d;position:sticky;top:0;z-index:2}
+header h1{font-size:21px;letter-spacing:4px;margin:0}header p{margin:6px 0 0;color:#aaa;font-size:13px}
+nav{display:flex;gap:8px;padding:12px 14px;max-width:850px;margin:auto}
+button,input,textarea{font:inherit;border-radius:10px}
+nav button,.action{border:1px solid #555;background:#171717;color:white;padding:11px 14px}
+nav button.active,.primary{background:#f5f5f5;color:#080808;border-color:#f5f5f5;font-weight:700}
+main{max-width:850px;margin:auto;padding:0 14px 20px}
+.panel{display:none}.panel.active{display:block}
+#messages{display:flex;flex-direction:column;gap:12px;padding:12px 0 18px}
+.msg{max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere;padding:13px 14px;border-radius:14px;line-height:1.45}
+.user{align-self:flex-end;background:#eee;color:#111}.ai{align-self:flex-start;background:#1b1b1b;border:1px solid #333}
+.composer{position:sticky;bottom:0;background:#080808;padding:10px 0 calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
+input,textarea{width:100%;background:#151515;color:white;border:1px solid #444;padding:13px;outline:none}
+textarea{min-height:90px;resize:vertical}
+.composer input{min-width:0}.composer button{min-width:82px}
+small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-bottom:7px}
+.item{background:#171717;border:1px solid #333;border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+.item button{margin-top:8px}.status{color:#bbb;padding:8px 0;font-size:13px}
+@media(max-width:480px){header{padding-top:14px}.msg{max-width:96%}nav{padding:10px;overflow:auto}nav button{white-space:nowrap}}
+</style>
+</head>
+<body>
+<header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span></p></header>
+<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button></nav>
+<main>
+<section id="chat" class="panel active">
+<div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
+<form id="chatForm" class="composer"><input id="message" autocomplete="off" placeholder="Peça para criar um jogo, app ou site..." required><button class="primary" id="send">Enviar</button></form>
+<p class="status" id="chatStatus">Suas conversas aparecem aqui.</p>
+</section>
+<section id="training" class="panel">
+<h2>Training Lab</h2><p class="muted">Adicione conhecimentos para a NEXORA consultar nas próximas conversas.</p>
+<form id="lessonForm">
+<div class="field"><label for="question">O que a IA deve aprender?</label><input id="question" required maxlength="3000" placeholder="Ex.: Como funciona meu jogo"></div>
+<div class="field"><label for="answer">Resposta ou explicação</label><textarea id="answer" required maxlength="12000" placeholder="Escreva o conhecimento..."></textarea></div>
+<button class="primary">Salvar conhecimento</button>
+</form><div id="lessons"></div><p class="status" id="trainingStatus"></p>
+</section>
+<section id="history" class="panel"><h2>Histórico recente</h2><div id="historyItems"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));
+ document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));
+ if(b.dataset.tab==='training')loadLessons();if(b.dataset.tab==='history')loadHistory();
+}));
+async function api(url,options={}){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.detail||'Erro na solicitação');return d}
+function bubble(text,kind){const d=document.createElement('div');d.className='msg '+kind;d.textContent=text;$('messages').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
+$('chatForm').addEventListener('submit',async e=>{
+ e.preventDefault();const value=$('message').value.trim();if(!value)return;
+ bubble(value,'user');$('message').value='';$('send').disabled=true;$('send').textContent='...';$('chatStatus').textContent='NEXORA está pensando...';
+ const pending=bubble('Pensando...','ai');
+ try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;$('chatStatus').textContent='Resposta concluída.'}
+ catch(err){pending.textContent=err.message;$('chatStatus').textContent='Não foi possível concluir.'}
+ finally{$('send').disabled=false;$('send').textContent='Enviar';}
+});
+$('lessonForm').addEventListener('submit',async e=>{
+ e.preventDefault();$('trainingStatus').textContent='Salvando...';
+ try{await api('/training/add',{method:'POST',body:JSON.stringify({question:$('question').value,answer:$('answer').value})});$('lessonForm').reset();$('trainingStatus').textContent='Conhecimento salvo!';loadLessons()}
+ catch(err){$('trainingStatus').textContent=err.message}
+});
+async function loadLessons(){try{const d=await api('/training/knowledge');$('lessons').replaceChildren();d.knowledge.forEach(x=>{const el=document.createElement('div');el.className='item';const t=document.createElement('strong');t.textContent=x.question;const p=document.createElement('p');p.textContent=x.answer;const btn=document.createElement('button');btn.className='action';btn.textContent='Excluir';btn.onclick=async()=>{if(confirm('Excluir este conhecimento?')){await api('/training/knowledge/'+x.id,{method:'DELETE'});loadLessons()}};el.append(t,p,btn);$('lessons').append(el)})}catch(e){$('trainingStatus').textContent=e.message}}
+async function loadHistory(){try{const d=await api('/history');$('historyItems').replaceChildren();d.history.forEach(x=>{const el=document.createElement('div');el.className='item';const q=document.createElement('strong');q.textContent='Você: '+x.question;const a=document.createElement('p');a.textContent='NEXORA: '+x.answer;el.append(q,a);$('historyItems').append(el)})}catch(e){$('historyItems').textContent=e.message}}
+api('/health').then(d=>$('status').textContent=d.gemini_configured?'Online':'Online · configure a chave Gemini').catch(()=>$('status').textContent='Verifique o servidor');
+</script>
+</body></html>"""
