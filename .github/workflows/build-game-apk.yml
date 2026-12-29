@@ -66,7 +66,10 @@ jobs:
         run: |
           PROJECT_PATH="${{ inputs.project_path || 'nexora_projects/games/ci_smoke_test' }}"
           mkdir -p "$PROJECT_PATH/build"
-          godot --headless --path "$PROJECT_PATH" --export-debug "Android" "$PROJECT_PATH/build/nexora-debug.apk"
+          cd "$PROJECT_PATH"
+          test -d build
+          godot --headless --path . --export-debug "Android" "build/nexora-debug.apk"
+          test -s build/nexora-debug.apk
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
