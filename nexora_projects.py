@@ -23,6 +23,19 @@ class WebProjectRequest(BaseModel):
 def safe_slug(value: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]+", "_", value).strip("_").lower()[:42] or "projeto_nexora"
 
+def suggest_project_title(description: str, kind: str) -> str:
+    names = {
+        "anime": "Anime NEXORA",
+        "store": "Loja NEXORA",
+        "restaurant": "Cardápio NEXORA",
+        "tasks": "Tarefas NEXORA",
+        "portfolio": "Portfólio NEXORA",
+        "blog": "Blog NEXORA",
+        "booking": "Agendamentos NEXORA",
+        "landing": "App NEXORA" if kind == "app" else "Site NEXORA",
+    }
+    return names[detect_template(description)]
+
 def detect_template(description: str) -> str:
     text = description.lower()
     rules = [
@@ -145,6 +158,7 @@ document.getElementById('booking').onsubmit=e=>{e.preventDefault();const d=new F
 """
         scripts = ""
     page = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090909"><title>__TITLE__</title><style>__CSS__</style></head><body><header><strong>NEXORA PROJECT</strong><span class="pill">__LABEL__</span></header><main>__BODY__</main><footer>Projeto inicial criado pela NEXORA CORE · Edite os textos e conecte seus serviços.</footer><script>__SCRIPT__</script></body></html>"""
+    body += '<section class="panel"><h2>Pedido original</h2><p>' + safe_description + '</p></section>'
     page = page.replace("__TITLE__", safe_title).replace("__CSS__", common_css).replace("__LABEL__", label).replace("__BODY__", body).replace("__SCRIPT__", scripts)
     return page, features, files
 
