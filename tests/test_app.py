@@ -84,7 +84,9 @@ def test_game_generator_creates_downloadable_godot_project(monkeypatch, tmp_path
     import nexora_games
 
     monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
-    response = TestClient(main.app).post(
+    client = TestClient(main.app)
+    client.post('/auth/register', json={'email': 'game@nexora.dev', 'password': 'senha-game-123'})
+    response = client.post(
         "/games/create",
         json={
             "title": "Aventura Teste",
@@ -97,14 +99,16 @@ def test_game_generator_creates_downloadable_godot_project(monkeypatch, tmp_path
     assert payload["engine"] == "Godot 4"
     assert (tmp_path / "aventura_teste.zip").is_file()
 
-    download = TestClient(main.app).get(payload["download_url"])
+    download = client.get(payload["download_url"])
     assert download.status_code == 200
     assert download.headers["content-type"] == "application/zip"
 
 def test_apk_build_reports_missing_cloud_configuration(monkeypatch):
+    client = TestClient(main.app)
+    client.post('/auth/register', json={'email': 'apk@nexora.dev', 'password': 'senha-apk-123'})
     monkeypatch.delenv("NEXORA_GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("NEXORA_GITHUB_REPO", raising=False)
-    response = TestClient(main.app).post("/games/build-apk/projeto-inexistente")
+    response = client.post("/games/build-apk/projeto-inexistente")
     assert response.status_code == 503
     assert "NEXORA_GITHUB_TOKEN" in response.json()["detail"]
 
