@@ -48,12 +48,33 @@ def test_training_lesson_can_be_created_listed_and_deleted():
     )
 
 
-def test_chat_explains_that_gemini_key_is_required():
-    response = TestClient(main.app).post("/chat", json={"message": "Olá"})
+def test_chat_requires_login_then_explains_missing_gemini_key():
+    client = TestClient(main.app)
+    anonymous = client.post('/chat', json={'message': 'Olá'})
+    assert anonymous.status_code == 401
+    registered = client.post('/auth/register', json={'email': 'teste@nexora.dev', 'password': 'senha-forte-123'})
+    assert registered.status_code == 200
+    response = client.post('/chat', json={'message': 'Olá'})
     assert response.status_code == 503
-    assert "GEMINI_API_KEY" in response.json()["detail"]
+    assert 'GEMINI_API_KEY' in response.json()['detail']
 
+def test_account_registration_login_and_personal_history():
+    client = TestClient(main.app)
+    created = client.post('/auth/register', json={'email': 'conta@nexora.dev', 'password': 'senha-segura-123'})
+    assert created.status_code == 200
+    assert client.get('/auth/me').json()['user']['email'] == 'conta@nexora.dev'
+    assert client.get('/history').status_code == 200
+    client.post('/auth/logout')
+    assert client.get('/history').status_code == 401
+    logged = client.post('/auth/login', json={'email': 'conta@nexora.dev', 'password': 'senha-segura-123'})
+    assert logged.status_code == 200
+    assert client.get('/auth/me').status_code == 200
 
+def test_account_rejects_short_password_and_duplicate_email():
+    client = TestClient(main.app)
+    assert client.post('/auth/register', json={'email': 'novo@nexora.dev', 'password': '123'}).status_code == 422
+    assert client.post('/auth/register', json={'email': 'dup@nexora.dev', 'password': 'senha-segura-123'}).status_code == 200
+    assert client.post('/auth/register', json={'email': 'DUP@nexora.dev', 'password': 'senha-segura-123'}).status_code == 409
 def test_empty_chat_message_is_rejected():
     response = TestClient(main.app).post("/chat", json={"message": ""})
     assert response.status_code == 422
