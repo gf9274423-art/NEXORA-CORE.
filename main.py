@@ -115,7 +115,7 @@ def home():
 
 def detect_project_request(message: str):
     text = message.lower()
-    action = any(word in text for word in ("crie", "criar", "faça", "fazer", "desenvolva", "construa", "monta", "gere", "gerar"))
+    action = any(word in text for word in ("crie", "criar", "faça", "faz", "fazer", "desenvolva", "desenvolver", "construa", "construir", "monta", "montar", "gere", "gerar", "quero criar", "quero fazer"))
     if not action:
         return None
     if any(word in text for word in ("jogo", "game")):
@@ -176,12 +176,16 @@ def chat(data: ChatRequest, request: Request):
                 kind=kind,
                 description=data.message
             ))
+            feature_text = ", ".join(result.get("features", []))
             answer = (
-                "Criei um projeto inicial de " + ("aplicativo web" if kind == "app" else "site") +
-                " com página responsiva e interação básica. Integrações e funções específicas ainda precisam ser desenvolvidas."
+                "Criei um " + ("aplicativo web" if kind == "app" else "site") +
+                " com o modelo " + result.get("template", "personalizável") +
+                ". Recursos incluídos: " + feature_text +
+                ". Recursos que dependem de serviços externos, como pagamentos, login próprio, envio real de pedidos ou reprodução de mídia, precisam de integração."
             )
             project = {"type": kind, "name": result["project"], "download_url": result["download_url"],
-                       "files": result["files"]}
+                       "files": result["files"], "template": result.get("template"),
+                       "features": result.get("features", []), "preview_url": result.get("preview_url")}
         with DB_LOCK:
             with db_connect() as db:
                 db.execute(
@@ -450,7 +454,7 @@ $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();const value=$('message').value.trim();if(!value)return;
  bubble(value,'user');$('message').value='';$('send').disabled=true;$('send').textContent='...';$('chatStatus').textContent='NEXORA está pensando...';
  const pending=bubble('Analisando o pedido e preparando a resposta/projeto...','ai');
- try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;if(d.project){const link=document.createElement('a');link.href=d.project.download_url;link.textContent='Baixar projeto criado (.zip)';link.style.display='inline-block';link.style.color='white';link.style.padding='12px 0';link.style.fontWeight='bold';pending.append(document.createElement('br'),link)}addFeedbackControls(pending,value,d.answer);$('chatStatus').textContent=d.project?'Projeto criado. Confira o arquivo para continuar.':'Resposta concluída.'}
+ try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;if(d.project){if(d.project.preview_url){const preview=document.createElement('a');preview.href=d.project.preview_url;preview.target='_blank';preview.rel='noopener';preview.textContent='Abrir prévia';preview.style.display='inline-block';preview.style.color='white';preview.style.padding='12px 12px 12px 0';preview.style.fontWeight='bold';pending.append(document.createElement('br'),preview)}const link=document.createElement('a');link.href=d.project.download_url;link.textContent='Baixar projeto criado (.zip)';link.style.display='inline-block';link.style.color='white';link.style.padding='12px 0';link.style.fontWeight='bold';pending.append(link)}addFeedbackControls(pending,value,d.answer);$('chatStatus').textContent=d.project?'Projeto criado. Confira o arquivo para continuar.':'Resposta concluída.'}
  catch(err){pending.textContent=err.message;$('chatStatus').textContent='Não foi possível concluir.'}
  finally{$('send').disabled=false;$('send').textContent='Enviar';}
 });
