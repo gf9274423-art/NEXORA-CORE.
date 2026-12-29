@@ -24,7 +24,7 @@ DB_LOCK = Lock()
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
-app = FastAPI(title="NEXORA CORE", version="1.2.0")
+app = FastAPI(title="NEXORA CORE", version="1.3.0")
 app.include_router(games_router)
 app.include_router(projects_router)
 app.include_router(evolution_router)
