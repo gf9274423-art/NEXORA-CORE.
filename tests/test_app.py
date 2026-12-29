@@ -130,3 +130,18 @@ def test_training_lab_requires_login():
     client = TestClient(main.app)
     assert client.get('/training/knowledge').status_code == 401
     assert client.get('/learning/status').status_code == 401
+
+def test_training_and_projects_are_isolated_between_accounts(monkeypatch, tmp_path):
+    import nexora_games
+    monkeypatch.setattr(nexora_games, 'GAMES_DIR', tmp_path)
+    first = TestClient(main.app)
+    second = TestClient(main.app)
+    first.post('/auth/register', json={'email': 'primeiro@nexora.dev', 'password': 'senha-primeiro-123'})
+    second.post('/auth/register', json={'email': 'segundo@nexora.dev', 'password': 'senha-segundo-123'})
+    first.post('/training/add', json={'question': 'Meu sistema', 'answer': 'Minha correção privada'})
+    created = first.post('/games/create', json={'title': 'Meu Jogo Privado', 'genre': 'aventura', 'description': 'Projeto privado de teste'})
+    assert created.status_code == 200
+    assert len(first.get('/my-projects').json()['projects']) == 1
+    assert second.get('/my-projects').json()['projects'] == []
+    assert second.get('/training/knowledge').json()['knowledge'] == []
+    assert second.get('/games/download/' + created.json()['game']).status_code == 404
