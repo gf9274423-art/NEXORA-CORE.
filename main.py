@@ -8,6 +8,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+from nexora_games import router as games_router
+
 try:
     from google import genai
 except ImportError:
@@ -19,7 +21,8 @@ DB_LOCK = Lock()
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
-app = FastAPI(title="NEXORA CORE", version="1.1.0")
+app = FastAPI(title="NEXORA CORE", version="1.2.0")
+app.include_router(games_router)
 
 
 def db_connect():
@@ -202,13 +205,14 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </head>
 <body>
 <header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span></p></header>
-<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button></nav>
+<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button></nav>
 <main>
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
 <form id="chatForm" class="composer"><input id="message" autocomplete="off" placeholder="Peça para criar um jogo, app ou site..." required><button class="primary" id="send">Enviar</button></form>
 <p class="status" id="chatStatus">Suas conversas aparecem aqui.</p>
 </section>
+<section id="games" class="panel"><h2>Criador de jogos 3D</h2><p class="muted">Descreva seu jogo para criar um projeto Godot 3D.</p><form id="gameForm"><div class="field"><label for="gameTitle">Nome do jogo</label><input id="gameTitle" maxlength="60" required placeholder="Meu jogo 3D"></div><div class="field"><label for="gameGenre">Gênero</label><input id="gameGenre" maxlength="40" value="aventura"></div><div class="field"><label for="gameDescription">Como deve ser o jogo?</label><textarea id="gameDescription" maxlength="3000" required placeholder="Descreva cenário, personagem e objetivo..."></textarea></div><button class="primary" id="gameCreate">Criar projeto 3D</button></form><p class="status" id="gameStatus"></p><div id="gameResult"></div></section>
 <section id="training" class="panel">
 <h2>Training Lab</h2><p class="muted">Adicione conhecimentos para a NEXORA consultar nas próximas conversas.</p>
 <form id="lessonForm">
@@ -242,6 +246,13 @@ $('lessonForm').addEventListener('submit',async e=>{
  catch(err){$('trainingStatus').textContent=err.message}
 });
 async function loadLessons(){try{const d=await api('/training/knowledge');$('lessons').replaceChildren();d.knowledge.forEach(x=>{const el=document.createElement('div');el.className='item';const t=document.createElement('strong');t.textContent=x.question;const p=document.createElement('p');p.textContent=x.answer;const btn=document.createElement('button');btn.className='action';btn.textContent='Excluir';btn.onclick=async()=>{if(confirm('Excluir este conhecimento?')){await api('/training/knowledge/'+x.id,{method:'DELETE'});loadLessons()}};el.append(t,p,btn);$('lessons').append(el)})}catch(e){$('trainingStatus').textContent=e.message}}
+$('gameForm').addEventListener('submit',async e=>{
+ e.preventDefault();$('gameCreate').disabled=true;$('gameStatus').textContent='Criando projeto 3D...';$('gameResult').replaceChildren();
+ try{const d=await api('/games/create',{method:'POST',body:JSON.stringify({title:$('gameTitle').value,genre:$('gameGenre').value,description:$('gameDescription').value})});$('gameStatus').textContent='Projeto criado: '+d.game;
+ const link=document.createElement('a');link.href=d.download_url;link.textContent='Baixar projeto Godot (.zip)';link.style.display='inline-block';link.style.padding='12px';link.style.color='white';$('gameResult').append(link);
+ const note=document.createElement('p');note.className='muted';note.textContent='Este ZIP é o projeto-fonte. A compilação automática do APK ainda não está conectada.';$('gameResult').append(note);
+ }catch(err){$('gameStatus').textContent=err.message}finally{$('gameCreate').disabled=false}
+});
 async function loadHistory(){try{const d=await api('/history');$('historyItems').replaceChildren();d.history.forEach(x=>{const el=document.createElement('div');el.className='item';const q=document.createElement('strong');q.textContent='Você: '+x.question;const a=document.createElement('p');a.textContent='NEXORA: '+x.answer;el.append(q,a);$('historyItems').append(el)})}catch(e){$('historyItems').textContent=e.message}}
 api('/health').then(d=>$('status').textContent=d.gemini_configured?'Online':'Online · configure a chave Gemini').catch(()=>$('status').textContent='Verifique o servidor');
 </script>
