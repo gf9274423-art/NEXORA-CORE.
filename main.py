@@ -52,6 +52,16 @@ def init_db():
                     created_at TEXT NOT NULL
                 )
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS learning_feedback (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    question TEXT NOT NULL,
+                    answer TEXT NOT NULL,
+                    rating TEXT NOT NULL CHECK(rating IN ('good', 'bad')),
+                    correction TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                )
+            """)
 
 
 init_db()
@@ -64,6 +74,13 @@ class ChatRequest(BaseModel):
 class Lesson(BaseModel):
     question: str = Field(min_length=1, max_length=3000)
     answer: str = Field(min_length=1, max_length=12000)
+
+
+class LearningFeedback(BaseModel):
+    question: str = Field(min_length=1, max_length=12000)
+    answer: str = Field(min_length=1, max_length=12000)
+    rating: str = Field(pattern="^(good|bad)$")
+    correction: str = Field(default="", max_length=12000)
 
 
 def now_iso():
@@ -97,9 +114,19 @@ def chat(data: ChatRequest):
                 "SELECT question, answer FROM knowledge ORDER BY id DESC LIMIT 30"
             ).fetchall()
 
+    with DB_LOCK:
+        with db_connect() as db:
+            corrections = db.execute(
+                "SELECT question, correction FROM learning_feedback WHERE rating = 'bad' AND correction != '' ORDER BY id DESC LIMIT 20"
+            ).fetchall()
+
     knowledge = "\n".join(
         f"Pergunta: {row['question']}\nResposta: {row['answer']}"
         for row in reversed(lessons)
+    )
+    learned_corrections = "\n".join(
+        f"Pedido anterior: {row['question']}\nCorreção aprovada pelo usuário: {row['correction']}"
+        for row in reversed(corrections)
     )
     prompt = f"""Você é a NEXORA CORE, uma inteligência artificial criadora de jogos,
 aplicativos e sites. Responda em português brasileiro, com clareza e objetividade.
@@ -108,6 +135,9 @@ gerou ou testou arquivos que não foram realmente criados.
 
 CONHECIMENTOS SALVOS:
 {knowledge or "Nenhum conhecimento salvo ainda."}
+
+CORREÇÕES APROVADAS PELO USUÁRIO (use quando forem relevantes):
+{learned_corrections or "Ainda não há correções registradas."}
 
 MENSAGEM DO USUÁRIO:
 {data.message}
@@ -129,6 +159,46 @@ MENSAGEM DO USUÁRIO:
                 (data.message, answer, now_iso())
             )
     return {"answer": answer}
+
+
+@app.post("/learning/feedback")
+def save_learning_feedback(data: LearningFeedback):
+    question = data.question.strip()
+    answer = data.answer.strip()
+    correction = data.correction.strip()
+    if data.rating == "bad" and not correction:
+        raise HTTPException(status_code=422, detail="Explique como a resposta deveria ser corrigida para a NEXORA aprender.")
+    with DB_LOCK:
+        with db_connect() as db:
+            cursor = db.execute(
+                "INSERT INTO learning_feedback(question, answer, rating, correction, created_at) VALUES (?, ?, ?, ?, ?)",
+                (question, answer, data.rating, correction, now_iso())
+            )
+            if data.rating == "bad":
+                db.execute(
+                    "INSERT INTO knowledge(question, answer, created_at) VALUES (?, ?, ?)",
+                    ("Correção aprovada pelo usuário para: " + question[:2900], correction, now_iso())
+                )
+    return {"ok": True, "message": "Feedback registrado. A correção será consultada nas próximas conversas.", "id": cursor.lastrowid}
+
+
+@app.get("/learning/status")
+def learning_status():
+    with DB_LOCK:
+        with db_connect() as db:
+            total = db.execute("SELECT COUNT(*) FROM learning_feedback").fetchone()[0]
+            corrections = db.execute("SELECT COUNT(*) FROM learning_feedback WHERE rating = 'bad' AND correction != ''").fetchone()[0]
+            lessons = db.execute("SELECT COUNT(*) FROM knowledge").fetchone()[0]
+            recent = db.execute(
+                "SELECT question, correction, created_at FROM learning_feedback WHERE correction != '' ORDER BY id DESC LIMIT 5"
+            ).fetchall()
+    return {
+        "feedback_total": total,
+        "corrections_learned": corrections,
+        "knowledge_total": lessons,
+        "recent_corrections": [dict(row) for row in recent],
+        "learning_mode": "feedback-supervision"
+    }
 
 
 @app.post("/training/add")
@@ -216,7 +286,8 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </section>
 <section id="games" class="panel"><h2>Criador de jogos 3D</h2><p class="muted">Descreva seu jogo para criar um projeto Godot 3D.</p><form id="gameForm"><div class="field"><label for="gameTitle">Nome do jogo</label><input id="gameTitle" maxlength="60" required placeholder="Meu jogo 3D"></div><div class="field"><label for="gameGenre">Gênero</label><input id="gameGenre" maxlength="40" value="aventura"></div><div class="field"><label for="gameDescription">Como deve ser o jogo?</label><textarea id="gameDescription" maxlength="3000" required placeholder="Descreva cenário, personagem e objetivo..."></textarea></div><button class="primary" id="gameCreate">Criar projeto 3D</button></form><p class="status" id="gameStatus"></p><div id="gameResult"></div></section>
 <section id="training" class="panel">
-<h2>Training Lab</h2><p class="muted">Adicione conhecimentos para a NEXORA consultar nas próximas conversas.</p>
+<h2>Training Lab</h2>
+<div class="item"><strong>Evolução da NEXORA</strong><p class="status" id="learningStats">Carregando dados de aprendizado...</p><div id="learningCorrections"></div></div><p class="muted">Adicione conhecimentos para a NEXORA consultar nas próximas conversas.</p>
 <form id="lessonForm">
 <div class="field"><label for="question">O que a IA deve aprender?</label><input id="question" required maxlength="3000" placeholder="Ex.: Como funciona meu jogo"></div>
 <div class="field"><label for="answer">Resposta ou explicação</label><textarea id="answer" required maxlength="12000" placeholder="Escreva o conhecimento..."></textarea></div>
@@ -252,15 +323,28 @@ const $=id=>document.getElementById(id);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));
  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));
- if(b.dataset.tab==='training')loadLessons();if(b.dataset.tab==='history')loadHistory();if(b.dataset.tab==='system')loadSystemStatus();if(b.dataset.tab==='studio')loadStudioConfig();
+ if(b.dataset.tab==='training'){loadLessons();loadLearningStatus();}if(b.dataset.tab==='history')loadHistory();if(b.dataset.tab==='system')loadSystemStatus();if(b.dataset.tab==='studio')loadStudioConfig();
 }));
 async function api(url,options={}){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.detail||'Erro na solicitação');return d}
 function bubble(text,kind){const d=document.createElement('div');d.className='msg '+kind;d.textContent=text;$('messages').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
+function addFeedbackControls(container, question, answer){
+ const area=document.createElement('div');area.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px';
+ const good=document.createElement('button');good.className='action';good.type='button';good.textContent='👍 Boa resposta';
+ const bad=document.createElement('button');bad.className='action';bad.type='button';bad.textContent='👎 Corrigir';
+ const correction=document.createElement('textarea');correction.placeholder='Explique o que a NEXORA deveria ter respondido...';correction.maxLength=12000;correction.style.display='none';
+ const save=document.createElement('button');save.className='primary';save.type='button';save.textContent='Enviar correção';save.style.display='none';
+ const status=document.createElement('small');status.className='status';
+ good.onclick=async()=>{good.disabled=true;try{const r=await api('/learning/feedback',{method:'POST',body:JSON.stringify({question,answer,rating:'good'})});status.textContent=r.message;bad.disabled=true}catch(e){status.textContent=e.message;good.disabled=false}};
+ bad.onclick=()=>{correction.style.display='block';save.style.display='inline-block';correction.focus()};
+ save.onclick=async()=>{save.disabled=true;try{const r=await api('/learning/feedback',{method:'POST',body:JSON.stringify({question,answer,rating:'bad',correction:correction.value})});status.textContent=r.message;good.disabled=true;bad.disabled=true;correction.disabled=true}catch(e){status.textContent=e.message;save.disabled=false}};
+ area.append(good,bad,correction,save,status);container.append(area);
+}
+
 $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();const value=$('message').value.trim();if(!value)return;
  bubble(value,'user');$('message').value='';$('send').disabled=true;$('send').textContent='...';$('chatStatus').textContent='NEXORA está pensando...';
  const pending=bubble('Pensando...','ai');
- try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;$('chatStatus').textContent='Resposta concluída.'}
+ try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;addFeedbackControls(pending,value,d.answer);$('chatStatus').textContent='Resposta concluída.'}
  catch(err){pending.textContent=err.message;$('chatStatus').textContent='Não foi possível concluir.'}
  finally{$('send').disabled=false;$('send').textContent='Enviar';}
 });
@@ -269,6 +353,10 @@ $('lessonForm').addEventListener('submit',async e=>{
  try{await api('/training/add',{method:'POST',body:JSON.stringify({question:$('question').value,answer:$('answer').value})});$('lessonForm').reset();$('trainingStatus').textContent='Conhecimento salvo!';loadLessons()}
  catch(err){$('trainingStatus').textContent=err.message}
 });
+async function loadLearningStatus(){
+ try{const d=await api('/learning/status');$('learningStats').textContent='Feedbacks: '+d.feedback_total+' · Correções aprendidas: '+d.corrections_learned+' · Conhecimentos: '+d.knowledge_total;$('learningCorrections').replaceChildren();d.recent_corrections.forEach(item=>{const el=document.createElement('div');el.className='item';const q=document.createElement('strong');q.textContent='Pedido: '+item.question;const p=document.createElement('p');p.textContent='Correção: '+item.correction;el.append(q,p);$('learningCorrections').append(el)})}
+ catch(e){$('learningStats').textContent=e.message}
+}
 async function loadLessons(){try{const d=await api('/training/knowledge');$('lessons').replaceChildren();d.knowledge.forEach(x=>{const el=document.createElement('div');el.className='item';const t=document.createElement('strong');t.textContent=x.question;const p=document.createElement('p');p.textContent=x.answer;const btn=document.createElement('button');btn.className='action';btn.textContent='Excluir';btn.onclick=async()=>{if(confirm('Excluir este conhecimento?')){await api('/training/knowledge/'+x.id,{method:'DELETE'});loadLessons()}};el.append(t,p,btn);$('lessons').append(el)})}catch(e){$('trainingStatus').textContent=e.message}}
 $('gameForm').addEventListener('submit',async e=>{
  e.preventDefault();$('gameCreate').disabled=true;$('gameStatus').textContent='Criando projeto 3D...';$('gameResult').replaceChildren();
