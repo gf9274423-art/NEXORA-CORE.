@@ -108,7 +108,9 @@ def test_apk_build_reports_missing_cloud_configuration(monkeypatch):
     client.post('/auth/register', json={'email': 'apk@nexora.dev', 'password': 'senha-apk-123'})
     monkeypatch.delenv("NEXORA_GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("NEXORA_GITHUB_REPO", raising=False)
-    response = client.post("/games/build-apk/projeto-inexistente")
+    created = client.post('/games/create', json={'title': 'APK Teste', 'genre': 'aventura', 'description': 'Teste de compilação Android'})
+    assert created.status_code == 200
+    response = client.post('/games/build-apk/' + created.json()['game'])
     assert response.status_code == 503
     assert "NEXORA_GITHUB_TOKEN" in response.json()["detail"]
 
