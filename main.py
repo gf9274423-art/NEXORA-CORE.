@@ -8,7 +8,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from nexora_games import router as games_router
+from nexora_games import router as games_router, GameRequest, create_game
+from nexora_projects import router as projects_router, WebProjectRequest, create_web_project
+from nexora_evolution import router as evolution_router, assess_upgrade
 from nexora_terminal import router as terminal_router
 
 try:
@@ -22,8 +24,10 @@ DB_LOCK = Lock()
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
-app = FastAPI(title="NEXORA CORE", version="1.2.0")
+app = FastAPI(title="NEXORA CORE", version="1.3.0")
 app.include_router(games_router)
+app.include_router(projects_router)
+app.include_router(evolution_router)
 app.include_router(terminal_router)
 
 
@@ -98,13 +102,84 @@ def home():
     return HTMLResponse(PAGE)
 
 
+def detect_project_request(message: str):
+    text = message.lower()
+    action = any(word in text for word in ("crie", "criar", "faça", "fazer", "desenvolva", "construa", "monta", "gere", "gerar"))
+    if not action:
+        return None
+    if any(word in text for word in ("jogo", "game")):
+        genres = {
+            "corrida": ("corrida", "carro", "racing"),
+            "mundo aberto": ("mundo aberto", "open world"),
+            "rpg": ("rpg", "roleplay"),
+            "tiro": ("tiro", "fps", "shooter"),
+            "terror": ("terror", "horror"),
+            "sobrevivência": ("sobreviv", "survival"),
+            "simulador": ("simulador", "simulação"),
+            "estratégia": ("estratégia", "strategy"),
+            "aventura": ("aventura", "adventure"),
+            "plataforma": ("plataforma", "platformer"),
+            "esportes": ("esporte", "futebol"),
+            "puzzle": ("puzzle", "quebra-cabeça")
+        }
+        genre = next((name for name, words in genres.items() if any(w in text for w in words)), "aventura")
+        return ("game", genre)
+    if any(word in text for word in ("aplicativo", " app ", "app ", "aplicação")):
+        return ("app", "app")
+    if "site" in text or "página web" in text or "website" in text:
+        return ("site", "site")
+    return None
+
+
 @app.post("/chat")
 def chat(data: ChatRequest):
+    if any(term in data.message.lower() for term in ("melhore a ia", "melhore a qualidade", "aumente o fps", "deixe a ia mais inteligente", "evolua a nexora", "melhore os jogos", "otimize os jogos")):
+        plan = assess_upgrade(data.message)
+        supported = ", ".join(plan["supported_now"]) or "Nenhuma capacidade avançada disponível ainda"
+        missing = ", ".join(plan["missing_capabilities"]) or "Nenhuma lacuna específica identificada"
+        answer = f"Analisei o pedido. Já posso usar: {supported}. Ainda falta: {missing}. Melhorias seguras compatíveis são aplicadas ao gerar o próximo projeto. Mudanças no código da própria NEXORA precisam de revisão e testes antes de entrar em produção."
+        with DB_LOCK:
+            with db_connect() as db:
+                db.execute("INSERT INTO history(question, answer, created_at) VALUES (?, ?, ?)", (data.message, answer, now_iso()))
+        return {"answer": answer, "evolution": plan}
+
+    project_intent = detect_project_request(data.message)
+    if project_intent:
+        kind, genre = project_intent
+        if kind == "game":
+            result = create_game(GameRequest(
+                title="Jogo NEXORA",
+                genre=genre,
+                description=data.message[:3000] if len(data.message) >= 8 else data.message + " para celular"
+            ))
+            answer = (
+                "Criei um projeto inicial de jogo 3D em Godot. Ele contém os arquivos-fonte "
+                "e pode ser baixado para continuar o desenvolvimento. Ainda não é um jogo ultra-realista completo."
+            )
+            project = {"type": "game", "name": result["game"], "download_url": result["download_url"],
+                       "files": result["files"], "engine": result["engine"]}
+        else:
+            result = create_web_project(WebProjectRequest(
+                title="Projeto NEXORA",
+                kind=kind,
+                description=data.message
+            ))
+            answer = (
+                "Criei um projeto inicial de " + ("aplicativo web" if kind == "app" else "site") +
+                " com página responsiva e interação básica. Integrações e funções específicas ainda precisam ser desenvolvidas."
+            )
+            project = {"type": kind, "name": result["project"], "download_url": result["download_url"],
+                       "files": result["files"]}
+        with DB_LOCK:
+            with db_connect() as db:
+                db.execute(
+                    "INSERT INTO history(question, answer, created_at) VALUES (?, ?, ?)",
+                    (data.message, answer, now_iso())
+                )
+        return {"answer": answer, "project": project}
+
     if not API_KEY:
-        raise HTTPException(
-            status_code=503,
-            detail="A IA ainda não está conectada. Configure GEMINI_API_KEY nas variáveis do servidor."
-        )
+        raise HTTPException(status_code=503, detail="A IA ainda não está conectada. Configure GEMINI_API_KEY nas variáveis do servidor.")
     if genai is None:
         raise HTTPException(status_code=500, detail="Biblioteca google-genai não instalada.")
 
@@ -113,44 +188,35 @@ def chat(data: ChatRequest):
             lessons = db.execute(
                 "SELECT question, answer FROM knowledge ORDER BY id DESC LIMIT 30"
             ).fetchall()
-
-    with DB_LOCK:
-        with db_connect() as db:
             corrections = db.execute(
                 "SELECT question, correction FROM learning_feedback WHERE rating = 'bad' AND correction != '' ORDER BY id DESC LIMIT 20"
             ).fetchall()
 
-    knowledge = "\n".join(
-        f"Pergunta: {row['question']}\nResposta: {row['answer']}"
-        for row in reversed(lessons)
+    knowledge = "\\n".join(
+        f"Pergunta: {row['question']}\\nResposta: {row['answer']}" for row in reversed(lessons)
     )
-    learned_corrections = "\n".join(
-        f"Pedido anterior: {row['question']}\nCorreção aprovada pelo usuário: {row['correction']}"
+    learned_corrections = "\\n".join(
+        f"Pedido anterior: {row['question']}\\nCorreção aprovada pelo usuário: {row['correction']}"
         for row in reversed(corrections)
     )
-    prompt = f"""Você é a NEXORA CORE, uma inteligência artificial criadora de jogos,
-aplicativos e sites. Responda em português brasileiro, com clareza e objetividade.
-Quando o usuário pedir um projeto, explique o que consegue criar e não afirme que
-gerou ou testou arquivos que não foram realmente criados.
+    prompt = f"""Você é a NEXORA CORE, uma IA criadora de jogos, aplicativos e sites.
+Responda em português brasileiro, de forma objetiva. Não diga que criou, testou ou
+publicou arquivos se isso não foi feito. Explique limitações técnicas com honestidade.
 
 CONHECIMENTOS SALVOS:
 {knowledge or "Nenhum conhecimento salvo ainda."}
 
-CORREÇÕES APROVADAS PELO USUÁRIO (use quando forem relevantes):
+CORREÇÕES APROVADAS:
 {learned_corrections or "Ainda não há correções registradas."}
 
-MENSAGEM DO USUÁRIO:
+MENSAGEM:
 {data.message}
 """
     try:
-        client = genai.Client(api_key=API_KEY)
-        result = client.models.generate_content(model=MODEL_NAME, contents=prompt)
-        answer = (getattr(result, "text", None) or "").strip()
-        if not answer:
-            answer = "Não consegui gerar uma resposta desta vez. Tente novamente."
+        result = genai.Client(api_key=API_KEY).models.generate_content(model=MODEL_NAME, contents=prompt)
+        answer = (getattr(result, "text", None) or "").strip() or "Não consegui gerar uma resposta desta vez."
     except Exception as exc:
-        # Do not expose provider secrets or internal exception details to the browser.
-        raise HTTPException(status_code=502, detail="Falha ao consultar a IA. Verifique a chave Gemini e tente novamente.") from exc
+        raise HTTPException(status_code=502, detail="Falha ao consultar a IA. Verifique a conexão do provedor e tente novamente.") from exc
 
     with DB_LOCK:
         with db_connect() as db:
@@ -277,14 +343,14 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </head>
 <body>
 <header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span></p></header>
-<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button></nav>
+<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
 <main>
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
 <form id="chatForm" class="composer"><input id="message" autocomplete="off" placeholder="Peça para criar um jogo, app ou site..." required><button class="primary" id="send">Enviar</button></form>
 <p class="status" id="chatStatus">Suas conversas aparecem aqui.</p>
 </section>
-<section id="games" class="panel"><h2>Criador de jogos 3D</h2><p class="muted">Descreva seu jogo para criar um projeto Godot 3D.</p><form id="gameForm"><div class="field"><label for="gameTitle">Nome do jogo</label><input id="gameTitle" maxlength="60" required placeholder="Meu jogo 3D"></div><div class="field"><label for="gameGenre">Gênero</label><input id="gameGenre" maxlength="40" value="aventura"></div><div class="field"><label for="gameDescription">Como deve ser o jogo?</label><textarea id="gameDescription" maxlength="3000" required placeholder="Descreva cenário, personagem e objetivo..."></textarea></div><button class="primary" id="gameCreate">Criar projeto 3D</button></form><p class="status" id="gameStatus"></p><div id="gameResult"></div></section>
+<section id="games" class="panel"><h2>Criador de jogos 3D</h2><p class="muted">Descreva seu jogo para criar um projeto Godot 3D.</p><form id="gameForm"><div class="field"><label for="gameTitle">Nome do jogo</label><input id="gameTitle" maxlength="60" required placeholder="Meu jogo 3D"></div><div class="field"><label for="gameGenre">Gênero</label><select id="gameGenre" required><option value="corrida">Corrida</option><option value="mundo aberto">Mundo aberto</option><option value="rpg">RPG</option><option value="tiro">Tiro</option><option value="terror">Terror</option><option value="sobrevivência">Sobrevivência</option><option value="aventura" selected>Aventura</option><option value="simulador">Simulador</option><option value="estratégia">Estratégia</option><option value="plataforma">Plataforma</option><option value="esportes">Esportes</option><option value="puzzle">Puzzle</option></select></div><div class="field"><label for="gameDescription">Como deve ser o jogo?</label><textarea id="gameDescription" maxlength="3000" required placeholder="Descreva cenário, personagem e objetivo..."></textarea></div><button class="primary" id="gameCreate">Criar projeto 3D</button></form><p class="status" id="gameStatus"></p><div id="gameResult"></div></section>
 <section id="training" class="panel">
 <h2>Training Lab</h2>
 <div class="item"><strong>Evolução da NEXORA</strong><p class="status" id="learningStats">Carregando dados de aprendizado...</p><div id="learningCorrections"></div></div><p class="muted">Adicione conhecimentos para a NEXORA consultar nas próximas conversas.</p>
@@ -317,6 +383,15 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </div>
 </div>
 </section>
+<section id="evolution" class="panel">
+<h2>Evolução da NEXORA</h2>
+<p class="muted">Peça melhorias em português. A IA identifica o que já consegue fazer e o que ainda precisa ser desenvolvido. Nenhuma alteração de código é publicada sem revisão e testes.</p>
+<form id="evolutionForm">
+<div class="field"><label for="evolutionRequest">O que você quer melhorar?</label><textarea id="evolutionRequest" maxlength="4000" required placeholder="Ex.: Melhore os gráficos, aumente o FPS e deixe os jogos mais completos."></textarea></div>
+<button class="primary">Analisar melhoria</button>
+</form>
+<div id="evolutionResult" class="item" aria-live="polite">Aguardando seu pedido.</div>
+</section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -340,11 +415,12 @@ function addFeedbackControls(container, question, answer){
  area.append(good,bad,correction,save,status);container.append(area);
 }
 
+$('message').addEventListener('focus',()=>setTimeout(()=>$('chatForm').scrollIntoView({block:'nearest',behavior:'smooth'}),250));
 $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();const value=$('message').value.trim();if(!value)return;
  bubble(value,'user');$('message').value='';$('send').disabled=true;$('send').textContent='...';$('chatStatus').textContent='NEXORA está pensando...';
- const pending=bubble('Pensando...','ai');
- try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;addFeedbackControls(pending,value,d.answer);$('chatStatus').textContent='Resposta concluída.'}
+ const pending=bubble('Analisando o pedido e preparando a resposta/projeto...','ai');
+ try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;if(d.project){const link=document.createElement('a');link.href=d.project.download_url;link.textContent='Baixar projeto criado (.zip)';link.style.display='inline-block';link.style.color='white';link.style.padding='12px 0';link.style.fontWeight='bold';pending.append(document.createElement('br'),link)}addFeedbackControls(pending,value,d.answer);$('chatStatus').textContent=d.project?'Projeto criado. Confira o arquivo para continuar.':'Resposta concluída.'}
  catch(err){pending.textContent=err.message;$('chatStatus').textContent='Não foi possível concluir.'}
  finally{$('send').disabled=false;$('send').textContent='Enviar';}
 });
@@ -364,6 +440,15 @@ $('gameForm').addEventListener('submit',async e=>{
  const link=document.createElement('a');link.href=d.download_url;link.textContent='Baixar projeto Godot (.zip)';link.style.display='inline-block';link.style.padding='12px';link.style.color='white';$('gameResult').append(link);
  const build=document.createElement('button');build.className='primary';build.textContent='Gerar APK Android';build.style.display='block';build.style.marginTop='12px';build.onclick=async()=>{build.disabled=true;build.textContent='Enviando para compilar...';try{const result=await api('/games/build-apk/'+encodeURIComponent(d.game),{method:'POST'});$('gameStatus').textContent=result.message;const actions=document.createElement('a');actions.href=result.actions_url;actions.textContent='Abrir compilação e baixar APK';actions.style.display='block';actions.style.marginTop='10px';actions.style.color='white';$('gameResult').append(actions)}catch(err){$('gameStatus').textContent=err.message}finally{build.disabled=false;build.textContent='Gerar APK Android'}};$('gameResult').append(build);
  }catch(err){$('gameStatus').textContent=err.message}finally{$('gameCreate').disabled=false}
+});
+$('evolutionForm').addEventListener('submit',async e=>{
+ e.preventDefault();const box=$('evolutionResult');box.textContent='Analisando capacidades e limitações...';
+ try{const d=await api('/evolution/assess',{method:'POST',body:JSON.stringify({request:$('evolutionRequest').value})});
+ box.replaceChildren();
+ const add=(heading,items)=>{const h=document.createElement('strong');h.textContent=heading;box.append(h);const ul=document.createElement('ul');(items.length?items:['Nenhum item identificado']).forEach(v=>{const li=document.createElement('li');li.textContent=v;ul.append(li)});box.append(ul)};
+ add('O que já existe',d.supported_now);add('O que ainda falta',d.missing_capabilities);add('Melhorias seguras previstas',d.safe_actions);
+ const note=document.createElement('p');note.className='status';note.textContent=d.honest_status;box.append(note);
+ }catch(err){box.textContent=err.message}
 });
 let studioDraft=null;
 let studioCurrent=null;
