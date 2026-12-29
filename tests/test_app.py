@@ -188,3 +188,25 @@ def test_positive_feedback_is_counted_as_learning_example():
     assert saved.status_code == 200
     status = client.get('/learning/status').json()
     assert status['positive_examples'] == 1
+
+
+def test_recent_conversation_context_is_formatted_in_chronological_order():
+    rows = [
+        {"question": "Primeira pergunta", "answer": "Primeira resposta"},
+        {"question": "Segunda pergunta", "answer": "Segunda resposta"},
+    ]
+    context = main.format_recent_history(rows)
+    assert context.index("Primeira pergunta") < context.index("Segunda pergunta")
+    assert "NEXORA: Primeira resposta" in context
+
+
+def test_game_preview_is_generated_with_mobile_controls(tmp_path, monkeypatch):
+    import nexora_games
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    data = nexora_games.GameRequest(title="Prévia Mobile", genre="aventura", description="Jogo de exploração para celular")
+    result = nexora_games.create_game(data)
+    preview = (tmp_path / result["game"] / "preview.html").read_text(encoding="utf-8")
+    assert result["preview_url"].endswith(result["game"])
+    assert "pointermove" in preview
+    assert "touch-action:none" in preview
+    assert "OBJETIVO CONCLUÍDO!" in preview
