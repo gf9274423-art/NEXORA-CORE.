@@ -411,6 +411,46 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 .item{background:#171717;border:1px solid #333;border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
 .item button{margin-top:8px}.status{color:#bbb;padding:8px 0;font-size:13px}
 @media(max-width:480px){header{padding:14px 12px 14px 66px}.msg{max-width:96%}#menuToggle{top:10px;left:10px}}
+/* NEXORA CORE visual refresh */
+:root{--nx-bg:#08090d;--nx-panel:#11141b;--nx-panel-2:#171b24;--nx-line:#292f3b;--nx-text:#f4f6fb;--nx-muted:#9aa4b5;--nx-accent:#e8edf7}
+body{background:radial-gradient(ellipse at 50% -18%,#202b40 0%,#0b0e14 42%,#07080b 100%);color:var(--nx-text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;letter-spacing:.01em}
+header{background:#0c1018eF;border-bottom:1px solid #303746;backdrop-filter:blur(16px);box-shadow:0 8px 30px #0003}
+header h1{font-size:20px;font-weight:800;letter-spacing:.22em;background:linear-gradient(100deg,#fff,#aebbd0);-webkit-background-clip:text;background-clip:text;color:transparent}
+header p{color:var(--nx-muted)}
+main{max-width:900px;padding:18px 16px 28px}
+.panel{animation:nxFade .22s ease}
+.panel h2{font-size:22px;letter-spacing:-.025em;margin:12px 0;color:#f7f9ff}
+.muted,.status,small{color:var(--nx-muted)}
+.item{background:linear-gradient(145deg,#151a24,#10141c);border:1px solid #2b3341;border-radius:16px;padding:16px;box-shadow:0 10px 28px #0002}
+.msg{max-width:88%;padding:15px 17px;border-radius:18px;line-height:1.55;box-shadow:0 5px 18px #0002}
+.msg.user{background:linear-gradient(135deg,#f5f7fb,#cbd5e4);color:#111827;border:1px solid #fff}
+.msg.ai{background:linear-gradient(145deg,#171d28,#11151d);border:1px solid #303a4a;color:#edf2fa;border-bottom-left-radius:6px}
+.composer{padding:12px;background:#0d1119eF;border:1px solid #303746;border-radius:18px;box-shadow:0 12px 34px #0005;backdrop-filter:blur(14px);gap:10px}
+input,textarea,select{background:#101620;color:#f5f7fb;border:1px solid #343e4e;border-radius:12px;transition:border-color .18s,box-shadow .18s}
+input:focus,textarea:focus,select:focus{border-color:#aebbd0;box-shadow:0 0 0 3px #aebbd01f;outline:none}
+textarea{line-height:1.5}
+button{font-weight:650;transition:transform .16s ease,background .16s ease,border-color .16s ease,opacity .16s ease}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.55;cursor:wait}
+button.primary,.primary{border:1px solid #f0f3fa;background:linear-gradient(135deg,#f7f9ff,#cbd5e4);color:#111827;padding:12px 17px;border-radius:12px;box-shadow:0 5px 16px #0003}
+button.primary:hover,.primary:hover{background:#fff;box-shadow:0 7px 22px #aebbd033}
+button.action,.action{border:1px solid #394455;background:#1a2230;color:#e9eef7;padding:10px 14px;border-radius:11px}
+button.action:hover,.action:hover{background:#242f40;border-color:#68778d}
+#menuToggle{background:#171e2a;border:1px solid #3a4658;box-shadow:0 5px 18px #0005;backdrop-filter:blur(12px)}
+#menuToggle:hover{background:#263246;border-color:#7d8da5}
+#appNav{background:linear-gradient(180deg,#111722,#0b0f16);border-right:1px solid #303b4b;box-shadow:18px 0 50px #0009}
+#appNav button{font-size:14px;padding:14px 15px;border-radius:12px;color:#cbd4e2}
+#appNav button.active{background:linear-gradient(120deg,#f4f6fb,#cbd5e4);color:#111827;box-shadow:0 5px 18px #0004}
+#navBackdrop{backdrop-filter:blur(3px)}
+#authPanel{padding:24px 18px!important}
+#authPanel>.item{background:linear-gradient(145deg,#171e2a,#0f131b)!important;border:1px solid #354052!important;border-radius:22px!important;box-shadow:0 22px 70px #0008}
+#authHeading{font-size:25px;letter-spacing:-.03em}
+#chatStatus{padding:8px 4px}
+a{color:#dce7f8;text-underline-offset:3px}
+a:hover{color:#fff}
+::selection{background:#dce7f8;color:#111827}
+@keyframes nxFade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:480px){main{padding:12px 12px 22px}.panel h2{font-size:20px}.composer{border-radius:15px;padding:9px}#messages{gap:10px}.msg{padding:13px 14px}}
 </style>
 </head>
 <body>
