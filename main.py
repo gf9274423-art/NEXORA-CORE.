@@ -388,10 +388,16 @@ PAGE = r"""<!doctype html>
 body{margin:0;background:#080808;color:#f5f5f5;font:16px Arial,sans-serif;min-height:100vh}
 header{padding:18px 16px;border-bottom:1px solid #292929;background:#0d0d0d;position:sticky;top:0;z-index:2}
 header h1{font-size:21px;letter-spacing:4px;margin:0}header p{margin:6px 0 0;color:#aaa;font-size:13px}
-nav{display:flex;gap:8px;padding:12px 14px;max-width:850px;margin:auto}
 button,input,textarea{font:inherit;border-radius:10px}
-nav button,.action{border:1px solid #555;background:#171717;color:white;padding:11px 14px}
-nav button.active,.primary{background:#f5f5f5;color:#080808;border-color:#f5f5f5;font-weight:700}
+#menuToggle{position:fixed;top:14px;left:14px;z-index:30;width:42px;height:42px;border:1px solid #444;background:#171717;color:#fff;border-radius:12px;font-size:22px;display:none;align-items:center;justify-content:center;cursor:pointer}
+#appNav{position:fixed;z-index:25;inset:0 auto 0 0;width:min(290px,84vw);height:100dvh;margin:0;padding:76px 12px 18px;background:#101010;border-right:1px solid #303030;display:flex;flex-direction:column;gap:7px;overflow-y:auto;transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 36px #0008}
+#appNav.open{transform:translateX(0)}
+#appNav button{width:100%;text-align:left;border:1px solid transparent;background:transparent;color:#ddd;padding:13px 14px;border-radius:11px;cursor:pointer}
+#appNav button:hover{background:#202020}
+#appNav button.active{background:#f5f5f5;color:#080808;border-color:#f5f5f5;font-weight:700}
+#navBackdrop{display:none;position:fixed;inset:0;z-index:24;background:#0009}
+#navBackdrop.visible{display:block}
+header{padding-left:68px}
 main{max-width:850px;margin:auto;padding:0 14px 20px}
 .panel{display:none}.panel.active{display:block}
 #messages{display:flex;flex-direction:column;gap:12px;padding:12px 0 18px}
@@ -404,12 +410,12 @@ textarea{min-height:90px;resize:vertical}
 small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-bottom:7px}
 .item{background:#171717;border:1px solid #333;border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
 .item button{margin-top:8px}.status{color:#bbb;padding:8px 0;font-size:13px}
-@media(max-width:480px){header{padding-top:14px}.msg{max-width:96%}nav{padding:10px;overflow:auto}nav button{white-space:nowrap}}
+@media(max-width:480px){header{padding:14px 12px 14px 66px}.msg{max-width:96%}#menuToggle{top:10px;left:10px}}
 </style>
 </head>
 <body>
-<section id="authPanel" style="max-width:460px;margin:9vh auto;padding:24px"><div class="item" style="padding:24px"><h2 id="authHeading">Entrar na NEXORA</h2><p class="muted">Entre ou crie sua conta para manter seus projetos e conversas salvos.</p><form id="authForm"><div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="email" required></div><div class="field"><label for="authPassword">Senha (mínimo 8 caracteres)</label><input id="authPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></div><button class="primary" id="authSubmit" style="width:100%">Entrar</button></form><button class="action" id="authToggle" type="button" style="width:100%;margin-top:10px">Criar conta</button><p id="authStatus" class="status" aria-live="polite"></p></div></section><header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span> <span id="accountBar" style="display:none;float:right"><span id="accountEmail"></span> · <button id="logoutButton" class="action" type="button">Sair</button></span></p></header>
-<nav id="appNav" style="display:none"><button class="active" data-tab="chat">Chat IA · Criar projetos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="myprojects">Meus projetos</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
+<section id="authPanel" style="max-width:460px;margin:9vh auto;padding:24px"><div class="item" style="padding:24px"><h2 id="authHeading">Entrar na NEXORA</h2><p class="muted">Entre ou crie sua conta para manter seus projetos e conversas salvos.</p><form id="authForm"><div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="email" required></div><div class="field"><label for="authPassword">Senha (mínimo 8 caracteres)</label><input id="authPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></div><button class="primary" id="authSubmit" style="width:100%">Entrar</button></form><button class="action" id="authToggle" type="button" style="width:100%;margin-top:10px">Criar conta</button><p id="authStatus" class="status" aria-live="polite"></p></div></section><button id="menuToggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button><div id="navBackdrop"></div><header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span> <span id="accountBar" style="display:none;float:right"><span id="accountEmail"></span> · <button id="logoutButton" class="action" type="button">Sair</button></span></p></header>
+<nav id="appNav" style="display:none" aria-label="Menu principal"><button class="active" data-tab="chat">Chat IA · Criar projetos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="myprojects">Meus projetos</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
 <main id="appMain" style="display:none">
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
@@ -463,13 +469,13 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 <script>
 const $=id=>document.getElementById(id);
 let authMode='login';
-function showApp(user){$('authPanel').style.display='none';$('appNav').style.display='flex';$('appMain').style.display='block';$('accountBar').style.display='inline';$('accountEmail').textContent=user.email;$('status').textContent='Conta conectada';}
-function showAuth(){ $('authPanel').style.display='block';$('appNav').style.display='none';$('appMain').style.display='none';$('accountBar').style.display='none'; }
+function showApp(user){$('authPanel').style.display='none';$('menuToggle').style.display='flex';$('appNav').style.display='flex';$('appMain').style.display='block';$('accountBar').style.display='inline';$('accountEmail').textContent=user.email;$('status').textContent='Conta conectada';}
+function closeNav(){$('appNav').classList.remove('open');$('navBackdrop').classList.remove('visible');$('menuToggle').setAttribute('aria-expanded','false');$('menuToggle').textContent='☰';}function showAuth(){closeNav();$('authPanel').style.display='block';$('menuToggle').style.display='none';$('appNav').style.display='none';$('appMain').style.display='none';$('accountBar').style.display='none';}
 $('authToggle').addEventListener('click',()=>{authMode=authMode==='login'?'register':'login';$('authHeading').textContent=authMode==='login'?'Entrar na NEXORA':'Criar conta';$('authSubmit').textContent=authMode==='login'?'Entrar':'Criar conta';$('authToggle').textContent=authMode==='login'?'Criar conta':'Já tenho conta';$('authPassword').autocomplete=authMode==='login'?'current-password':'new-password';$('authStatus').textContent='';});
 $('authForm').addEventListener('submit',async e=>{e.preventDefault();$('authSubmit').disabled=true;$('authStatus').textContent='Aguarde...';try{const d=await api('/auth/'+authMode,{method:'POST',body:JSON.stringify({email:$('authEmail').value,password:$('authPassword').value})});showApp(d.user);$('authPassword').value='';loadHistory();}catch(err){$('authStatus').textContent=err.message;}finally{$('authSubmit').disabled=false;}});
 $('logoutButton').addEventListener('click',async()=>{try{await api('/auth/logout',{method:'POST'});}finally{showAuth();$('authStatus').textContent='Você saiu da sua conta.';}});
 api('/auth/me').then(d=>showApp(d.user)).catch(showAuth);
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+function openNav(){$('appNav').classList.add('open');$('navBackdrop').classList.add('visible');$('menuToggle').setAttribute('aria-expanded','true');$('menuToggle').textContent='×';}function toggleNav(){if($('appNav').classList.contains('open'))closeNav();else openNav();}$('menuToggle').addEventListener('click',toggleNav);$('navBackdrop').addEventListener('click',closeNav);document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{closeNav();
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));
  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));
  if(b.dataset.tab==='training'){loadLessons();loadLearningStatus();}if(b.dataset.tab==='history')loadHistory();if(b.dataset.tab==='myprojects')loadMyProjects();if(b.dataset.tab==='system')loadSystemStatus();if(b.dataset.tab==='studio')loadStudioConfig();
