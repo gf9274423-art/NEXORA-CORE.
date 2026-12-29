@@ -29,6 +29,7 @@ def test_health_reports_service_and_missing_gemini():
 
 def test_training_lesson_can_be_created_listed_and_deleted():
     client = TestClient(main.app)
+    client.post('/auth/register', json={'email': 'lab@nexora.dev', 'password': 'senha-lab-123'})
     created = client.post(
         "/training/add",
         json={"question": "Como criar um jogo?", "answer": "Comece pelo protótipo."},
