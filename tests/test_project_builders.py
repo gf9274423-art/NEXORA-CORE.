@@ -53,7 +53,7 @@ def test_game_contains_collectible_goal_and_victory_condition(tmp_path, monkeypa
     monkeypatch.setattr(nexora_games, 'GAMES_DIR', tmp_path)
     monkeypatch.setenv('GEMINI_API_KEY', '')
     result = nexora_games.create_game(GameRequest(title='Ilha Jogável', description='Explore uma ilha e encontre itens', genre='aventura'))
-    main_script = (tmp_path / 'ilha_jogavel' / 'scripts' / 'main.gd').read_text(encoding='utf-8')
+    main_script = (tmp_path / result['game'] / 'scripts' / 'main.gd').read_text(encoding='utf-8')
     assert 'Area3D.new()' in main_script
     assert 'Cristais: %d/5' in main_script
     assert 'OBJETIVO CONCLUÍDO!' in main_script
