@@ -109,7 +109,6 @@ def format_recent_history(rows):
         for row in reversed(rows)
     )
 
-
 @app.get("/health")
 def health():
     return {"name": "NEXORA CORE", "status": "online", "version": app.version,
