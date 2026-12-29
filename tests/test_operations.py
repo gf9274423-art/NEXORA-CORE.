@@ -57,3 +57,21 @@ def test_database_backup_rejects_wrong_admin_secret(tmp_path, monkeypatch):
     )
     assert response.status_code == 403
     assert not nexora_operations.BACKUP_DIR.exists()
+
+
+def test_startup_backup_runs_only_when_backup_path_is_configured(tmp_path, monkeypatch):
+    db_path = tmp_path / "source.sqlite3"
+    with sqlite3.connect(db_path) as db:
+        db.execute("CREATE TABLE sample (value TEXT)")
+        db.execute("INSERT INTO sample VALUES ('startup')")
+    backup_dir = tmp_path / "persistent-backups"
+    monkeypatch.setattr(nexora_operations, "DB_PATH", db_path)
+    monkeypatch.setattr(nexora_operations, "BACKUP_DIR", backup_dir)
+    monkeypatch.delenv("NEXORA_BACKUP_DIR", raising=False)
+    assert nexora_operations.create_startup_backup() is None
+    assert not backup_dir.exists()
+
+    monkeypatch.setenv("NEXORA_BACKUP_DIR", str(backup_dir))
+    result = nexora_operations.create_startup_backup()
+    assert result["integrity"] == "ok"
+    assert (backup_dir / result["backup"]).is_file()
