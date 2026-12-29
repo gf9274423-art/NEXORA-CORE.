@@ -58,3 +58,42 @@ def test_game_contains_collectible_goal_and_victory_condition(tmp_path, monkeypa
     assert 'Cristais: %d/5' in main_script
     assert 'OBJETIVO CONCLUÍDO!' in main_script
     assert 'Coleta de 5 cristais com colisão e condição de vitória' in result['design']['implemented_features']
+
+def test_anime_site_has_search_filters_details_and_saved_list(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
+    result = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
+        title="Anime Central", description="Crie um site para ver anime com catálogo e episódios", kind="site"))
+    page = (tmp_path / result["project"] / "index.html").read_text(encoding="utf-8")
+    assert result["template"] == "anime"
+    assert "id=\"search\"" in page
+    assert "id=\"genre\"" in page
+    assert "nexoraAnimeSaved" in page
+    assert "Minha lista" in page
+    assert "Detalhes" in page
+    assert "reprodução de episódios exige" in page
+
+
+def test_store_site_has_working_cart_and_total(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
+    result = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
+        title="Loja Teste", description="Crie uma loja virtual com produtos e carrinho", kind="site"))
+    page = (tmp_path / result["project"] / "index.html").read_text(encoding="utf-8")
+    assert result["template"] == "store"
+    assert "localStorage.setItem('nexoraCart'" in page
+    assert "Finalizar pedido demonstrativo" in page
+    assert "Total:" in page
+
+
+def test_task_app_persists_tasks_locally(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
+    result = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
+        title="Tarefas", description="Crie um aplicativo de lista de tarefas", kind="app"))
+    page = (tmp_path / result["project"] / "index.html").read_text(encoding="utf-8")
+    assert result["template"] == "tasks"
+    assert "nexoraTasks" in page
+    assert "data-done" in page
+    assert "data-del" in page
+
+
+def test_chat_detects_natural_site_request():
+    assert main.detect_project_request("Faz um site de ver anime") == ("site", "site")
