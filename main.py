@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from nexora_games import router as games_router, GameRequest, create_game
-from nexora_projects import router as projects_router, WebProjectRequest, create_web_project
+from nexora_projects import router as projects_router, WebProjectRequest, create_web_project, suggest_project_title
 from nexora_evolution import router as evolution_router, assess_upgrade
 from nexora_terminal import router as terminal_router
 from nexora_accounts import router as accounts_router, current_user
@@ -172,7 +172,7 @@ def chat(data: ChatRequest, request: Request):
                        "files": result["files"], "engine": result["engine"]}
         else:
             result = create_web_project(WebProjectRequest(
-                title="Projeto NEXORA",
+                title=suggest_project_title(data.message, kind),
                 kind=kind,
                 description=data.message
             ))
