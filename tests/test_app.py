@@ -74,3 +74,10 @@ def test_game_generator_creates_downloadable_godot_project(monkeypatch, tmp_path
     download = TestClient(main.app).get(payload["download_url"])
     assert download.status_code == 200
     assert download.headers["content-type"] == "application/zip"
+
+def test_apk_build_reports_missing_cloud_configuration(monkeypatch):
+    monkeypatch.delenv("NEXORA_GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("NEXORA_GITHUB_REPO", raising=False)
+    response = TestClient(main.app).post("/games/build-apk/projeto-inexistente")
+    assert response.status_code == 503
+    assert "NEXORA_GITHUB_TOKEN" in response.json()["detail"]
