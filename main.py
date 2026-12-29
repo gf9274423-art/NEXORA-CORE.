@@ -115,7 +115,7 @@ def home():
 
 def detect_project_request(message: str):
     text = message.lower()
-    action = any(word in text for word in ("crie", "criar", "faça", "fazer", "desenvolva", "construa", "monta", "gere", "gerar"))
+    action = any(word in text for word in ("crie", "criar", "faça", "faz", "fazer", "desenvolva", "desenvolver", "construa", "construir", "monta", "montar", "gere", "gerar", "quero criar", "quero fazer"))
     if not action:
         return None
     if any(word in text for word in ("jogo", "game")):
@@ -176,12 +176,16 @@ def chat(data: ChatRequest, request: Request):
                 kind=kind,
                 description=data.message
             ))
+            feature_text = ", ".join(result.get("features", []))
             answer = (
-                "Criei um projeto inicial de " + ("aplicativo web" if kind == "app" else "site") +
-                " com página responsiva e interação básica. Integrações e funções específicas ainda precisam ser desenvolvidas."
+                "Criei um " + ("aplicativo web" if kind == "app" else "site") +
+                " com o modelo " + result.get("template", "personalizável") +
+                ". Recursos incluídos: " + feature_text +
+                ". Recursos que dependem de serviços externos, como pagamentos, login próprio, envio real de pedidos ou reprodução de mídia, precisam de integração."
             )
             project = {"type": kind, "name": result["project"], "download_url": result["download_url"],
-                       "files": result["files"]}
+                       "files": result["files"], "template": result.get("template"),
+                       "features": result.get("features", [])}
         with DB_LOCK:
             with db_connect() as db:
                 db.execute(
