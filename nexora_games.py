@@ -32,24 +32,102 @@ def safe_slug(value):
 
 
 def make_design(data):
+    genre_profiles = {
+        "corrida": {
+            "world": "Pista de corrida com retas, curvas largas e obstáculos laterais",
+            "objective": "Complete voltas e alcance a linha de chegada",
+            "environment": "city", "obstacles": 8, "player_speed": 9.0,
+            "gameplay_systems": ["circuito", "cronômetro", "pontos de controle"],
+        },
+        "mundo aberto": {
+            "world": "Região aberta com áreas de exploração e pontos de interesse",
+            "objective": "Explore o mapa e descubra locais",
+            "environment": "nature", "obstacles": 16, "player_speed": 7.0,
+            "gameplay_systems": ["exploração", "pontos de interesse", "mapa expansível"],
+        },
+        "rpg": {
+            "world": "Vale de fantasia com ruínas e áreas de aventura",
+            "objective": "Explore o vale e encontre cristais",
+            "environment": "nature", "obstacles": 14, "player_speed": 6.5,
+            "gameplay_systems": ["exploração", "objetivo principal", "base para inventário"],
+        },
+        "tiro": {
+            "world": "Arena de combate com cobertura e zonas abertas",
+            "objective": "Atravesse a arena e alcance o objetivo",
+            "environment": "city", "obstacles": 18, "player_speed": 7.5,
+            "gameplay_systems": ["arena", "coberturas", "base para combate"],
+        },
+        "terror": {
+            "world": "Instalação abandonada com áreas escuras e obstáculos",
+            "objective": "Explore o local e encontre uma saída",
+            "environment": "city", "obstacles": 12, "player_speed": 6.0,
+            "gameplay_systems": ["exploração", "atmosfera", "objetivo de fuga"],
+        },
+        "sobrevivência": {
+            "world": "Ilha selvagem com áreas abertas e recursos para explorar",
+            "objective": "Explore a ilha e encontre pontos seguros",
+            "environment": "nature", "obstacles": 18, "player_speed": 7.0,
+            "gameplay_systems": ["exploração", "coleta futura", "base para criação"],
+        },
+        "aventura": {
+            "world": "Ilha de aventura com montanhas, árvores e ruínas",
+            "objective": "Explore o cenário e encontre os cristais",
+            "environment": "nature", "obstacles": 12, "player_speed": 7.0,
+            "gameplay_systems": ["exploração", "coletáveis", "objetivo"],
+        },
+        "simulador": {
+            "world": "Área de simulação urbana com estruturas e zonas de atividade",
+            "objective": "Explore a área e complete atividades de simulação",
+            "environment": "city", "obstacles": 14, "player_speed": 6.5,
+            "gameplay_systems": ["área de simulação", "interação futura", "objetivos"],
+        },
+        "estratégia": {
+            "world": "Campo estratégico dividido em zonas",
+            "objective": "Explore as zonas e alcance os pontos de controle",
+            "environment": "nature", "obstacles": 10, "player_speed": 6.0,
+            "gameplay_systems": ["zonas", "pontos de controle", "base para unidades"],
+        },
+        "plataforma": {
+            "world": "Cenário de plataformas com áreas elevadas",
+            "objective": "Atravesse o cenário e alcance o final",
+            "environment": "sci_fi", "obstacles": 14, "player_speed": 7.5,
+            "gameplay_systems": ["plataformas", "movimento", "objetivo de fase"],
+        },
+        "esportes": {
+            "world": "Arena esportiva com área central e limites",
+            "objective": "Atravesse a arena e alcance a meta",
+            "environment": "nature", "obstacles": 8, "player_speed": 8.0,
+            "gameplay_systems": ["arena", "movimentação", "objetivo"],
+        },
+        "puzzle": {
+            "world": "Complexo de salas com estruturas e caminhos",
+            "objective": "Explore as salas e encontre a saída",
+            "environment": "sci_fi", "obstacles": 10, "player_speed": 6.0,
+            "gameplay_systems": ["exploração", "salas", "desafios futuros"],
+        },
+    }
+    profile = genre_profiles.get(data.genre, genre_profiles["aventura"])
     design = {
         "title": data.title, "genre": data.genre,
-        "world": "Ilha de aventura com montanhas, árvores e ruínas",
-        "objective": "Explore o cenário e encontre os cristais",
-        "environment": "nature", "obstacles": 12,
-        "player_speed": 7.0, "world_size": 90,
-        "quality_profile": "high_mobile", "performance_profile": "balanced",
-        "shadows": True, "target_fps": 60
+        **profile,
+        "world_size": 100,
+        "quality_profile": "high_mobile",
+        "performance_profile": "balanced",
+        "shadows": True, "target_fps": 60,
+        "generator_version": "1.4.0",
+        "implemented_features": [
+            "Cenário 3D procedural", "Personagem com colisão e gravidade",
+            "Câmera em terceira pessoa", "Controles básicos para celular"
+        ],
+        "planned_features": profile["gameplay_systems"],
     }
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if api_key and genai is not None:
-        prompt = f"""Crie o conceito de um jogo 3D mobile jogável baseado neste pedido:
-{data.description}
-Título: {data.title}. Gênero: {data.genre}.
-Responda SOMENTE JSON válido com estas chaves:
-world (descrição curta), objective (objetivo curto), environment (nature|desert|sci_fi|city),
-obstacles (inteiro 6 a 24), player_speed (número 4 a 10), world_size (inteiro 60 a 140).
-Não inclua markdown."""
+        prompt = f"""Aprimore somente o cenário deste jogo mobile.
+Pedido: {data.description}
+Gênero: {data.genre}. Responda JSON válido com world, objective, environment,
+obstacles, player_speed e world_size. environment: nature, desert, sci_fi ou city.
+Não altere o gênero nem invente sistemas já implementados."""
         try:
             response = genai.Client(api_key=api_key).models.generate_content(
                 model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
@@ -60,15 +138,14 @@ Não inclua markdown."""
             if proposed.get("environment") in {"nature", "desert", "sci_fi", "city"}:
                 design["environment"] = proposed["environment"]
             for key in ("world", "objective"):
-                if isinstance(proposed.get(key), str):
+                if isinstance(proposed.get(key), str) and proposed[key].strip():
                     design[key] = proposed[key][:240]
-            design["obstacles"] = max(6, min(24, int(proposed.get("obstacles", 12))))
-            design["player_speed"] = max(4.0, min(10.0, float(proposed.get("player_speed", 7))))
-            design["world_size"] = max(60, min(140, int(proposed.get("world_size", 90))))
+            design["obstacles"] = max(6, min(24, int(proposed.get("obstacles", design["obstacles"]))))
+            design["player_speed"] = max(4.0, min(10.0, float(proposed.get("player_speed", design["player_speed"]))))
+            design["world_size"] = max(60, min(140, int(proposed.get("world_size", design["world_size"]))))
         except Exception:
             pass
     return apply_safe_profile(data.description, design)
-
 
 PROJECT_GODOT = '''config_version=5
 
