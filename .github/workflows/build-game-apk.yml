@@ -7,6 +7,10 @@ on:
         description: "Caminho do projeto Godot dentro do repositório"
         required: true
         type: string
+  push:
+    paths:
+      - ".github/workflows/build-game-apk.yml"
+      - "nexora_projects/games/ci_smoke_test/**"
 
 permissions:
   contents: read
@@ -29,7 +33,7 @@ jobs:
       - name: Validar projeto
         shell: bash
         run: |
-          PROJECT_PATH="${{ inputs.project_path }}"
+          PROJECT_PATH="${{ inputs.project_path || 'nexora_projects/games/ci_smoke_test' }}"
           if [[ "$PROJECT_PATH" != nexora_projects/games/* ]]; then
             echo "Caminho de projeto não permitido."
             exit 1
