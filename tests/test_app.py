@@ -162,7 +162,7 @@ def test_web_project_route_saves_private_project_and_download(monkeypatch, tmp_p
     payload = created.json()
     assert payload['template'] == 'anime'
     assert first.get(payload['preview_url']).status_code == 200
-    assert 'Catálogo de Anime' in first.get(payload['preview_url']).text
+    assert 'CATÁLOGO DE ANIME' in first.get(payload['preview_url']).text
     assert first.get(payload['download_url']).status_code == 200
     assert second.get(payload['download_url']).status_code == 404
     assert second.get(payload['preview_url']).status_code == 404
