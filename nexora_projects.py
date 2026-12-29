@@ -189,7 +189,9 @@ def generate_web_project(data: WebProjectRequest, request: Request):
 @router.get("/projects/download/{slug}")
 def download_web_project(slug: str, request: Request):
     user = current_user(request)
-    safe = safe_slug(slug) if "_" not in slug else slug
+    if not re.fullmatch(r"[a-z0-9_-]{1,60}", slug):
+        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
+    safe = slug
     with connect() as db:
         owned = db.execute("SELECT 1 FROM projects WHERE user_id=? AND name=? AND project_type IN ('site','app')",
                            (user["id"], safe)).fetchone()
