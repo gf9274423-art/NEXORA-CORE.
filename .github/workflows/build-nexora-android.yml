@@ -44,24 +44,18 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          set +e
+          set -e
           mkdir -p "$RUNNER_TEMP/nexora-signing"
           KEYSTORE="$RUNNER_TEMP/nexora-signing/nexora-release.p12"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE" 2>/dev/null
-          if [ $? -ne 0 ] || [ ! -s "$KEYSTORE" ]; then
-            echo "::warning::A chave não pôde ser decodificada. O APK de teste será publicado; confira o secret ANDROID_KEYSTORE_BASE64."
-            exit 0
-          fi
-          openssl pkcs12 -in "$KEYSTORE" -passin env:ANDROID_KEYSTORE_PASSWORD -noout >/dev/null 2>&1
-          if [ $? -ne 0 ]; then
-            echo "::warning::O arquivo PKCS12 ou a senha não foi validado. O APK de teste será publicado; confira o arquivo e a senha de exportação."
-            exit 0
-          fi
-          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          openssl pkcs12 -in "$KEYSTORE" -passin env:ANDROID_KEYSTORE_PASSWORD -noout
+          echo "valid=true" >> "$GITHUB_OUTPUT"
           echo "Chave PKCS12 validada com sucesso."
       - name: Compilar APK de produção assinado
-        if: ${{ env.ANDROID_KEYSTORE_PATH != '' }}
+        if: ${{ steps.signing.outputs.valid == 'true' }}
         env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/nexora-signing/nexora-release.p12
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -75,7 +69,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publicar APK de produção assinado
-        if: ${{ env.ANDROID_KEYSTORE_PATH != '' }}
+        if: ${{ steps.signing.outputs.valid == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: NEXORA-CORE-Android-APK-release
