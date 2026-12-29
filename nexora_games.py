@@ -460,6 +460,27 @@ func _physics_process(delta: float) -> void:
     touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
 '''
 
+def make_browser_preview(data, design):
+    payload = json.dumps({
+        "title": data.title, "objective": design.get("objective", "Explore o cenário"),
+        "environment": design.get("environment", "nature"),
+        "goal": design.get("goal_label", "Objetivos"),
+        "count": int(design.get("goal_count", 5)),
+        "obstacles": int(design.get("obstacles", 12))
+    }, ensure_ascii=False).replace("</", "<\\/")
+    html = r"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#080808"><title>Prévia NEXORA</title><style>*{box-sizing:border-box}body{margin:0;background:#080808;color:white;font:15px Arial;overflow:hidden}#hud{position:fixed;z-index:2;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}#hud div,#hint{background:#111d;border:1px solid #555;border-radius:10px;padding:10px}#hud div{max-width:70%}#hint{position:fixed;bottom:12px;left:12px;right:12px;text-align:center;z-index:2}canvas{display:block;touch-action:none}</style></head><body><div id="hud"><div><b id="title"></b><br><small id="objective"></small></div><div id="score"></div></div><div id="hint">Arraste para olhar · WASD/setas para andar · Colete os objetivos</div><script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script>
+const G=__DATA__;document.title=G.title+" - Prévia";document.getElementById('title').textContent=G.title;document.getElementById('objective').textContent=G.objective;let score=0;const scoreEl=document.getElementById('score');function scoreText(){scoreEl.textContent=G.goal+": "+score+"/"+G.count}scoreText();
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc5e5);scene.fog=new THREE.Fog(0x9bc5e5,35,110);const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,180);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;document.body.appendChild(renderer.domElement);scene.add(new THREE.HemisphereLight(0xffffff,0x526044,2));const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-15,25,12);sun.castShadow=true;scene.add(sun);
+const gc=G.environment==='city'?0x626b72:G.environment==='desert'?0xc5a36c:0x47764b;const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),new THREE.MeshStandardMaterial({color:gc}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const player=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.95,5,10),new THREE.MeshStandardMaterial({color:0xe5e7eb}));body.position.y=1;body.castShadow=true;player.add(body);scene.add(player);
+for(let i=0;i<G.obstacles;i++){const h=1.5+Math.random()*4,w=1.4+Math.random()*2.5;const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),new THREE.MeshStandardMaterial({color:G.environment==='city'?0x737d88:G.environment==='desert'?0x9a7445:0x315d39}));m.position.set((Math.random()-.5)*72,h/2,(Math.random()-.5)*72);m.castShadow=true;scene.add(m)}
+const items=[];for(let i=0;i<G.count;i++){const p=new THREE.Mesh(new THREE.IcosahedronGeometry(.7,1),new THREE.MeshStandardMaterial({color:0x66d9ff,emissive:0x123344}));p.position.set((Math.random()-.5)*55,1.3,(Math.random()-.5)*55);scene.add(p);items.push(p)}
+let yaw=0,pitch=-.18,drag=null;const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);renderer.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-drag.x)*.006;pitch=Math.max(-.7,Math.min(.35,pitch-(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY});renderer.domElement.addEventListener('pointerup',()=>drag=null);
+let last=performance.now();function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),s=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);player.position.x+=(Math.sin(yaw)*f+Math.cos(yaw)*s)*8*dt;player.position.z+=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*8*dt;player.position.x=Math.max(-55,Math.min(55,player.position.x));player.position.z=Math.max(-55,Math.min(55,player.position.z));player.rotation.y=yaw;camera.position.set(player.position.x+Math.sin(yaw)*7,4.1+pitch*3,player.position.z+Math.cos(yaw)*7);camera.lookAt(player.position.x,1.1,player.position.z);for(let i=items.length-1;i>=0;i--){const p=items[i];p.rotation.y+=dt*1.8;p.position.y=1.3+Math.sin(now*.002+i)*.18;if(p.position.distanceTo(player.position)<1.6){scene.remove(p);items.splice(i,1);score++;scoreText();if(score===G.count)document.getElementById('hint').textContent="OBJETIVO CONCLUÍDO!"}}renderer.render(scene,camera)}requestAnimationFrame(frame);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>""".replace("__DATA__", payload)
+    return html
+
+
 def create_game(data: GameRequest):
     GAMES_DIR.mkdir(parents=True, exist_ok=True)
     slug = safe_slug(data.title)
@@ -494,13 +515,14 @@ Este pacote contém o projeto-fonte. A compilação Android no servidor NEXORA a
     }
     for name, content in files.items():
         (project / name).write_text(content, encoding="utf-8")
+    (project / "preview.html").write_text(make_browser_preview(data, design), encoding="utf-8")
     archive = GAMES_DIR / f"{slug}.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
         for path in project.rglob("*"):
             if path.is_file():
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
-            "design": design, "files": list(files), "download_url": f"/games/download/{slug}",
+            "design": design, "files": list(files) + ["preview.html"], "preview_url": f"/games/preview/{slug}", "download_url": f"/games/download/{slug}",
             "limitations": ["Modelos 3D profissionais e animações complexas não estão incluídos", "Multiplayer e física veicular avançada ainda precisam ser implementados"],
             "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
@@ -523,6 +545,14 @@ def list_games(request: Request):
     with connect() as db:
         rows = db.execute("SELECT name, download_url FROM projects WHERE user_id = ? AND project_type = 'game' ORDER BY id DESC", (user["id"],)).fetchall()
     return {"games": [dict(row) for row in rows]}
+
+
+@router.get("/games/preview/{slug}")
+def preview_game(slug: str):
+    preview = GAMES_DIR / safe_slug(slug) / "preview.html"
+    if not preview.is_file():
+        raise HTTPException(status_code=404, detail="Prévia não encontrada. Gere o projeto novamente.")
+    return FileResponse(preview, media_type="text/html", headers={"Cache-Control": "no-store"})
 
 
 @router.get("/games/download/{slug}")
