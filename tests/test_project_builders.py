@@ -71,7 +71,7 @@ def test_anime_site_has_search_filters_details_and_saved_list(tmp_path, monkeypa
     assert "nexoraAnimeSaved" in page
     assert "Minha lista" in page
     assert "Detalhes" in page
-    assert "reprodução de episódios exige" in page
+    assert "Reprodução de episódios exige" in page
 
 
 def test_store_site_has_working_cart_and_total(tmp_path, monkeypatch):
