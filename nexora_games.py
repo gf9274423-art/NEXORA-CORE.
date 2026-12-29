@@ -260,7 +260,9 @@ func _ready() -> void:
     camera.current = true
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventScreenDrag:
+    if event is InputEventScreenTouch and not event.pressed:
+        touch_move = Vector2.ZERO
+    elif event is InputEventScreenDrag:
         if event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
             look_delta += event.relative
         else:
@@ -290,7 +292,7 @@ func _physics_process(delta: float) -> void:
     elif Input.is_action_just_pressed("ui_accept"):
         velocity.y = jump_velocity
     move_and_slide()
-    touch_move = Vector2.ZERO
+    touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
 '''
 
 def create_game(data: GameRequest):
@@ -308,6 +310,7 @@ def create_game(data: GameRequest):
         "scripts/main.gd": MAIN_SCRIPT,
         "scripts/player.gd": PLAYER_SCRIPT,
         "game_design.json": json.dumps(design, ensure_ascii=False, indent=2),
+        "export_presets.cfg": "[preset.0]\nname=\"Android\"\nplatform=\"Android\"\nrunnable=true\nadvanced_options=false\ndedicated_server=false\ncustom_features=\"\"\nexport_filter=\"all_resources\"\ninclude_filter=\"\"\nexclude_filter=\"\"\nexport_path=\"build/nexora.apk\"\n\n[preset.0.options]\ncustom_template/debug=\"\"\ncustom_template/release=\"\"\ngradle_build/use_gradle_build=false\npackage/unique_name=\"com.nexora.game\"\npackage/name=\"NEXORA Game\"\npackage/signed=true\nscreen/immersive_mode=true\npermissions/internet=true\n",
         "README.md": f"""# {data.title}
 
 Projeto 3D criado pela NEXORA CORE com Godot 4.
