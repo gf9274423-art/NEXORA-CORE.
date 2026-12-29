@@ -28,14 +28,9 @@ def system_version():
     }
 
 
-@router.post("/system/backup")
-def create_database_backup(x_nexora_admin_token: str | None = Header(default=None)):
-    expected = os.getenv("NEXORA_ADMIN_TOKEN", "")
-    if not expected or not x_nexora_admin_token or not hmac.compare_digest(x_nexora_admin_token, expected):
-        raise HTTPException(status_code=403, detail="Acesso administrativo não autorizado.")
+def write_database_backup():
     if not DB_PATH.is_file():
-        raise HTTPException(status_code=503, detail="Banco de dados ainda não foi criado.")
-
+        raise RuntimeError("Banco de dados ainda não foi criado.")
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     destination = BACKUP_DIR / f"nexora-{stamp}.sqlite3"
@@ -48,14 +43,13 @@ def create_database_backup(x_nexora_admin_token: str | None = Header(default=Non
                 if check != "ok":
                     raise RuntimeError("A verificação de integridade do backup falhou.")
         temporary.replace(destination)
-    except Exception as exc:
+    except Exception:
         temporary.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail="Não foi possível concluir o backup do banco de dados.") from exc
+        raise
 
     backups = sorted(BACKUP_DIR.glob("nexora-*.sqlite3"), key=lambda item: item.stat().st_mtime, reverse=True)
     for stale in backups[BACKUP_RETENTION:]:
         stale.unlink(missing_ok=True)
-
     return {
         "ok": True,
         "backup": destination.name,
@@ -64,3 +58,21 @@ def create_database_backup(x_nexora_admin_token: str | None = Header(default=Non
         "retained_backups": min(len(backups), BACKUP_RETENTION),
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+def create_startup_backup():
+    """Create a verified snapshot at boot only with an explicitly configured backup path."""
+    if os.getenv("NEXORA_BACKUP_DIR"):
+        return write_database_backup()
+    return None
+
+
+@router.post("/system/backup")
+def create_database_backup(x_nexora_admin_token: str | None = Header(default=None)):
+    expected = os.getenv("NEXORA_ADMIN_TOKEN", "")
+    if not expected or not x_nexora_admin_token or not hmac.compare_digest(x_nexora_admin_token, expected):
+        raise HTTPException(status_code=403, detail="Acesso administrativo não autorizado.")
+    try:
+        return write_database_backup()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Não foi possível concluir o backup do banco de dados.") from exc
