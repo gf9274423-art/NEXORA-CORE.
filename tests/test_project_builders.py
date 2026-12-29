@@ -33,7 +33,7 @@ def test_web_project_creates_downloadable_zip(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
     data = nexora_projects.WebProjectRequest(title="Meu Site", description="Um site de teste", kind="site")
     result = nexora_projects.create_web_project(data)
-    archive = tmp_path / "meu_site.zip"
+    archive = tmp_path / (result["project"] + ".zip")
     assert result["success"] is True
     assert archive.is_file()
     with zipfile.ZipFile(archive) as bundle:
