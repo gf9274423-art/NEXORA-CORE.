@@ -279,6 +279,12 @@ $('gameForm').addEventListener('submit',async e=>{
 });
 let studioDraft=null;
 let studioCurrent=null;
+function applyGlobalTheme(theme){
+ let style=document.getElementById('nexoraUserTheme');
+ if(!style){style=document.createElement('style');style.id='nexoraUserTheme';document.head.append(style)}
+ const radius=theme.radius+'px';
+ style.textContent=':root{--nexora-accent:'+theme.accent+';--nexora-surface:'+theme.surface+';--nexora-bg:'+theme.background+'} body{background:var(--nexora-bg)} header{background:var(--nexora-bg);border-color:'+theme.surface+'} nav button{border-radius:'+(theme.tabs_style==='pills'?radius:'4px 4px 0 0')+';background:'+theme.surface+';color:'+theme.accent+';border-color:'+theme.surface+'} nav button.active{background:'+theme.accent+';color:'+theme.background+'} .msg.ai,.item{background:'+theme.surface+';border-color:'+theme.surface+';border-radius:'+(theme.chat_style==='square'?'6px':radius)+'} .msg.user{border-radius:'+(theme.chat_style==='square'?'6px':radius)+'} input,textarea{border-radius:'+radius+'}';
+}
 function showStudioTheme(theme){
  const mock=$('studioMock');
  mock.style.background=theme.background;mock.style.color=theme.accent;
@@ -299,7 +305,7 @@ function showStudioTheme(theme){
  mock.append(tabs,bubble,user);
 }
 async function loadStudioConfig(){
- try{const d=await api('/studio/config');studioCurrent=d.theme;showStudioTheme(studioCurrent)}
+ try{const d=await api('/studio/config');studioCurrent=d.theme;showStudioTheme(studioCurrent);applyGlobalTheme(studioCurrent)}
  catch(e){$('studioStatus').textContent=e.message}
 }
 $('studioForm').addEventListener('submit',async e=>{
@@ -310,13 +316,13 @@ $('studioForm').addEventListener('submit',async e=>{
 });
 $('studioApply').addEventListener('click',async()=>{
  if(!studioDraft)return;$('studioApply').disabled=true;
- try{const d=await api('/studio/apply',{method:'POST',body:JSON.stringify({theme:studioDraft})});studioCurrent=d.theme;studioDraft=null;showStudioTheme(studioCurrent);$('studioStatus').textContent=d.message}
+ try{const d=await api('/studio/apply',{method:'POST',body:JSON.stringify({theme:studioDraft})});studioCurrent=d.theme;studioDraft=null;showStudioTheme(studioCurrent);applyGlobalTheme(studioCurrent);$('studioStatus').textContent=d.message}
  catch(e){$('studioStatus').textContent=e.message}
  finally{$('studioApply').disabled=false}
 });
 $('studioUndo').addEventListener('click',async()=>{
  $('studioUndo').disabled=true;
- try{const d=await api('/studio/undo',{method:'POST'});studioCurrent=d.theme;studioDraft=null;showStudioTheme(studioCurrent);$('studioStatus').textContent=d.message}
+ try{const d=await api('/studio/undo',{method:'POST'});studioCurrent=d.theme;studioDraft=null;showStudioTheme(studioCurrent);applyGlobalTheme(studioCurrent);$('studioStatus').textContent=d.message}
  catch(e){$('studioStatus').textContent=e.message}
  finally{$('studioUndo').disabled=false}
 });
