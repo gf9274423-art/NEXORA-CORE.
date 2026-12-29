@@ -38,7 +38,8 @@ def make_design(data):
         "objective": "Explore o cenário e encontre os cristais",
         "environment": "nature", "obstacles": 12,
         "player_speed": 7.0, "world_size": 90,
-        "quality_profile": "high_mobile", "performance_profile": "balanced",\n        "shadows": True, "target_fps": 60
+        "quality_profile": "high_mobile", "performance_profile": "balanced",
+        "shadows": True, "target_fps": 60
     }
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if api_key and genai is not None:
