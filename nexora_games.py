@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from nexora_evolution import apply_safe_profile
 
 try:
     from google import genai
@@ -64,7 +65,7 @@ Não inclua markdown."""
             design["world_size"] = max(60, min(140, int(proposed.get("world_size", 90))))
         except Exception:
             pass
-    return design
+    return apply_safe_profile(data.description, design)
 
 
 PROJECT_GODOT = '''config_version=5
