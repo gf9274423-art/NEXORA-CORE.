@@ -56,7 +56,7 @@ def test_game_contains_collectible_goal_and_victory_condition(tmp_path, monkeypa
     result = nexora_games.create_game(GameRequest(title='Ilha Jogável', description='Explore uma ilha e encontre itens', genre='aventura'))
     main_script = (tmp_path / result['game'] / 'scripts' / 'main.gd').read_text(encoding='utf-8')
     assert 'Area3D.new()' in main_script
-    assert 'Cristais: %d/5' in main_script
+    assert 'goal_label + ": 0/"' in main_script
     assert 'OBJETIVO CONCLUÍDO!' in main_script
     assert 'Objetivos específicos por gênero com condição de vitória' in result['design']['implemented_features']
 
