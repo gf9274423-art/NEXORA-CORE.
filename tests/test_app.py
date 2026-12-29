@@ -145,3 +145,30 @@ def test_training_and_projects_are_isolated_between_accounts(monkeypatch, tmp_pa
     assert second.get('/my-projects').json()['projects'] == []
     assert second.get('/training/knowledge').json()['knowledge'] == []
     assert second.get('/games/download/' + created.json()['game']).status_code == 404
+
+def test_web_project_route_saves_private_project_and_download(monkeypatch, tmp_path):
+    import nexora_projects
+    monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
+    first = TestClient(main.app)
+    second = TestClient(main.app)
+    first.post('/auth/register', json={'email': 'site1@nexora.dev', 'password': 'senha-site-123'})
+    second.post('/auth/register', json={'email': 'site2@nexora.dev', 'password': 'senha-site-456'})
+    created = first.post('/projects/create', json={
+        'title': 'Anime Teste',
+        'description': 'Crie um site para ver anime com busca e catálogo',
+        'kind': 'site'
+    })
+    assert created.status_code == 200
+    payload = created.json()
+    assert payload['template'] == 'anime'
+    assert first.get(payload['download_url']).status_code == 200
+    assert second.get(payload['download_url']).status_code == 404
+
+
+def test_web_project_download_requires_login(monkeypatch, tmp_path):
+    import nexora_projects
+    monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
+    created = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
+        title='Privado', description='Um site privado de demonstração', kind='site'))
+    response = TestClient(main.app).get(created['download_url'])
+    assert response.status_code == 401
