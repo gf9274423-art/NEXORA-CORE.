@@ -43,7 +43,7 @@ jobs:
       - name: Compilar APK de teste
         shell: bash
         run: |
-          PROJECT_PATH="${{ inputs.project_path }}"
+          PROJECT_PATH="${{ inputs.project_path || 'nexora_projects/games/ci_smoke_test' }}"
           mkdir -p "$PROJECT_PATH/build"
           godot --headless --path "$PROJECT_PATH" --export-debug "Android" "$PROJECT_PATH/build/nexora-debug.apk"
       - name: Publicar APK
