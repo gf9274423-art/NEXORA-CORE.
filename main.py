@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from nexora_games import router as games_router, GameRequest, create_game
 from nexora_projects import router as projects_router, WebProjectRequest, create_web_project
+from nexora_evolution import router as evolution_router, assess_upgrade
 from nexora_terminal import router as terminal_router
 
 try:
@@ -26,6 +27,7 @@ MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 app = FastAPI(title="NEXORA CORE", version="1.2.0")
 app.include_router(games_router)
 app.include_router(projects_router)
+app.include_router(evolution_router)
 app.include_router(terminal_router)
 
 
@@ -131,6 +133,16 @@ def detect_project_request(message: str):
 
 @app.post("/chat")
 def chat(data: ChatRequest):
+    if any(term in data.message.lower() for term in ("melhore a ia", "melhore a qualidade", "aumente o fps", "deixe a ia mais inteligente", "evolua a nexora", "melhore os jogos", "otimize os jogos")):
+        plan = assess_upgrade(data.message)
+        supported = ", ".join(plan["supported_now"]) or "Nenhuma capacidade avançada disponível ainda"
+        missing = ", ".join(plan["missing_capabilities"]) or "Nenhuma lacuna específica identificada"
+        answer = f"Analisei o pedido. Já posso usar: {supported}. Ainda falta: {missing}. Melhorias seguras compatíveis são aplicadas ao gerar o próximo projeto. Mudanças no código da própria NEXORA precisam de revisão e testes antes de entrar em produção."
+        with DB_LOCK:
+            with db_connect() as db:
+                db.execute("INSERT INTO history(question, answer, created_at) VALUES (?, ?, ?)", (data.message, answer, now_iso()))
+        return {"answer": answer, "evolution": plan}
+
     project_intent = detect_project_request(data.message)
     if project_intent:
         kind, genre = project_intent
@@ -331,7 +343,7 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </head>
 <body>
 <header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span></p></header>
-<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button></nav>
+<nav><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
 <main>
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
@@ -370,6 +382,15 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 <button class="action" id="studioUndo">Desfazer última versão</button>
 </div>
 </div>
+</section>
+<section id="evolution" class="panel">
+<h2>Evolução da NEXORA</h2>
+<p class="muted">Peça melhorias em português. A IA identifica o que já consegue fazer e o que ainda precisa ser desenvolvido. Nenhuma alteração de código é publicada sem revisão e testes.</p>
+<form id="evolutionForm">
+<div class="field"><label for="evolutionRequest">O que você quer melhorar?</label><textarea id="evolutionRequest" maxlength="4000" required placeholder="Ex.: Melhore os gráficos, aumente o FPS e deixe os jogos mais completos."></textarea></div>
+<button class="primary">Analisar melhoria</button>
+</form>
+<div id="evolutionResult" class="item" aria-live="polite">Aguardando seu pedido.</div>
 </section>
 </main>
 <script>
@@ -418,6 +439,15 @@ $('gameForm').addEventListener('submit',async e=>{
  const link=document.createElement('a');link.href=d.download_url;link.textContent='Baixar projeto Godot (.zip)';link.style.display='inline-block';link.style.padding='12px';link.style.color='white';$('gameResult').append(link);
  const build=document.createElement('button');build.className='primary';build.textContent='Gerar APK Android';build.style.display='block';build.style.marginTop='12px';build.onclick=async()=>{build.disabled=true;build.textContent='Enviando para compilar...';try{const result=await api('/games/build-apk/'+encodeURIComponent(d.game),{method:'POST'});$('gameStatus').textContent=result.message;const actions=document.createElement('a');actions.href=result.actions_url;actions.textContent='Abrir compilação e baixar APK';actions.style.display='block';actions.style.marginTop='10px';actions.style.color='white';$('gameResult').append(actions)}catch(err){$('gameStatus').textContent=err.message}finally{build.disabled=false;build.textContent='Gerar APK Android'}};$('gameResult').append(build);
  }catch(err){$('gameStatus').textContent=err.message}finally{$('gameCreate').disabled=false}
+});
+$('evolutionForm').addEventListener('submit',async e=>{
+ e.preventDefault();const box=$('evolutionResult');box.textContent='Analisando capacidades e limitações...';
+ try{const d=await api('/evolution/assess',{method:'POST',body:JSON.stringify({request:$('evolutionRequest').value})});
+ box.replaceChildren();
+ const add=(heading,items)=>{const h=document.createElement('strong');h.textContent=heading;box.append(h);const ul=document.createElement('ul');(items.length?items:['Nenhum item identificado']).forEach(v=>{const li=document.createElement('li');li.textContent=v;ul.append(li)});box.append(ul)};
+ add('O que já existe',d.supported_now);add('O que ainda falta',d.missing_capabilities);add('Melhorias seguras previstas',d.safe_actions);
+ const note=document.createElement('p');note.className='status';note.textContent=d.honest_status;box.append(note);
+ }catch(err){box.textContent=err.message}
 });
 let studioDraft=null;
 let studioCurrent=null;
