@@ -1,7 +1,9 @@
+import base64
 import json
 import os
 import re
 import zipfile
+import httpx
 from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
@@ -360,3 +362,96 @@ def download_game(slug: str):
     if not archive.is_file():
         raise HTTPException(status_code=404, detail="Projeto não encontrado.")
     return FileResponse(archive, filename=archive.name, media_type="application/zip")
+
+
+@router.post("/games/build-apk/{slug}")
+def build_android_apk(slug: str):
+    token = os.getenv("NEXORA_GITHUB_TOKEN", "").strip()
+    repo = os.getenv("NEXORA_GITHUB_REPO", "").strip()
+    if not token or not repo or "/" not in repo:
+        raise HTTPException(
+            status_code=503,
+            detail="Compilação em nuvem ainda não configurada. Faltam NEXORA_GITHUB_TOKEN e NEXORA_GITHUB_REPO no servidor."
+        )
+
+    project = GAMES_DIR / safe_slug(slug)
+    if not (project / "project.godot").is_file():
+        raise HTTPException(status_code=404, detail="Projeto Godot não encontrado.")
+
+    api = "https://api.github.com"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+    }
+    branch = "nexora-games"
+    project_path = f"nexora_projects/games/{safe_slug(slug)}"
+
+    try:
+        with httpx.Client(timeout=60, headers=headers) as client:
+            repo_info = client.get(f"{api}/repos/{repo}")
+            repo_info.raise_for_status()
+            default_branch = repo_info.json().get("default_branch", "main")
+
+            branch_response = client.get(f"{api}/repos/{repo}/git/ref/heads/{branch}")
+            if branch_response.status_code == 404:
+                base = client.get(f"{api}/repos/{repo}/git/ref/heads/{default_branch}")
+                base.raise_for_status()
+                created = client.post(
+                    f"{api}/repos/{repo}/git/refs",
+                    json={"ref": f"refs/heads/{branch}", "sha": base.json()["object"]["sha"]}
+                )
+                created.raise_for_status()
+            else:
+                branch_response.raise_for_status()
+
+            for local_file in project.rglob("*"):
+                if not local_file.is_file():
+                    continue
+                relative = local_file.relative_to(project).as_posix()
+                remote_path = f"{project_path}/{relative}"
+                lookup = client.get(
+                    f"{api}/repos/{repo}/contents/{remote_path}",
+                    params={"ref": branch}
+                )
+                file_payload = {
+                    "message": f"NEXORA: enviar arquivo do jogo {slug}",
+                    "content": base64.b64encode(local_file.read_bytes()).decode("ascii"),
+                    "branch": branch
+                }
+                if lookup.status_code == 200:
+                    file_payload["sha"] = lookup.json()["sha"]
+                elif lookup.status_code != 404:
+                    lookup.raise_for_status()
+                saved = client.put(
+                    f"{api}/repos/{repo}/contents/{remote_path}",
+                    json=file_payload
+                )
+                saved.raise_for_status()
+
+            dispatched = client.post(
+                f"{api}/repos/{repo}/actions/workflows/build-game-apk.yml/dispatches",
+                json={"ref": branch, "inputs": {"project_path": project_path}}
+            )
+            if dispatched.status_code == 404:
+                raise HTTPException(
+                    status_code=409,
+                    detail="O fluxo de APK ainda não está na versão principal. Integre a atualização nº 1 primeiro."
+                )
+            dispatched.raise_for_status()
+
+        return {
+            "success": True,
+            "message": "Projeto enviado ao compilador em nuvem. O APK será publicado nos artefatos do GitHub Actions.",
+            "branch": branch,
+            "project_path": project_path,
+            "artifact": "nexora-android-apk",
+            "actions_url": f"https://github.com/{repo}/actions"
+        }
+    except HTTPException:
+        raise
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Não foi possível enviar o projeto ou iniciar a compilação. Verifique o token e as permissões do GitHub."
+        ) from exc
