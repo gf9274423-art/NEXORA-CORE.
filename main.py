@@ -83,7 +83,7 @@ init_db()
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=12000)
+    message: str = Field(min_length=1, max_length=20000)
 
 
 class Lesson(BaseModel):
@@ -169,6 +169,7 @@ def chat(data: ChatRequest, request: Request):
                 "e pode ser baixado para continuar o desenvolvimento. Ainda não é um jogo ultra-realista completo."
             )
             project = {"type": "game", "name": result["game"], "download_url": result["download_url"],
+                       "preview_url": result.get("preview_url"), "apk_url": f"/games/build-apk/{result['game']}",
                        "files": result["files"], "engine": result["engine"]}
         else:
             result = create_web_project(WebProjectRequest(
@@ -372,7 +373,7 @@ main{max-width:850px;margin:auto;padding:0 14px 20px}
 .composer{position:sticky;bottom:0;background:#080808;padding:10px 0 calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
 input,textarea{width:100%;background:#151515;color:white;border:1px solid #444;padding:13px;outline:none}
 textarea{min-height:90px;resize:vertical}
-.composer input{min-width:0}.composer button{min-width:82px}
+.composer textarea{min-width:0;min-height:52px;max-height:180px;resize:vertical}.composer button{min-width:82px;align-self:stretch}
 small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-bottom:7px}
 .item{background:#171717;border:1px solid #333;border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
 .item button{margin-top:8px}.status{color:#bbb;padding:8px 0;font-size:13px}
@@ -381,11 +382,11 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </head>
 <body>
 <section id="authPanel" style="max-width:460px;margin:9vh auto;padding:24px"><div class="item" style="padding:24px"><h2 id="authHeading">Entrar na NEXORA</h2><p class="muted">Entre ou crie sua conta para manter seus projetos e conversas salvos.</p><form id="authForm"><div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="email" required></div><div class="field"><label for="authPassword">Senha (mínimo 8 caracteres)</label><input id="authPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></div><button class="primary" id="authSubmit" style="width:100%">Entrar</button></form><button class="action" id="authToggle" type="button" style="width:100%;margin-top:10px">Criar conta</button><p id="authStatus" class="status" aria-live="polite"></p></div></section><header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span> <span id="accountBar" style="display:none;float:right"><span id="accountEmail"></span> · <button id="logoutButton" class="action" type="button">Sair</button></span></p></header>
-<nav id="appNav" style="display:none"><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="myprojects">Meus projetos</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
+<nav id="appNav" style="display:none"><button class="active" data-tab="chat">Chat IA · Criar projetos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="myprojects">Meus projetos</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
 <main id="appMain" style="display:none">
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
-<form id="chatForm" class="composer"><input id="message" autocomplete="off" placeholder="Peça para criar um jogo, app ou site..." required><button class="primary" id="send">Enviar</button></form>
+<form id="chatForm" class="composer"><textarea id="message" maxlength="20000" rows="2" autocomplete="off" placeholder="Peça para criar um jogo, app ou site... Descreva tudo aqui." required></textarea><button class="primary" id="send">Enviar</button></form>
 <p class="status" id="chatStatus">Suas conversas aparecem aqui.</p>
 </section>
 <section id="games" class="panel"><h2>Criador de jogos 3D</h2><p class="muted">Descreva seu jogo para criar um projeto Godot 3D.</p><form id="gameForm"><div class="field"><label for="gameTitle">Nome do jogo</label><input id="gameTitle" maxlength="60" required placeholder="Meu jogo 3D"></div><div class="field"><label for="gameGenre">Gênero</label><select id="gameGenre" required><option value="corrida">Corrida</option><option value="mundo aberto">Mundo aberto</option><option value="rpg">RPG</option><option value="tiro">Tiro</option><option value="terror">Terror</option><option value="sobrevivência">Sobrevivência</option><option value="aventura" selected>Aventura</option><option value="simulador">Simulador</option><option value="estratégia">Estratégia</option><option value="plataforma">Plataforma</option><option value="esportes">Esportes</option><option value="puzzle">Puzzle</option></select></div><div class="field"><label for="gameDescription">Como deve ser o jogo?</label><textarea id="gameDescription" maxlength="3000" required placeholder="Descreva cenário, personagem e objetivo..."></textarea></div><button class="primary" id="gameCreate">Criar projeto 3D</button></form><p class="status" id="gameStatus"></p><div id="gameResult"></div></section>
@@ -466,7 +467,7 @@ $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();const value=$('message').value.trim();if(!value)return;
  bubble(value,'user');$('message').value='';$('send').disabled=true;$('send').textContent='...';$('chatStatus').textContent='NEXORA está pensando...';
  const pending=bubble('Analisando o pedido e preparando a resposta/projeto...','ai');
- try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;if(d.project){if(d.project.preview_url){const preview=document.createElement('a');preview.href=d.project.preview_url;preview.target='_blank';preview.rel='noopener';preview.textContent='Abrir prévia';preview.style.display='inline-block';preview.style.color='white';preview.style.padding='12px 12px 12px 0';preview.style.fontWeight='bold';pending.append(document.createElement('br'),preview)}const link=document.createElement('a');link.href=d.project.download_url;link.textContent='Baixar projeto criado (.zip)';link.style.display='inline-block';link.style.color='white';link.style.padding='12px 0';link.style.fontWeight='bold';pending.append(link)}addFeedbackControls(pending,value,d.answer);$('chatStatus').textContent=d.project?'Projeto criado. Confira o arquivo para continuar.':'Resposta concluída.'}
+ try{const d=await api('/chat',{method:'POST',body:JSON.stringify({message:value})});pending.textContent=d.answer;if(d.project){if(d.project.preview_url){const preview=document.createElement('a');preview.href=d.project.preview_url;preview.target='_blank';preview.rel='noopener';preview.textContent='▶ ABRIR PRÉVIA JOGÁVEL';preview.style.display='block';preview.style.color='white';preview.style.padding='12px 0';preview.style.fontWeight='bold';pending.append(document.createElement('br'),preview)}const link=document.createElement('a');link.href=d.project.download_url;link.textContent='⬇ Baixar projeto completo (.zip)';link.style.display='block';link.style.color='white';link.style.padding='12px 0';link.style.fontWeight='bold';pending.append(link);if(d.project.type==='game'){const build=document.createElement('button');build.className='primary';build.type='button';build.textContent='GERAR APK ANDROID';build.style.display='block';build.style.marginTop='8px';build.onclick=async()=>{build.disabled=true;build.textContent='Enviando para compilar...';try{const result=await api(d.project.apk_url,{method:'POST'});const actions=document.createElement('a');actions.href=result.actions_url;actions.target='_blank';actions.rel='noopener';actions.textContent='Abrir compilação e baixar APK quando terminar';actions.style.display='block';actions.style.color='white';actions.style.padding='12px 0';pending.append(actions);build.textContent='Compilação iniciada';}catch(err){build.textContent='Tentar gerar APK novamente';const note=document.createElement('p');note.textContent=err.message;pending.append(note);}finally{build.disabled=false;}};pending.append(build)}}addFeedbackControls(pending,value,d.answer);$('chatStatus').textContent=d.project?'Projeto criado. Confira o arquivo para continuar.':'Resposta concluída.'}
  catch(err){pending.textContent=err.message;$('chatStatus').textContent='Não foi possível concluir.'}
  finally{$('send').disabled=false;$('send').textContent='Enviar';}
 });
