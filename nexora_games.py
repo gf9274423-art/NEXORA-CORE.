@@ -37,7 +37,8 @@ def make_design(data):
         "world": "Ilha de aventura com montanhas, árvores e ruínas",
         "objective": "Explore o cenário e encontre os cristais",
         "environment": "nature", "obstacles": 12,
-        "player_speed": 7.0, "world_size": 90,\n        "quality_profile": "high_mobile", "performance_profile": "balanced",\n        "shadows": True, "target_fps": 60
+        "player_speed": 7.0, "world_size": 90,
+        "quality_profile": "high_mobile", "performance_profile": "balanced",\n        "shadows": True, "target_fps": 60
     }
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if api_key and genai is not None:
@@ -338,7 +339,9 @@ Este pacote contém o projeto-fonte. A compilação Android no servidor NEXORA a
             if path.is_file():
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
-            "design": design, "files": list(files), "download_url": f"/games/download/{slug}",\n            "limitations": ["Modelos 3D profissionais e animações complexas não estão incluídos", "Multiplayer e física veicular avançada ainda precisam ser implementados"],\n            "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
+            "design": design, "files": list(files), "download_url": f"/games/download/{slug}",
+            "limitations": ["Modelos 3D profissionais e animações complexas não estão incluídos", "Multiplayer e física veicular avançada ainda precisam ser implementados"],
+            "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
 
 @router.post("/games/create")
