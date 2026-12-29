@@ -1,0 +1,359 @@
+import json
+import os
+import re
+import zipfile
+from pathlib import Path
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+try:
+    from google import genai
+except ImportError:
+    genai = None
+
+router = APIRouter(tags=["games"])
+ROOT = Path(__file__).resolve().parent
+GAMES_DIR = ROOT / "nexora_projects" / "games"
+
+
+class GameRequest(BaseModel):
+    title: str = Field(default="Meu Jogo", min_length=1, max_length=60)
+    description: str = Field(min_length=8, max_length=3000)
+    genre: str = Field(default="aventura", max_length=40)
+
+
+def safe_slug(value):
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", value).strip("_").lower()
+    return slug[:48] or "jogo_nexora"
+
+
+def make_design(data):
+    design = {
+        "title": data.title, "genre": data.genre,
+        "world": "Ilha de aventura com montanhas, árvores e ruínas",
+        "objective": "Explore o cenário e encontre os cristais",
+        "environment": "nature", "obstacles": 12,
+        "player_speed": 7.0, "world_size": 90
+    }
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if api_key and genai is not None:
+        prompt = f"""Crie o conceito de um jogo 3D mobile jogável baseado neste pedido:
+{data.description}
+Título: {data.title}. Gênero: {data.genre}.
+Responda SOMENTE JSON válido com estas chaves:
+world (descrição curta), objective (objetivo curto), environment (nature|desert|sci_fi|city),
+obstacles (inteiro 6 a 24), player_speed (número 4 a 10), world_size (inteiro 60 a 140).
+Não inclua markdown."""
+        try:
+            response = genai.Client(api_key=api_key).models.generate_content(
+                model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+                contents=prompt,
+                config={"response_mime_type": "application/json"}
+            )
+            proposed = json.loads(response.text or "{}")
+            if proposed.get("environment") in {"nature", "desert", "sci_fi", "city"}:
+                design["environment"] = proposed["environment"]
+            for key in ("world", "objective"):
+                if isinstance(proposed.get(key), str):
+                    design[key] = proposed[key][:240]
+            design["obstacles"] = max(6, min(24, int(proposed.get("obstacles", 12))))
+            design["player_speed"] = max(4.0, min(10.0, float(proposed.get("player_speed", 7))))
+            design["world_size"] = max(60, min(140, int(proposed.get("world_size", 90))))
+        except Exception:
+            pass
+    return design
+
+
+PROJECT_GODOT = '''config_version=5
+
+[application]
+config/name="NEXORA Game"
+run/main_scene="res://Main.tscn"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/handheld/orientation=1
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+environment/defaults/default_clear_color=Color(0.035, 0.045, 0.07, 1)
+'''
+
+MAIN_SCENE = '''[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1")
+'''
+
+MAIN_SCRIPT = r'''extends Node3D
+
+const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+var design: Dictionary = {}
+
+func _ready() -> void:
+    var file := FileAccess.open("res://game_design.json", FileAccess.READ)
+    if file:
+        design = JSON.parse_string(file.get_as_text()) as Dictionary
+    _build_world()
+    _spawn_player()
+    _build_hud()
+
+func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.albedo_color = color
+    m.roughness = roughness
+    return m
+
+func _build_world() -> void:
+    var env := WorldEnvironment.new()
+    var environment := Environment.new()
+    environment.background_mode = Environment.BG_SKY
+    var sky := Sky.new()
+    var sky_mat := ProceduralSkyMaterial.new()
+    sky_mat.sky_top_color = Color(0.12, 0.22, 0.38)
+    sky_mat.sky_horizon_color = Color(0.65, 0.76, 0.86)
+    sky.sky_material = sky_mat
+    environment.sky = sky
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.environment = environment
+    add_child(env)
+
+    var sun := DirectionalLight3D.new()
+    sun.rotation_degrees = Vector3(-48, -32, 0)
+    sun.light_energy = 1.25
+    sun.shadow_enabled = true
+    add_child(sun)
+
+    var size := float(design.get("world_size", 90))
+    var floor := StaticBody3D.new()
+    floor.name = "WorldFloor"
+    var mesh := MeshInstance3D.new()
+    var plane := PlaneMesh.new()
+    plane.size = Vector2(size, size)
+    mesh.mesh = plane
+    var ground_color := Color(0.18, 0.38, 0.20)
+    match str(design.get("environment", "nature")):
+        "desert": ground_color = Color(0.65, 0.48, 0.25)
+        "sci_fi": ground_color = Color(0.12, 0.16, 0.22)
+        "city": ground_color = Color(0.28, 0.30, 0.34)
+    mesh.material_override = _material(ground_color)
+    floor.add_child(mesh)
+    var body := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(size, 1, size)
+    body.shape = shape
+    body.position.y = -0.5
+    floor.add_child(body)
+    add_child(floor)
+
+    var rng := RandomNumberGenerator.new()
+    rng.randomize()
+    var count := int(design.get("obstacles", 12))
+    for i in range(count):
+        var block := StaticBody3D.new()
+        var block_mesh := MeshInstance3D.new()
+        var box := BoxMesh.new()
+        var sx := rng.randf_range(1.5, 4.0)
+        var sy := rng.randf_range(1.5, 5.0)
+        box.size = Vector3(sx, sy, sx)
+        block_mesh.mesh = box
+        var tint := Color(0.22, 0.34, 0.20)
+        if design.get("environment") == "desert":
+            tint = Color(0.52, 0.37, 0.22)
+        elif design.get("environment") == "sci_fi":
+            tint = Color(0.12, 0.55, 0.68)
+        elif design.get("environment") == "city":
+            tint = Color(0.38, 0.40, 0.46)
+        block_mesh.material_override = _material(tint)
+        block.add_child(block_mesh)
+        var collider := CollisionShape3D.new()
+        var box_shape := BoxShape3D.new()
+        box_shape.size = box.size
+        collider.shape = box_shape
+        block.add_child(collider)
+        block.position = Vector3(rng.randf_range(-size * 0.42, size * 0.42), sy / 2.0, rng.randf_range(-size * 0.42, size * 0.42))
+        add_child(block)
+
+    for i in range(5):
+        var marker := MeshInstance3D.new()
+        var orb := SphereMesh.new()
+        orb.radius = 0.65
+        orb.height = 1.3
+        marker.mesh = orb
+        marker.material_override = _material(Color(0.1, 0.85, 1.0), 0.25)
+        marker.position = Vector3(-18 + i * 9, 1.4, -12)
+        add_child(marker)
+
+func _spawn_player() -> void:
+    var player := CharacterBody3D.new()
+    player.name = "Player"
+    player.set_script(PLAYER_SCRIPT)
+    player.set("move_speed", float(design.get("player_speed", 7.0)))
+    player.position = Vector3(0, 2, 12)
+    add_child(player)
+
+func _build_hud() -> void:
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    var panel := PanelContainer.new()
+    panel.position = Vector2(18, 18)
+    panel.custom_minimum_size = Vector2(300, 82)
+    layer.add_child(panel)
+    var column := VBoxContainer.new()
+    panel.add_child(column)
+    var title := Label.new()
+    title.text = str(design.get("title", "NEXORA GAME"))
+    title.add_theme_font_size_override("font_size", 22)
+    column.add_child(title)
+    var objective := Label.new()
+    objective.text = str(design.get("objective", "Explore o mundo"))
+    column.add_child(objective)
+    var hint := Label.new()
+    hint.text = "Celular: arraste a tela para mover e olhar"
+    column.add_child(hint)
+'''
+
+PLAYER_SCRIPT = r'''extends CharacterBody3D
+
+@export var move_speed := 7.0
+@export var jump_velocity := 5.0
+var gravity := 18.0
+var look_sensitivity := 0.006
+var camera_pivot: Node3D
+var camera: Camera3D
+var touch_move := Vector2.ZERO
+var look_delta := Vector2.ZERO
+
+func _ready() -> void:
+    var capsule := CollisionShape3D.new()
+    var shape := CapsuleShape3D.new()
+    shape.radius = 0.48
+    shape.height = 1.9
+    capsule.shape = shape
+    capsule.position.y = 0.95
+    add_child(capsule)
+
+    var visual := MeshInstance3D.new()
+    var mesh := CapsuleMesh.new()
+    mesh.radius = 0.46
+    mesh.height = 1.85
+    visual.mesh = mesh
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(0.82, 0.84, 0.9)
+    visual.material_override = mat
+    visual.position.y = 0.95
+    add_child(visual)
+
+    camera_pivot = Node3D.new()
+    camera_pivot.position.y = 1.45
+    add_child(camera_pivot)
+    camera = Camera3D.new()
+    camera.position = Vector3(0, 2.2, 6.5)
+    camera_pivot.add_child(camera)
+    camera.look_at(Vector3(0, 1.2, 0), Vector3.UP)
+    camera.current = true
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventScreenDrag:
+        if event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
+            look_delta += event.relative
+        else:
+            touch_move = (event.relative / 18.0).limit_length(1.0)
+
+func _physics_process(delta: float) -> void:
+    var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+    if touch_move.length() > 0.05:
+        input = touch_move
+    look_delta = look_delta.limit_length(80.0)
+    camera_pivot.rotation.y -= look_delta.x * look_sensitivity
+    camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - look_delta.y * look_sensitivity, -0.75, 0.5)
+    look_delta = Vector2.ZERO
+
+    var direction := (camera_pivot.global_basis * Vector3(input.x, 0, input.y)).normalized()
+    direction.y = 0
+    if direction.length() > 0.01:
+        velocity.x = direction.x * move_speed
+        velocity.z = direction.z * move_speed
+        rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), delta * 9.0)
+    else:
+        velocity.x = move_toward(velocity.x, 0, move_speed * 5 * delta)
+        velocity.z = move_toward(velocity.z, 0, move_speed * 5 * delta)
+
+    if not is_on_floor():
+        velocity.y -= gravity * delta
+    elif Input.is_action_just_pressed("ui_accept"):
+        velocity.y = jump_velocity
+    move_and_slide()
+    touch_move = Vector2.ZERO
+'''
+
+def create_game(data: GameRequest):
+    GAMES_DIR.mkdir(parents=True, exist_ok=True)
+    slug = safe_slug(data.title)
+    project = GAMES_DIR / slug
+    project.mkdir(parents=True, exist_ok=True)
+    design = make_design(data)
+    design["title"] = data.title
+    design["request"] = data.description
+    (project / "scripts").mkdir(exist_ok=True)
+    files = {
+        "project.godot": PROJECT_GODOT.replace("NEXORA Game", data.title.replace('"', "")),
+        "Main.tscn": MAIN_SCENE,
+        "scripts/main.gd": MAIN_SCRIPT,
+        "scripts/player.gd": PLAYER_SCRIPT,
+        "game_design.json": json.dumps(design, ensure_ascii=False, indent=2),
+        "README.md": f"""# {data.title}
+
+Projeto 3D criado pela NEXORA CORE com Godot 4.
+
+- Mundo 3D com iluminação, céu, sombras e cenário procedural.
+- Personagem 3D com colisão, gravidade, movimento e câmera em terceira pessoa.
+- Controles de toque para celular e teclado para testes.
+- Cenário baseado no pedido: {data.description}
+
+## Abrir
+Use Godot 4.3 ou superior e importe esta pasta pelo arquivo project.godot.
+
+## APK Android
+Este pacote contém o projeto-fonte. A compilação Android no servidor NEXORA ainda precisa ser conectada e testada; portanto, este ZIP não é um APK.
+""",
+    }
+    for name, content in files.items():
+        (project / name).write_text(content, encoding="utf-8")
+    archive = GAMES_DIR / f"{slug}.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+        for path in project.rglob("*"):
+            if path.is_file():
+                z.write(path, path.relative_to(project))
+    return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
+            "design": design, "files": list(files), "download_url": f"/games/download/{slug}"}
+
+
+@router.post("/games/create")
+def generate_game(data: GameRequest):
+    try:
+        return create_game(data)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Não foi possível criar o projeto de jogo.") from exc
+
+
+@router.get("/games")
+def list_games():
+    if not GAMES_DIR.exists():
+        return {"games": []}
+    return {"games": [{"name": p.stem, "download_url": f"/games/download/{p.stem}"}
+                      for p in GAMES_DIR.glob("*.zip")]}
+
+
+@router.get("/games/download/{slug}")
+def download_game(slug: str):
+    archive = GAMES_DIR / f"{safe_slug(slug)}.zip"
+    if not archive.is_file():
+        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
+    return FileResponse(archive, filename=archive.name, media_type="application/zip")
