@@ -53,3 +53,24 @@ def test_chat_explains_that_gemini_key_is_required():
 def test_empty_chat_message_is_rejected():
     response = TestClient(main.app).post("/chat", json={"message": ""})
     assert response.status_code == 422
+
+def test_game_generator_creates_downloadable_godot_project(monkeypatch, tmp_path):
+    import nexora_games
+
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    response = TestClient(main.app).post(
+        "/games/create",
+        json={
+            "title": "Aventura Teste",
+            "genre": "aventura",
+            "description": "Um jogo 3D de exploração em uma ilha misteriosa."
+        },
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["engine"] == "Godot 4"
+    assert (tmp_path / "aventura_teste.zip").is_file()
+
+    download = TestClient(main.app).get(payload["download_url"])
+    assert download.status_code == 200
+    assert download.headers["content-type"] == "application/zip"
