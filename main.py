@@ -354,7 +354,7 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </head>
 <body>
 <section id="authPanel" style="max-width:460px;margin:9vh auto;padding:24px"><div class="item" style="padding:24px"><h2 id="authHeading">Entrar na NEXORA</h2><p class="muted">Entre ou crie sua conta para manter seus projetos e conversas salvos.</p><form id="authForm"><div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="email" required></div><div class="field"><label for="authPassword">Senha (mínimo 8 caracteres)</label><input id="authPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></div><button class="primary" id="authSubmit" style="width:100%">Entrar</button></form><button class="action" id="authToggle" type="button" style="width:100%;margin-top:10px">Criar conta</button><p id="authStatus" class="status" aria-live="polite"></p></div></section><header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span> <span id="accountBar" style="display:none;float:right"><span id="accountEmail"></span> · <button id="logoutButton" class="action" type="button">Sair</button></span></p></header>
-<nav id="appNav" style="display:none"><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
+<nav id="appNav" style="display:none"><button class="active" data-tab="chat">Chat IA</button><button data-tab="games">Criar jogos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="myprojects">Meus projetos</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
 <main id="appMain" style="display:none">
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
@@ -372,6 +372,7 @@ small,.muted{color:#aaa}.field{margin:12px 0}.field label{display:block;margin-b
 </form><div id="lessons"></div><p class="status" id="trainingStatus"></p>
 </section>
 <section id="history" class="panel"><h2>Histórico recente</h2><div id="historyItems"></div></section>
+<section id="myprojects" class="panel"><h2>Meus projetos</h2><p class="muted">Projetos criados na sua conta.</p><div id="projectItems"></div></section>
 <section id="system" class="panel">
 <h2>Sistema NEXORA</h2><p class="muted">Terminal administrativo protegido: comandos de diagnóstico permitidos, sem acesso livre ao sistema operacional.</p>
 <div class="item"><strong>Status do servidor</strong><p id="systemStatus" class="status">Consultando...</p><button class="action" id="refreshSystem">Atualizar status</button></div>
@@ -416,7 +417,7 @@ api('/auth/me').then(d=>showApp(d.user)).catch(showAuth);
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));
  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));
- if(b.dataset.tab==='training'){loadLessons();loadLearningStatus();}if(b.dataset.tab==='history')loadHistory();if(b.dataset.tab==='system')loadSystemStatus();if(b.dataset.tab==='studio')loadStudioConfig();
+ if(b.dataset.tab==='training'){loadLessons();loadLearningStatus();}if(b.dataset.tab==='history')loadHistory();if(b.dataset.tab==='myprojects')loadMyProjects();if(b.dataset.tab==='system')loadSystemStatus();if(b.dataset.tab==='studio')loadStudioConfig();
 }));
 async function api(url,options={}){const r=await fetch(url,{...options,credentials:'same-origin',headers:{'Content-Type':'application/json',...(options.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.detail||'Erro na solicitação');return d}
 function bubble(text,kind){const d=document.createElement('div');d.className='msg '+kind;d.textContent=text;$('messages').appendChild(d);d.scrollIntoView({block:'nearest'});return d}
@@ -529,6 +530,7 @@ $('terminalForm').addEventListener('submit',async e=>{
  catch(err){out.textContent+='Erro: '+err.message+'\\n'}
  out.scrollTop=out.scrollHeight;
 });
+async function loadMyProjects(){try{const d=await api('/my-projects');$('projectItems').replaceChildren();if(!d.projects.length){$('projectItems').textContent='Você ainda não criou projetos.';return;}d.projects.forEach(x=>{const el=document.createElement('div');el.className='item';const title=document.createElement('strong');title.textContent=x.name+' · '+x.project_type;const link=document.createElement('a');link.href=x.download_url;link.textContent='Baixar projeto (.zip)';link.style.display='block';link.style.marginTop='10px';link.style.color='white';const date=document.createElement('small');date.textContent=new Date(x.created_at).toLocaleString('pt-BR');el.append(title,link,date);$('projectItems').append(el)});}catch(e){$('projectItems').textContent=e.message}}
 async function loadHistory(){try{const d=await api('/history');$('historyItems').replaceChildren();d.history.forEach(x=>{const el=document.createElement('div');el.className='item';const q=document.createElement('strong');q.textContent='Você: '+x.question;const a=document.createElement('p');a.textContent='NEXORA: '+x.answer;el.append(q,a);$('historyItems').append(el)})}catch(e){$('historyItems').textContent=e.message}}
 api('/health').then(d=>$('status').textContent=d.gemini_configured?'Online':'Online · configure a chave Gemini').catch(()=>$('status').textContent='Verifique o servidor');
 </script>
