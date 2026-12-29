@@ -139,7 +139,7 @@ def make_design(data):
         "implemented_features": [
             "Cenário 3D procedural", "Personagem com colisão e gravidade",
             "Câmera em terceira pessoa", "Controles básicos para celular",
-            "Coleta de 5 cristais com colisão e condição de vitória"
+            "Objetivos específicos por gênero com condição de vitória"
         ],
         "planned_features": profile["gameplay_systems"],
     }
