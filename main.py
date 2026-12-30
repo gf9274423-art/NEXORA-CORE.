@@ -451,11 +451,49 @@ a:hover{color:#fff}
 ::selection{background:#dce7f8;color:#111827}
 @keyframes nxFade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:480px){main{padding:12px 12px 22px}.panel h2{font-size:20px}.composer{border-radius:15px;padding:9px}#messages{gap:10px}.msg{padding:13px 14px}}
+
+/* Interface clara inspirada no layout do ChatGPT */
+:root{color-scheme:light!important;--nx-bg:#ffffff;--nx-panel:#ffffff;--nx-panel-2:#f7f7f8;--nx-line:#e5e5e5;--nx-text:#202123;--nx-muted:#6b6b6b}
+html,body{background:#fff!important;color:#202123!important}
+body{background:#fff!important;color:#202123!important}
+header{background:#fff!important;color:#202123!important;border-bottom:1px solid #e5e5e5!important;box-shadow:none!important;backdrop-filter:none!important}
+header h1{background:none!important;color:#202123!important;-webkit-text-fill-color:#202123!important;letter-spacing:.08em!important}
+header p,.muted,.status,small{color:#6b6b6b!important}
+#appNav{background:#f7f7f8!important;color:#202123!important;border-right:1px solid #e5e5e5!important;box-shadow:12px 0 32px #0000000d!important}
+#appNav button{color:#303030!important;background:transparent!important;border:1px solid transparent!important;border-radius:10px!important;font-size:14px!important;font-weight:500!important;padding:11px 13px!important;box-shadow:none!important}
+#appNav button:hover{background:#ececec!important}
+#appNav button.active{background:#e7e7e7!important;color:#111!important;border-color:#e7e7e7!important;font-weight:650!important}
+#appNav .newChatButton{background:#fff!important;border:1px solid #d9d9d9!important;color:#202123!important;font-weight:650!important;margin:8px 0 14px!important}
+#appNav .newChatButton:hover{background:#ededed!important}
+.navBrand{display:flex;align-items:center;gap:11px;padding:0 8px 20px;border-bottom:1px solid #e5e5e5;margin-bottom:12px;color:#202123}
+.brandMark{width:34px;height:34px;border-radius:11px;background:#202123;color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}
+.navBrand strong{display:block;font-size:13px;letter-spacing:.06em}
+.navBrand small{display:block;font-size:11px;margin-top:3px;color:#777!important}
+.navSectionLabel{font-size:10px;letter-spacing:.12em;color:#888;padding:10px 12px 3px;font-weight:700}
+.navFooter{margin-top:auto;padding:14px 10px 4px;border-top:1px solid #e5e5e5;color:#777;font-size:11px}
+#menuToggle{background:#fff!important;color:#202123!important;border:1px solid #e5e5e5!important;box-shadow:0 2px 8px #0000000b!important}
+#menuToggle:hover{background:#f3f3f3!important}
+#navBackdrop{background:#0005!important;backdrop-filter:blur(2px)}
+main{background:#fff!important;color:#202123!important}
+.panel h2{color:#202123!important}
+.item,.msg.ai{background:#f7f7f8!important;color:#202123!important;border:1px solid #e5e5e5!important;box-shadow:none!important}
+.msg.user{background:#e9e9e9!important;color:#202123!important;border:1px solid #e1e1e1!important;box-shadow:none!important}
+.composer{background:#fff!important;border:1px solid #dedede!important;box-shadow:0 4px 18px #0000000a!important}
+input,textarea,select{background:#fff!important;color:#202123!important;border:1px solid #d9d9d9!important}
+input::placeholder,textarea::placeholder{color:#888!important}
+button.primary,.primary{background:#202123!important;color:#fff!important;border:1px solid #202123!important;box-shadow:none!important}
+button.primary:hover,.primary:hover{background:#383838!important}
+button.action,.action{background:#fff!important;color:#202123!important;border:1px solid #d9d9d9!important;box-shadow:none!important}
+button.action:hover,.action:hover{background:#f1f1f1!important}
+a{color:#333!important}
+#authPanel>.item{background:#fff!important;border:1px solid #e5e5e5!important;box-shadow:0 12px 38px #0000000c!important}
+#authPanel h2{color:#202123!important}
+@media(max-width:480px){#appNav{padding-top:66px}.navBrand{padding-bottom:16px}}
 </style>
 </head>
 <body>
 <section id="authPanel" style="max-width:460px;margin:9vh auto;padding:24px"><div class="item" style="padding:24px"><h2 id="authHeading">Entrar na NEXORA</h2><p class="muted">Entre ou crie sua conta para manter seus projetos e conversas salvos.</p><form id="authForm"><div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="email" required></div><div class="field"><label for="authPassword">Senha (mínimo 8 caracteres)</label><input id="authPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" required></div><button class="primary" id="authSubmit" style="width:100%">Entrar</button></form><button class="action" id="authToggle" type="button" style="width:100%;margin-top:10px">Criar conta</button><p id="authStatus" class="status" aria-live="polite"></p></div></section><button id="menuToggle" type="button" aria-label="Abrir menu" aria-expanded="false">☰</button><div id="navBackdrop"></div><header><h1>NEXORA CORE</h1><p>Inteligência Artificial Criadora de Jogos, Aplicativos e Sites · <span id="status">Conectando...</span> <span id="accountBar" style="display:none;float:right"><span id="accountEmail"></span> · <button id="logoutButton" class="action" type="button">Sair</button></span></p></header>
-<nav id="appNav" style="display:none" aria-label="Menu principal"><button class="active" data-tab="chat">Chat IA · Criar projetos</button><button data-tab="training">Training Lab</button><button data-tab="history">Histórico</button><button data-tab="myprojects">Meus projetos</button><button data-tab="system">Sistema</button><button data-tab="studio">Editor IA</button><button data-tab="evolution">Evolução</button></nav>
+<nav id="appNav" style="display:none" aria-label="Menu principal"><div class="navBrand"><span class="brandMark">N</span><div><strong>NEXORA CORE</strong><small>Seu espaço de criação</small></div></div><button id="newChatButton" class="newChatButton" type="button">＋ Nova conversa</button><div class="navSectionLabel">SEU ESPAÇO</div><button class="active" data-tab="chat">◫ Chat IA</button><button data-tab="history">◷ Histórico</button><button data-tab="myprojects">▣ Meus projetos</button><div class="navSectionLabel">FERRAMENTAS</div><button data-tab="training">✧ Training Lab</button><button data-tab="studio">✎ Editor IA</button><button data-tab="evolution">↗ Evolução</button><button data-tab="system">⚙ Sistema</button><div class="navFooter">NEXORA CORE · Online</div></nav>
 <main id="appMain" style="display:none">
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
@@ -515,7 +553,7 @@ $('authToggle').addEventListener('click',()=>{authMode=authMode==='login'?'regis
 $('authForm').addEventListener('submit',async e=>{e.preventDefault();$('authSubmit').disabled=true;$('authStatus').textContent='Aguarde...';try{const d=await api('/auth/'+authMode,{method:'POST',body:JSON.stringify({email:$('authEmail').value,password:$('authPassword').value})});showApp(d.user);$('authPassword').value='';loadHistory();}catch(err){$('authStatus').textContent=err.message;}finally{$('authSubmit').disabled=false;}});
 $('logoutButton').addEventListener('click',async()=>{try{await api('/auth/logout',{method:'POST'});}finally{showAuth();$('authStatus').textContent='Você saiu da sua conta.';}});
 api('/auth/me').then(d=>showApp(d.user)).catch(showAuth);
-function openNav(){$('appNav').classList.add('open');$('navBackdrop').classList.add('visible');$('menuToggle').setAttribute('aria-expanded','true');$('menuToggle').textContent='×';}function toggleNav(){if($('appNav').classList.contains('open'))closeNav();else openNav();}$('menuToggle').addEventListener('click',toggleNav);$('navBackdrop').addEventListener('click',closeNav);document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{closeNav();
+function openNav(){$('appNav').classList.add('open');$('navBackdrop').classList.add('visible');$('menuToggle').setAttribute('aria-expanded','true');$('menuToggle').textContent='×';}function toggleNav(){if($('appNav').classList.contains('open'))closeNav();else openNav();}$('menuToggle').addEventListener('click',toggleNav);$('navBackdrop').addEventListener('click',closeNav);$('newChatButton').addEventListener('click',()=>{ $('messages').replaceChildren();bubble('Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?','ai');$('message').value='';document.querySelectorAll('nav button[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab==='chat'));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='chat'));closeNav();$('message').focus();});document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{closeNav();
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));
  document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));
  if(b.dataset.tab==='training'){loadLessons();loadLearningStatus();}if(b.dataset.tab==='history')loadHistory();if(b.dataset.tab==='myprojects')loadMyProjects();if(b.dataset.tab==='system')loadSystemStatus();if(b.dataset.tab==='studio')loadStudioConfig();
