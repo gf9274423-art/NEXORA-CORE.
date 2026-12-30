@@ -685,12 +685,19 @@ func _build_world() -> void:
     environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.tonemap_exposure = 0.92
+    environment.fog_enabled = true
+    environment.fog_light_color = Color(0.48, 0.57, 0.52)
+    environment.fog_density = 0.008
+    environment.fog_sky_affect = 0.7
+    environment.volumetric_fog_enabled = false
     env.environment = environment
     add_child(env)
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.35
+    sun.light_energy = 1.05
+    sun.light_color = Color(1.0, 0.91, 0.76)
     sun.shadow_enabled = true
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
     sun.directional_shadow_max_distance = 90.0
@@ -782,7 +789,7 @@ func _build_world() -> void:
         add_child(block)
 
     # Cenário com elementos reconhecíveis por bioma, além dos obstáculos básicos.
-    var scenery_count := int(clamp(size * 0.42, 24, 60))
+    var scenery_count := int(clamp(size * 0.78, 48, 96))
     for i in range(scenery_count):
         var px := rng.randf_range(-size * 0.46, size * 0.46)
         var pz := rng.randf_range(-size * 0.46, size * 0.46)
@@ -806,8 +813,16 @@ func _build_world() -> void:
             crown_mesh.height = crown_mesh.radius * 1.8
             crown.mesh = crown_mesh
             crown.position.y = trunk_mesh.height + crown_mesh.radius * 0.45
-            crown.material_override = _material(Color(0.12, rng.randf_range(0.28, 0.43), 0.16))
+            crown.material_override = _material(Color(0.075, rng.randf_range(0.20, 0.32), 0.11))
             prop.add_child(crown)
+            var upper_crown := MeshInstance3D.new()
+            var upper_mesh := SphereMesh.new()
+            upper_mesh.radius = crown_mesh.radius * 0.68
+            upper_mesh.height = upper_mesh.radius * 1.8
+            upper_crown.mesh = upper_mesh
+            upper_crown.position = Vector3(rng.randf_range(-0.35, 0.35), trunk_mesh.height + crown_mesh.radius * 0.95, rng.randf_range(-0.3, 0.3))
+            upper_crown.material_override = _material(Color(0.10, rng.randf_range(0.25, 0.37), 0.13))
+            prop.add_child(upper_crown)
         elif str(design.get("environment", "nature")) == "city":
             var building := MeshInstance3D.new()
             var building_mesh := BoxMesh.new()
