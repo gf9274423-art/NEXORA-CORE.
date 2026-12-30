@@ -142,6 +142,7 @@ def make_design(data):
             "Objetivos específicos por gênero com condição de vitória",
             "Personagem articulado com animação procedural de caminhada",
             "Botão de salto para tela sensível ao toque",
+            "Pausa e retomada da partida por botão na interface",
             "Inventário funcional para itens coletados",
             "Gerenciador de missões com progresso e conclusão",
             "Salvamento local de inventário e progresso da sessão",
@@ -220,6 +221,7 @@ var goal_interaction := "touch"
 var score_label: Label
 var win_label: Label
 var health_label: Label
+var pause_button: Button
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -262,6 +264,10 @@ func _spawn_enemies() -> void:
         enemy.set("target", player)
         enemy.position = Vector3(rng.randf_range(-22.0, 22.0), 1.0, rng.randf_range(-22.0, 22.0))
         add_child(enemy)
+
+func _toggle_pause() -> void:
+    get_tree().paused = not get_tree().paused
+    pause_button.text = "VOLTAR" if get_tree().paused else "PAUSAR"
 
 func _on_player_health_changed(value: int) -> void:
     health_label.text = "Vida: %d" % value
@@ -438,7 +444,15 @@ func _spawn_player() -> void:
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
+    layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(layer)
+    pause_button = Button.new()
+    pause_button.text = "PAUSAR"
+    pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    pause_button.position = Vector2(-116, 18)
+    pause_button.custom_minimum_size = Vector2(98, 48)
+    pause_button.pressed.connect(_toggle_pause)
+    layer.add_child(pause_button)
     var panel := PanelContainer.new()
     panel.position = Vector2(18, 18)
     panel.custom_minimum_size = Vector2(300, 82)
@@ -961,6 +975,7 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 - Mundo 3D com iluminação, céu, sombras e cenário procedural.
 - Personagem 3D articulado com animação procedural de caminhada, colisão, gravidade e câmera em terceira pessoa.
 - Botão de salto na tela, além do joystick e controle de câmera por toque.
+- Botão de pausar e retomar a partida.
 - Inventário funcional, gerenciador de missão e salvamento local da sessão.
 - Inimigos perseguidores com ataque e sistema de vida em aventura, RPG, terror e sobrevivência.
 - Nos jogos de corrida, veículo dirigível com aceleração, marcha à ré, direção, colisão e controles touch.
