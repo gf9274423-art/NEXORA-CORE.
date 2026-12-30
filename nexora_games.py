@@ -148,7 +148,8 @@ def make_design(data):
             "Salvamento local de inventário e progresso da sessão",
             "Inimigos perseguidores com ataque e sistema de vida do jogador",
             "Veículo dirigível com aceleração, ré, direção, colisão e controles touch para corrida",
-            "No gênero sobrevivência: rio 3D, margens rochosas, lago e modelos visuais de animais selvagens"
+            "No gênero sobrevivência: rio 3D, margens rochosas, lago e modelos visuais de animais selvagens",
+            "No gênero sobrevivência: coleta funcional de frutas, madeira e pedra; fome e sede diminuem com o tempo; comer frutas recupera fome e beber perto do rio recupera sede"
         ],
         "planned_features": profile["gameplay_systems"],
     }
@@ -227,6 +228,14 @@ var network_status: Label
 var address_input: LineEdit
 var remote_players: Dictionary = {}
 var network_sync_timer := 0.0
+var survival_enabled := false
+var hunger := 100.0
+var thirst := 100.0
+var survival_tick := 0.0
+var survival_damage_tick := 0.0
+var survival_label: Label
+var eat_button: Button
+var drink_button: Button
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -235,15 +244,20 @@ func _ready() -> void:
     goal_label = str(design.get("goal_label", "Cristais"))
     goal_interaction = str(design.get("goal_interaction", "touch"))
     _build_world()
-    if str(design.get("genre", "")) == "sobrevivência":
+    survival_enabled = str(design.get("genre", "")) == "sobrevivência"
+    if survival_enabled:
         _build_survival_environment()
     _spawn_player()
     _setup_gameplay_systems()
+    if survival_enabled:
+        _setup_survival_systems()
     _build_hud()
     _build_network_panel()
     _spawn_enemies()
 
 func _process(delta: float) -> void:
+    if survival_enabled:
+        _update_survival(delta)
     if multiplayer.multiplayer_peer == null or multiplayer.get_peers().is_empty():
         return
     network_sync_timer += delta
@@ -613,6 +627,90 @@ func _build_survival_environment() -> void:
     pool.material_override = water_material
     add_child(pool)
 
+func _setup_survival_systems() -> void:
+    var rng := RandomNumberGenerator.new()
+    rng.randomize()
+    var resource_types := ["Frutas", "Madeira", "Pedra"]
+    for i in range(24):
+        var resource_type: String = resource_types[i % resource_types.size()]
+        var pickup := Area3D.new()
+        pickup.name = "Recurso_" + resource_type + "_" + str(i)
+        pickup.position = Vector3(rng.randf_range(-34.0, 34.0), 0.8, rng.randf_range(-8.0, 36.0))
+        var collider := CollisionShape3D.new()
+        var sphere := SphereShape3D.new()
+        sphere.radius = 1.15
+        collider.shape = sphere
+        pickup.add_child(collider)
+        var visual := MeshInstance3D.new()
+        if resource_type == "Madeira":
+            var trunk := CylinderMesh.new()
+            trunk.top_radius = 0.22
+            trunk.bottom_radius = 0.32
+            trunk.height = 1.1
+            visual.mesh = trunk
+            visual.material_override = _material(Color(0.34, 0.19, 0.09))
+        elif resource_type == "Pedra":
+            var rock := SphereMesh.new()
+            rock.radius = 0.48
+            rock.height = 0.62
+            visual.mesh = rock
+            visual.material_override = _material(Color(0.42, 0.44, 0.43))
+        else:
+            var fruit := SphereMesh.new()
+            fruit.radius = 0.38
+            fruit.height = 0.52
+            visual.mesh = fruit
+            visual.material_override = _material(Color(0.78, 0.16, 0.12))
+        visual.position.y = 0.2
+        pickup.add_child(visual)
+        pickup.body_entered.connect(_on_survival_resource_entered.bind(pickup, resource_type))
+        add_child(pickup)
+
+func _on_survival_resource_entered(body: Node3D, pickup: Area3D, resource_type: String) -> void:
+    if body != player or not is_instance_valid(pickup):
+        return
+    inventory.call("add_item", resource_type, 1)
+    pickup.queue_free()
+    win_label.text = "Coletado: " + resource_type
+    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
+
+func _update_survival(delta: float) -> void:
+    survival_tick += delta
+    if survival_tick >= 8.0:
+        survival_tick = 0.0
+        hunger = max(0.0, hunger - 1.0)
+        thirst = max(0.0, thirst - 1.5)
+        _refresh_survival_hud()
+    if hunger <= 0.0 or thirst <= 0.0:
+        survival_damage_tick += delta
+        if survival_damage_tick >= 12.0:
+            survival_damage_tick = 0.0
+            if is_instance_valid(player):
+                player.call("take_damage", 5)
+
+func _refresh_survival_hud() -> void:
+    if is_instance_valid(survival_label):
+        survival_label.text = "Fome: %d%%  |  Sede: %d%%" % [int(hunger), int(thirst)]
+    if is_instance_valid(drink_button) and is_instance_valid(player):
+        drink_button.disabled = player.global_position.distance_to(Vector3(0, 0, -22)) > 12.0
+
+func _eat_food() -> void:
+    if inventory.call("get_count", "Frutas") <= 0:
+        win_label.text = "Colete frutas para comer."
+        return
+    inventory.call("add_item", "Frutas", -1)
+    hunger = min(100.0, hunger + 28.0)
+    _refresh_survival_hud()
+    win_label.text = "Você comeu frutas."
+
+func _drink_water() -> void:
+    if not is_instance_valid(player) or player.global_position.distance_to(Vector3(0, 0, -22)) > 12.0:
+        win_label.text = "Chegue perto do rio para beber."
+        return
+    thirst = min(100.0, thirst + 35.0)
+    _refresh_survival_hud()
+    win_label.text = "Você bebeu água do rio."
+
 func _spawn_player() -> void:
     player = CharacterBody3D.new()
     player.name = "Player"
@@ -653,6 +751,18 @@ func _build_hud() -> void:
     health_label = Label.new()
     health_label.text = "Vida: 100"
     column.add_child(health_label)
+    if survival_enabled:
+        survival_label = Label.new()
+        survival_label.text = "Fome: 100%  |  Sede: 100%"
+        column.add_child(survival_label)
+        eat_button = Button.new()
+        eat_button.text = "COMER FRUTAS"
+        eat_button.pressed.connect(_eat_food)
+        column.add_child(eat_button)
+        drink_button = Button.new()
+        drink_button.text = "BEBER NO RIO"
+        drink_button.pressed.connect(_drink_water)
+        column.add_child(drink_button)
     score_label = Label.new()
     score_label.text = goal_label + ": 0/" + str(int(design.get("goal_count", 5)))
     column.add_child(score_label)
@@ -1156,7 +1266,7 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 - O teste multiplayer atual funciona em rede local (mesmo Wi-Fi); jogar pela internet exige encaminhamento da porta UDP 2456 ou servidor/relay público.
 - Nos jogos de corrida, veículo dirigível com aceleração, marcha à ré, direção, colisão e controles touch.
 - Objetivos distribuídos pelo mapa para incentivar exploração.
-- No gênero sobrevivência: primeiro passe visual com rio, lago, margens rochosas e modelos de animais selvagens. Animais ainda não têm IA de fuga/caça nesta versão.
+- No gênero sobrevivência: rio e lago 3D, margens rochosas, animais visuais, coleta de frutas/madeira/pedra, fome e sede com consumo ao longo do tempo, comer frutas e beber perto do rio. Animais ainda não têm IA de fuga/caça nesta versão.
 - Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
 - Cenário baseado no pedido: {data.description}
 
@@ -1177,7 +1287,7 @@ Este pacote contém o projeto-fonte. A compilação Android no servidor NEXORA a
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
             "design": design, "files": list(files) + ["preview.html"], "preview_url": f"/games/preview/{slug}", "download_url": f"/games/download/{slug}",
-            "limitations": ["Modelos 3D de produção, animações avançadas e comportamento de fauna ainda precisam ser desenvolvidos", "Sistemas completos de caça, pesca, agricultura, fome, sede, fogueira, fabricação de combustível e multiplayer online ainda precisam ser implementados"],
+            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução, animações avançadas e comportamento de fauna ainda precisam ser desenvolvidos", "Pesca, caça interativa, agricultura, criação de animais, fogueira/cozimento, veículos de sobrevivência e produção de combustível ainda precisam ser implementados", "Multiplayer atual é protótipo por rede local; multiplayer online com servidor público ainda não está implementado"],
             "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
 
