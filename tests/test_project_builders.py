@@ -178,3 +178,22 @@ def test_generated_project_title_and_page_follow_user_brief(tmp_path, monkeypatc
     page = (tmp_path / result["project"] / "index.html").read_text(encoding="utf-8")
     assert "Pedido original" in page
     assert "Faz um site de ver anime com pesquisa" in page
+
+def test_generated_game_includes_two_player_multiplayer_prototype(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Teste Multiplayer",
+        description="Jogo de aventura para testar com dois jogadores",
+        genre="aventura",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    readme = (tmp_path / result["game"] / "README.md").read_text(encoding="utf-8")
+    assert 'ENetMultiplayerPeer.new()' in script
+    assert 'peer.create_server(2456, 2)' in script
+    assert 'peer.create_client(host_address, 2456)' in script
+    assert '@rpc("any_peer", "call_remote", "unreliable")' in script
+    assert '_sync_remote_player' in script
+    assert "MULTIPLAYER" in script
+    assert "mesmo Wi-Fi" in readme
+
