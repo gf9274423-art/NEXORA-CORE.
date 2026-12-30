@@ -696,6 +696,25 @@ func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
     m.roughness = roughness
     return m
 
+func _textured_material(color: Color, frequency: float, roughness := 0.92) -> StandardMaterial3D:
+    # Ruído procedural cria detalhes de superfície sem arquivos externos pesados.
+    var noise := FastNoiseLite.new()
+    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    noise.frequency = frequency
+    noise.fractal_octaves = 4
+    noise.fractal_gain = 0.52
+    var texture := NoiseTexture2D.new()
+    texture.width = 512
+    texture.height = 512
+    texture.seamless = true
+    texture.noise = noise
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.albedo_texture = texture
+    material.roughness = roughness
+    material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    return material
+
 func _terrain_height(x: float, z: float) -> float:
     var rolling := sin(x * 0.075) * cos(z * 0.068) * 1.05 + sin((x + z) * 0.038) * 0.62
     var ridge := abs(sin(x * 0.052 + z * 0.031)) * 1.15
@@ -776,7 +795,7 @@ func _build_world() -> void:
         "desert": ground_color = Color(0.65, 0.48, 0.25)
         "sci_fi": ground_color = Color(0.12, 0.16, 0.22)
         "city": ground_color = Color(0.28, 0.30, 0.34)
-    mesh.material_override = _material(ground_color)
+    mesh.material_override = _textured_material(ground_color, 0.035, 0.96)
     floor.add_child(mesh)
     var body := CollisionShape3D.new()
     body.shape = mesh.mesh.create_trimesh_shape()
@@ -1019,7 +1038,7 @@ func _build_survival_environment() -> void:
         bank_mesh.size = Vector3(70.0, 0.34, 1.8)
         bank.mesh = bank_mesh
         bank.position = Vector3(0, 0.12, bank_z)
-        bank.material_override = _material(Color(0.34, 0.29, 0.20))
+        bank.material_override = _textured_material(Color(0.34, 0.29, 0.20), 0.12, 0.98)
         add_child(bank)
 
     var rng := RandomNumberGenerator.new()
@@ -1033,7 +1052,7 @@ func _build_survival_environment() -> void:
         rock.scale = Vector3(rng.randf_range(1.0, 1.8), 0.7, rng.randf_range(0.8, 1.4))
         var side := -1.0 if i % 2 == 0 else 1.0
         rock.position = Vector3(rng.randf_range(-32.0, 32.0), 0.16, -22.0 + side * rng.randf_range(5.0, 7.0))
-        rock.material_override = _material(Color(0.36, 0.38, 0.35))
+        rock.material_override = _textured_material(Color(0.36, 0.38, 0.35), 0.22, 0.98)
         add_child(rock)
 
     # Animais de cenário com silhuetas distintas; comportamento de caça será uma etapa própria.
