@@ -239,13 +239,13 @@ func _setup_gameplay_systems() -> void:
     quest_manager = Node.new()
     quest_manager.name = "QuestManager"
     quest_manager.set_script(QUEST_SCRIPT)
-    quest_manager.configure(int(design.get("goal_count", 5)))
-    quest_manager.quest_completed.connect(_on_quest_completed)
+    quest_manager.call("configure", int(design.get("goal_count", 5)))
+    quest_manager.connect("quest_completed", Callable(self, "_on_quest_completed"))
     add_child(quest_manager)
 
     var previous := SAVE_SCRIPT.load_session()
     if previous.get("game_title", "") == design.get("title", ""):
-        inventory.load_items(previous.get("inventory", {}))
+        inventory.call("load_items", previous.get("inventory", {}))
 
 func _spawn_enemies() -> void:
     if not ["rpg", "aventura", "sobrevivência", "terror"].has(str(design.get("genre", ""))):
@@ -481,11 +481,11 @@ func _collect_goal(pickup: Area3D) -> void:
         return
     collected += 1
     pickup.queue_free()
-    inventory.add_item(goal_label, 1)
-    quest_manager.advance()
+    inventory.call("add_item", goal_label, 1)
+    quest_manager.call("advance")
     var total := int(design.get("goal_count", 5))
     score_label.text = goal_label + ": %d/%d" % [collected, total]
-    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.to_dict(), collected)
+    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
 '''
 
 PLAYER_SCRIPT = r'''extends CharacterBody3D
