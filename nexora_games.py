@@ -208,7 +208,8 @@ script = ExtResource("1")
 
 MAIN_SCRIPT = r'''extends Node3D
 
-const NEXORA_SERVER_URL := "https://nexora-core-production-d086e18c.up.railway.app"\nconst PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const NEXORA_SERVER_URL := "https://nexora-core-production-d086e18c.up.railway.app"
+const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const VEHICLE_SCRIPT = preload("res://scripts/vehicle.gd")
 const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
 const INVENTORY_SCRIPT = preload("res://scripts/inventory.gd")
