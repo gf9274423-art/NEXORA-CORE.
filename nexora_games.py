@@ -222,6 +222,10 @@ var score_label: Label
 var win_label: Label
 var health_label: Label
 var pause_button: Button
+var network_status: Label
+var address_input: LineEdit
+var remote_players: Dictionary = {}
+var network_sync_timer := 0.0
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -233,7 +237,94 @@ func _ready() -> void:
     _spawn_player()
     _setup_gameplay_systems()
     _build_hud()
+    _build_network_panel()
     _spawn_enemies()
+
+func _process(delta: float) -> void:
+    if multiplayer.multiplayer_peer == null or multiplayer.get_peers().is_empty():
+        return
+    network_sync_timer += delta
+    if network_sync_timer >= 0.05 and is_instance_valid(player):
+        network_sync_timer = 0.0
+        rpc("_sync_remote_player", player.global_position, player.rotation.y)
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _sync_remote_player(remote_position: Vector3, remote_yaw: float) -> void:
+    var peer_id := multiplayer.get_remote_sender_id()
+    if peer_id <= 0:
+        return
+    var avatar: Node3D = remote_players.get(peer_id)
+    if not is_instance_valid(avatar):
+        avatar = Node3D.new()
+        avatar.name = "RemotePlayer_%d" % peer_id
+        var body := MeshInstance3D.new()
+        var capsule := CapsuleMesh.new()
+        capsule.radius = 0.42
+        capsule.height = 1.8
+        body.mesh = capsule
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color(0.25, 0.62, 0.95)
+        body.material_override = material
+        body.position.y = 0.9
+        avatar.add_child(body)
+        add_child(avatar)
+        remote_players[peer_id] = avatar
+    avatar.global_position = avatar.global_position.lerp(remote_position, 0.65)
+    avatar.rotation.y = remote_yaw
+
+func _build_network_panel() -> void:
+    var layer := CanvasLayer.new()
+    layer.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(layer)
+    var panel := PanelContainer.new()
+    panel.position = Vector2(18, 112)
+    panel.custom_minimum_size = Vector2(280, 0)
+    layer.add_child(panel)
+    var column := VBoxContainer.new()
+    panel.add_child(column)
+    var heading := Label.new()
+    heading.text = "MULTIPLAYER • TESTE 2 JOGADORES"
+    column.add_child(heading)
+    address_input = LineEdit.new()
+    address_input.placeholder_text = "IP do anfitrião"
+    address_input.text = "127.0.0.1"
+    column.add_child(address_input)
+    var buttons := HBoxContainer.new()
+    column.add_child(buttons)
+    var host_button := Button.new()
+    host_button.text = "CRIAR SALA"
+    host_button.pressed.connect(_host_multiplayer)
+    buttons.add_child(host_button)
+    var join_button := Button.new()
+    join_button.text = "ENTRAR"
+    join_button.pressed.connect(_join_multiplayer)
+    buttons.add_child(join_button)
+    network_status = Label.new()
+    network_status.text = "Crie uma sala ou informe o IP do anfitrião."
+    network_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(network_status)
+
+func _host_multiplayer() -> void:
+    var peer := ENetMultiplayerPeer.new()
+    var error := peer.create_server(2456, 2)
+    if error != OK:
+        network_status.text = "Não foi possível criar a sala. Código: %d" % error
+        return
+    multiplayer.multiplayer_peer = peer
+    network_status.text = "Sala criada na porta 2456. No mesmo Wi-Fi, seu primo deve inserir o IP local deste celular."
+
+func _join_multiplayer() -> void:
+    var host_address := address_input.text.strip_edges()
+    if host_address.is_empty():
+        network_status.text = "Digite o IP do anfitrião."
+        return
+    var peer := ENetMultiplayerPeer.new()
+    var error := peer.create_client(host_address, 2456)
+    if error != OK:
+        network_status.text = "Não foi possível conectar. Código: %d" % error
+        return
+    multiplayer.multiplayer_peer = peer
+    network_status.text = "Conectando a %s:2456..." % host_address
 
 func _setup_gameplay_systems() -> void:
     inventory = Node.new()
@@ -968,6 +1059,8 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 - Botão de pausar e retomar a partida.
 - Inventário funcional, gerenciador de missão e salvamento local da sessão.
 - Inimigos perseguidores com ataque e sistema de vida em aventura, RPG, terror e sobrevivência.
+- Multiplayer experimental para até 2 jogadores via ENet, com criação de sala, entrada por IP e sincronização básica de posição.
+- O teste multiplayer atual funciona em rede local (mesmo Wi-Fi); jogar pela internet exige encaminhamento da porta UDP 2456 ou servidor/relay público.
 - Nos jogos de corrida, veículo dirigível com aceleração, marcha à ré, direção, colisão e controles touch.
 - Objetivos distribuídos pelo mapa para incentivar exploração.
 - Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
