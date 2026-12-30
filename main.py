@@ -1,6 +1,7 @@
 import logging
 import os
 import sqlite3
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
@@ -121,6 +122,96 @@ def format_recent_history(rows):
         f"Usuário: {row['question']}{chr(10)}NEXORA: {row['answer']}"
         for row in reversed(rows)
     )
+
+# Salas privadas de multiplayer online (relay leve de posições).
+MULTIPLAYER_ROOMS = {}
+MULTIPLAYER_LOCK = Lock()
+
+class MultiplayerRoomCreate(BaseModel):
+    pass
+
+class MultiplayerRoomJoin(BaseModel):
+    pass
+
+class MultiplayerPlayerState(BaseModel):
+    player_id: str = Field(min_length=8, max_length=80)
+    x: float = Field(ge=-100000, le=100000)
+    y: float = Field(ge=-10000, le=10000)
+    z: float = Field(ge=-100000, le=100000)
+    yaw: float = Field(ge=-1000, le=1000)
+
+def _clean_multiplayer_rooms(now):
+    expired = [code for code, room in MULTIPLAYER_ROOMS.items()
+               if now - room["updated_at"] > 180]
+    for code in expired:
+        MULTIPLAYER_ROOMS.pop(code, None)
+
+@app.post("/multiplayer/rooms")
+def multiplayer_create_room():
+    now = datetime.now(timezone.utc).timestamp()
+    with MULTIPLAYER_LOCK:
+        _clean_multiplayer_rooms(now)
+        code = secrets.token_hex(3).upper()
+        while code in MULTIPLAYER_ROOMS:
+            code = secrets.token_hex(3).upper()
+        player_id = secrets.token_urlsafe(18)
+        MULTIPLAYER_ROOMS[code] = {
+            "players": {player_id: {"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "updated_at": now}},
+            "updated_at": now
+        }
+    return {"success": True, "room_code": code, "player_id": player_id}
+
+@app.post("/multiplayer/rooms/{code}/join")
+def multiplayer_join_room(code: str):
+    now = datetime.now(timezone.utc).timestamp()
+    code = code.upper()
+    with MULTIPLAYER_LOCK:
+        _clean_multiplayer_rooms(now)
+        room = MULTIPLAYER_ROOMS.get(code)
+        if room is None:
+            raise HTTPException(status_code=404, detail="Sala não encontrada ou expirada.")
+        if len(room["players"]) >= 2:
+            raise HTTPException(status_code=409, detail="A sala já está cheia.")
+        player_id = secrets.token_urlsafe(18)
+        room["players"][player_id] = {"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "updated_at": now}
+        room["updated_at"] = now
+    return {"success": True, "room_code": code, "player_id": player_id}
+
+@app.post("/multiplayer/rooms/{code}/state")
+def multiplayer_update_state(code: str, data: MultiplayerPlayerState):
+    now = datetime.now(timezone.utc).timestamp()
+    with MULTIPLAYER_LOCK:
+        room = MULTIPLAYER_ROOMS.get(code.upper())
+        if room is None or data.player_id not in room["players"]:
+            raise HTTPException(status_code=404, detail="Jogador ou sala não encontrado.")
+        room["players"][data.player_id] = {
+            "x": data.x, "y": data.y, "z": data.z, "yaw": data.yaw, "updated_at": now
+        }
+        room["updated_at"] = now
+        players = [
+            {"x": p["x"], "y": p["y"], "z": p["z"], "yaw": p["yaw"]}
+            for pid, p in room["players"].items() if pid != data.player_id
+            and now - p["updated_at"] <= 15
+        ]
+    return {"success": True, "players": players}
+
+@app.get("/multiplayer/rooms/{code}/state")
+def multiplayer_get_state(code: str, player_id: str):
+    now = datetime.now(timezone.utc).timestamp()
+    with MULTIPLAYER_LOCK:
+        _clean_multiplayer_rooms(now)
+        room = MULTIPLAYER_ROOMS.get(code.upper())
+        if room is None or player_id not in room["players"]:
+            raise HTTPException(status_code=404, detail="Sala encerrada ou jogador desconectado.")
+        room["players"][player_id]["updated_at"] = now
+        room["updated_at"] = now
+        players = [
+            {"x": p["x"], "y": p["y"], "z": p["z"], "yaw": p["yaw"]}
+            for pid, p in room["players"].items() if pid != player_id
+            and now - p["updated_at"] <= 15
+        ]
+    return {"success": True, "players": players}
+
 
 @app.get("/health")
 def health():
