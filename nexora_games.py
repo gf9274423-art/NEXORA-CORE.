@@ -281,6 +281,13 @@ func _ready() -> void:
         design = JSON.parse_string(file.get_as_text()) as Dictionary
     goal_label = str(design.get("goal_label", "Cristais"))
     goal_interaction = str(design.get("goal_interaction", "touch"))
+    # Mostra o lobby antes de construir o mundo 3D pesado.
+    # A inicialização do cenário fica para depois do primeiro frame.
+    _build_network_panel()
+    _build_lobby()
+    call_deferred("_initialize_game_world")
+
+func _initialize_game_world() -> void:
     _build_world()
     survival_enabled = str(design.get("genre", "")) == "sobrevivência"
     if survival_enabled:
@@ -291,9 +298,7 @@ func _ready() -> void:
     if survival_enabled:
         _setup_survival_systems()
     _build_hud()
-    _build_network_panel()
     _build_inventory_ui()
-    _build_lobby()
     _spawn_enemies()
 
 func _process(delta: float) -> void:
