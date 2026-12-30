@@ -215,6 +215,7 @@ const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
 const INVENTORY_SCRIPT = preload("res://scripts/inventory.gd")
 const QUEST_SCRIPT = preload("res://scripts/quest_manager.gd")
 const SAVE_SCRIPT = preload("res://scripts/save_manager.gd")
+const ANIMAL_SCRIPT = preload("res://scripts/animal.gd")
 var design: Dictionary = {}
 var inventory: Node
 var quest_manager: Node
@@ -242,6 +243,10 @@ var survival_damage_tick := 0.0
 var survival_label: Label
 var eat_button: Button
 var drink_button: Button
+var inventory_panel: PanelContainer
+var inventory_label: Label
+var lobby_layer: CanvasLayer
+var multiplayer_panel: PanelContainer
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -259,6 +264,8 @@ func _ready() -> void:
         _setup_survival_systems()
     _build_hud()
     _build_network_panel()
+    _build_inventory_ui()
+    _build_lobby()
     _spawn_enemies()
 
 func _process(delta: float) -> void:
@@ -287,9 +294,11 @@ func _build_network_panel() -> void:
     layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(layer)
     var panel := PanelContainer.new()
+    multiplayer_panel = panel
     panel.position = Vector2(18, 112)
     panel.custom_minimum_size = Vector2(280, 0)
     layer.add_child(panel)
+    panel.visible = false
     var column := VBoxContainer.new()
     panel.add_child(column)
     var heading := Label.new()
@@ -373,6 +382,93 @@ func _update_online_avatar(data: Dictionary) -> void:
     var target_position := Vector3(float(data.get("x", 0.0)), float(data.get("y", 0.0)), float(data.get("z", 0.0)))
     avatar.global_position = avatar.global_position.lerp(target_position, 0.65)
     avatar.rotation.y = float(data.get("yaw", 0.0))
+
+func _build_lobby() -> void:
+    lobby_layer = CanvasLayer.new()
+    lobby_layer.layer = 20
+    add_child(lobby_layer)
+    var shade := ColorRect.new()
+    shade.color = Color(0.025, 0.04, 0.055, 0.94)
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    lobby_layer.add_child(shade)
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    lobby_layer.add_child(center)
+    var panel := PanelContainer.new()
+    panel.custom_minimum_size = Vector2(320, 0)
+    center.add_child(panel)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 14)
+    panel.add_child(column)
+    var title := Label.new()
+    title.text = str(design.get("title", "NEXORA SURVIVAL"))
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 28)
+    column.add_child(title)
+    var subtitle := Label.new()
+    subtitle.text = "SOBREVIVA • EXPLORE • CONSTRUA"
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(subtitle)
+    var play := Button.new()
+    play.text = "JOGAR"
+    play.custom_minimum_size.y = 52
+    play.pressed.connect(func(): lobby_layer.hide())
+    column.add_child(play)
+    var online := Button.new()
+    online.text = "MULTIPLAYER"
+    online.custom_minimum_size.y = 48
+    online.pressed.connect(func():
+        multiplayer_panel.visible = not multiplayer_panel.visible
+        if multiplayer_panel.visible:
+            lobby_layer.hide()
+    )
+    column.add_child(online)
+    var tip := Label.new()
+    tip.text = "Explore a floresta, encontre cavernas e animais."
+    tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(tip)
+
+func _build_inventory_ui() -> void:
+    var layer := CanvasLayer.new()
+    layer.layer = 8
+    add_child(layer)
+    var toggle := Button.new()
+    toggle.text = "MOCHILA"
+    toggle.position = Vector2(18, 205)
+    toggle.custom_minimum_size = Vector2(112, 46)
+    layer.add_child(toggle)
+    inventory_panel = PanelContainer.new()
+    inventory_panel.position = Vector2(18, 258)
+    inventory_panel.custom_minimum_size = Vector2(250, 180)
+    inventory_panel.visible = false
+    layer.add_child(inventory_panel)
+    var column := VBoxContainer.new()
+    inventory_panel.add_child(column)
+    var heading := Label.new()
+    heading.text = "INVENTÁRIO"
+    heading.add_theme_font_size_override("font_size", 20)
+    column.add_child(heading)
+    inventory_label = Label.new()
+    inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(inventory_label)
+    toggle.pressed.connect(func():
+        inventory_panel.visible = not inventory_panel.visible
+        _refresh_inventory_ui()
+    )
+    _refresh_inventory_ui()
+
+func _refresh_inventory_ui() -> void:
+    if not is_instance_valid(inventory_label) or not is_instance_valid(inventory):
+        return
+    var items: Dictionary = inventory.call("to_dict")
+    if items.is_empty():
+        inventory_label.text = "Mochila vazia"
+        return
+    var lines := PackedStringArray()
+    for item in items.keys():
+        lines.append("%s  × %s" % [str(item), str(items[item])])
+    inventory_label.text = "\\n".join(lines)
 
 func _setup_gameplay_systems() -> void:
     inventory = Node.new()
@@ -651,6 +747,8 @@ func _build_survival_environment() -> void:
     # Animais de cenário com silhuetas distintas; comportamento de caça será uma etapa própria.
     for i in range(5):
         var animal := Node3D.new()
+        animal.set_script(ANIMAL_SCRIPT)
+        animal.set("target", player)
         animal.name = "Animal_Selvagem_%d" % i
         animal.position = Vector3(rng.randf_range(-28.0, 28.0), 0.0, rng.randf_range(-8.0, 32.0))
         var coat := _material(Color(0.42, 0.25, 0.13) if i % 2 == 0 else Color(0.72, 0.68, 0.56))
@@ -685,6 +783,45 @@ func _build_survival_environment() -> void:
                 leg.material_override = coat
                 animal.add_child(leg)
         add_child(animal)
+
+    # Caverna rochosa explorável com entrada em arco, túnel escuro e iluminação suave.
+    var cave := Node3D.new()
+    cave.name = "Caverna"
+    cave.position = Vector3(-25.0, 0.0, 18.0)
+    var cave_material := _material(Color(0.19, 0.20, 0.19), 0.98)
+    for side in [-1.0, 1.0]:
+        for j in range(5):
+            var boulder := MeshInstance3D.new()
+            var boulder_mesh := SphereMesh.new()
+            boulder_mesh.radius = 1.65 if j % 2 == 0 else 1.25
+            boulder_mesh.height = boulder_mesh.radius * 1.5
+            boulder.mesh = boulder_mesh
+            boulder.position = Vector3(side * (2.2 + float(j % 2) * 0.3), 1.2 + float(j) * 0.72, -float(j) * 1.6)
+            boulder.material_override = cave_material
+            cave.add_child(boulder)
+    var roof := MeshInstance3D.new()
+    var roof_mesh := SphereMesh.new()
+    roof_mesh.radius = 3.5
+    roof_mesh.height = 3.0
+    roof.mesh = roof_mesh
+    roof.scale = Vector3(1.0, 0.7, 2.4)
+    roof.position = Vector3(0, 3.5, -4.0)
+    roof.material_override = cave_material
+    cave.add_child(roof)
+    var inner := MeshInstance3D.new()
+    var inner_mesh := BoxMesh.new()
+    inner_mesh.size = Vector3(3.4, 0.15, 15.0)
+    inner.mesh = inner_mesh
+    inner.position = Vector3(0, 0.04, -8.0)
+    inner.material_override = _material(Color(0.12, 0.12, 0.11))
+    cave.add_child(inner)
+    var cave_light := OmniLight3D.new()
+    cave_light.position = Vector3(0, 2.0, -5.0)
+    cave_light.light_color = Color(0.72, 0.78, 0.88)
+    cave_light.light_energy = 0.45
+    cave_light.omni_range = 10.0
+    cave.add_child(cave_light)
+    add_child(cave)
 
     # Pequeno lago conectado visualmente ao curso principal.
     var pool := MeshInstance3D.new()
@@ -740,6 +877,7 @@ func _on_survival_resource_entered(body: Node3D, pickup: Area3D, resource_type: 
     if body != player or not is_instance_valid(pickup):
         return
     inventory.call("add_item", resource_type, 1)
+    _refresh_inventory_ui()
     pickup.queue_free()
     win_label.text = "Coletado: " + resource_type
     SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
@@ -769,6 +907,7 @@ func _eat_food() -> void:
         win_label.text = "Colete frutas para comer."
         return
     inventory.call("add_item", "Frutas", -1)
+    _refresh_inventory_ui()
     hunger = min(100.0, hunger + 28.0)
     _refresh_survival_hud()
     win_label.text = "Você comeu frutas."
@@ -876,6 +1015,7 @@ func _collect_goal(pickup: Area3D) -> void:
     collected += 1
     pickup.queue_free()
     inventory.call("add_item", goal_label, 1)
+    _refresh_inventory_ui()
     quest_manager.call("advance")
     var total := int(design.get("goal_count", 5))
     score_label.text = goal_label + ": %d/%d" % [collected, total]
@@ -1165,6 +1305,45 @@ func _physics_process(delta: float) -> void:
         wheel.rotate_x(current_speed * delta / 0.42)
 '''
 
+ANIMAL_SCRIPT = r'''extends Node3D
+
+var target: Node3D
+var roam_target := Vector3.ZERO
+var speed := 1.8
+var think_timer := 0.0
+var flee_timer := 0.0
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+    rng.randomize()
+    _choose_roam_target()
+
+func _process(delta: float) -> void:
+    if not is_instance_valid(target):
+        return
+    think_timer -= delta
+    var away := global_position - target.global_position
+    var distance := away.length()
+    if distance < 9.0:
+        flee_timer = 2.5
+        var direction := away.normalized()
+        global_position += direction * delta * 4.2
+        look_at(global_position + direction, Vector3.UP)
+    elif flee_timer > 0.0:
+        flee_timer -= delta
+        global_position += (roam_target - global_position).normalized() * delta * 2.4
+    else:
+        if think_timer <= 0.0 or global_position.distance_to(roam_target) < 1.2:
+            _choose_roam_target()
+        var direction := roam_target - global_position
+        if direction.length() > 0.2:
+            global_position += direction.normalized() * delta * speed
+            look_at(global_position + direction.normalized(), Vector3.UP)
+
+func _choose_roam_target() -> void:
+    think_timer = rng.randf_range(2.0, 5.0)
+    roam_target = global_position + Vector3(rng.randf_range(-8.0, 8.0), 0.0, rng.randf_range(-8.0, 8.0))
+'''
 INVENTORY_SCRIPT = r'''extends Node
 
 var items: Dictionary = {}
@@ -1317,6 +1496,7 @@ def create_game(data: GameRequest):
         "scripts/player.gd": PLAYER_SCRIPT,
         "scripts/vehicle.gd": VEHICLE_SCRIPT,
         "scripts/enemy.gd": ENEMY_SCRIPT,
+        "scripts/animal.gd": ANIMAL_SCRIPT,
         "scripts/inventory.gd": INVENTORY_SCRIPT,
         "scripts/quest_manager.gd": QUEST_SCRIPT,
         "scripts/save_manager.gd": SAVE_SCRIPT,
