@@ -272,6 +272,7 @@ var harvest_button: Button
 var biome_label: Label
 var biome_refresh := 0.0
 var multiplayer_start_button: Button
+var room_code_display: Label
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -352,6 +353,11 @@ func _build_network_panel() -> void:
     network_status.text = "Crie uma sala ou entre com o código do seu amigo."
     network_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(network_status)
+    room_code_display = Label.new()
+    room_code_display.text = "CÓDIGO DA SALA: —"
+    room_code_display.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    room_code_display.add_theme_font_size_override("font_size", 22)
+    column.add_child(room_code_display)
     multiplayer_start_button = Button.new()
     multiplayer_start_button.text = "INICIAR PARTIDA"
     multiplayer_start_button.disabled = true
@@ -403,7 +409,8 @@ func _on_network_request_completed(result: int, response_code: int, _headers: Pa
         room_code = str(parsed.get("room_code", ""))
         network_player_id = str(parsed.get("player_id", ""))
         address_input.text = room_code
-        network_status.text = "Sala %s criada/conectada! Envie o código ao seu primo." % room_code
+        room_code_display.text = "CÓDIGO DA SALA:\n%s" % room_code
+        network_status.text = "Sala criada! Seu amigo deve escolher ENTRAR EM SALA e digitar esse código."
         return
     if network_action == "sync":
         var players: Array = parsed.get("players", [])
@@ -448,43 +455,82 @@ func _build_lobby() -> void:
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     lobby_layer.add_child(center)
     var panel := PanelContainer.new()
-    panel.custom_minimum_size = Vector2(320, 0)
+    panel.custom_minimum_size = Vector2(340, 0)
     center.add_child(panel)
-    var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 14)
-    panel.add_child(column)
+    var pages := VBoxContainer.new()
+    pages.add_theme_constant_override("separation", 14)
+    panel.add_child(pages)
     var title := Label.new()
     title.text = str(design.get("title", "NEXORA SURVIVAL"))
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.add_theme_font_size_override("font_size", 28)
-    column.add_child(title)
+    pages.add_child(title)
     var subtitle := Label.new()
     subtitle.text = "SOBREVIVA • EXPLORE • CONSTRUA"
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    column.add_child(subtitle)
+    pages.add_child(subtitle)
+    var home_page := VBoxContainer.new()
+    home_page.add_theme_constant_override("separation", 12)
+    pages.add_child(home_page)
     var play := Button.new()
-    play.text = "JOGAR SOLO"
-    play.custom_minimum_size.y = 52
-    play.pressed.connect(func(): lobby_layer.hide())
-    column.add_child(play)
-    var online := Button.new()
-    online.text = "MULTIPLAYER"
-    online.custom_minimum_size.y = 48
-    online.pressed.connect(func():
-        multiplayer_panel.visible = true
-        lobby_layer.hide()
-    )
-    column.add_child(online)
+    play.text = "JOGAR"
+    play.custom_minimum_size.y = 58
+    home_page.add_child(play)
     var wardrobe := Button.new()
     wardrobe.text = "VESTIÁRIO"
     wardrobe.custom_minimum_size.y = 48
     wardrobe.pressed.connect(_open_outfit_menu)
-    column.add_child(wardrobe)
+    home_page.add_child(wardrobe)
     var tip := Label.new()
     tip.text = "Explore a floresta, encontre cavernas e animais."
     tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    column.add_child(tip)
+    home_page.add_child(tip)
+    var modes_page := VBoxContainer.new()
+    modes_page.add_theme_constant_override("separation", 12)
+    modes_page.visible = false
+    pages.add_child(modes_page)
+    var mode_title := Label.new()
+    mode_title.text = "ESCOLHA COMO JOGAR"
+    mode_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    modes_page.add_child(mode_title)
+    var solo := Button.new()
+    solo.text = "JOGAR SOLO"
+    solo.custom_minimum_size.y = 54
+    solo.pressed.connect(func(): lobby_layer.hide())
+    modes_page.add_child(solo)
+    var create_room := Button.new()
+    create_room.text = "CRIAR SALA"
+    create_room.custom_minimum_size.y = 54
+    create_room.pressed.connect(func():
+        lobby_layer.hide()
+        multiplayer_panel.show()
+        network_status.text = "Criando sua sala..."
+        room_code_display.text = "CÓDIGO DA SALA: —"
+        _create_online_room()
+    )
+    modes_page.add_child(create_room)
+    var join_room := Button.new()
+    join_room.text = "ENTRAR EM SALA"
+    join_room.custom_minimum_size.y = 54
+    join_room.pressed.connect(func():
+        lobby_layer.hide()
+        multiplayer_panel.show()
+        network_status.text = "Digite o código que seu amigo enviou."
+    )
+    modes_page.add_child(join_room)
+    var back := Button.new()
+    back.text = "VOLTAR"
+    back.pressed.connect(func():
+        modes_page.hide()
+        home_page.show()
+    )
+    modes_page.add_child(back)
+    play.pressed.connect(func():
+        home_page.hide()
+        modes_page.show()
+    )
+
 
 func _open_outfit_menu() -> void:
     var menu := AcceptDialog.new()
