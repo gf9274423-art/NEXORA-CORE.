@@ -553,12 +553,19 @@ func _spawn_enemies() -> void:
         return
     var rng := RandomNumberGenerator.new()
     rng.randomize()
-    for i in range(3):
+    var zombie_mode := str(design.get("genre", "")) == "sobrevivência" or str(design.get("genre", "")) == "terror"
+    var enemy_count := 8 if str(design.get("genre", "")) == "sobrevivência" else 4
+    for i in range(enemy_count):
         var enemy := CharacterBody3D.new()
-        enemy.name = "Enemy_%d" % i
+        enemy.name = "Zumbi_%d" % i if zombie_mode else "Enemy_%d" % i
         enemy.set_script(ENEMY_SCRIPT)
         enemy.set("target", player)
-        enemy.position = Vector3(rng.randf_range(-22.0, 22.0), 1.0, rng.randf_range(-22.0, 22.0))
+        enemy.set("is_zombie", zombie_mode)
+        var spawn_x := rng.randf_range(-38.0, 38.0)
+        var spawn_z := rng.randf_range(-38.0, 38.0)
+        if Vector2(spawn_x, spawn_z).length() < 13.0:
+            spawn_x += 22.0 if spawn_x >= 0.0 else -22.0
+        enemy.position = Vector3(spawn_x, 1.0, spawn_z)
         add_child(enemy)
 
 func _toggle_pause() -> void:
@@ -2036,6 +2043,20 @@ var target: Node3D
 var gravity := 18.0
 var attack_distance := 1.5
 var attack_cooldown := 0.0
+var is_zombie := false
+var walk_phase := 0.0
+var arms: Array[Node3D] = []
+
+func _make_part(mesh: Mesh, color: Color, at: Vector3) -> MeshInstance3D:
+    var part := MeshInstance3D.new()
+    part.mesh = mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = 0.95
+    part.material_override = material
+    part.position = at
+    add_child(part)
+    return part
 
 func _ready() -> void:
     var collider := CollisionShape3D.new()
@@ -2046,16 +2067,36 @@ func _ready() -> void:
     collider.position.y = 0.85
     add_child(collider)
 
-    var visual := MeshInstance3D.new()
-    var mesh := CapsuleMesh.new()
-    mesh.radius = 0.46
-    mesh.height = 1.65
-    visual.mesh = mesh
-    var material := StandardMaterial3D.new()
-    material.albedo_color = Color(0.48, 0.16, 0.13)
-    visual.material_override = material
-    visual.position.y = 0.85
-    add_child(visual)
+    var skin := Color(0.30, 0.43, 0.27) if is_zombie else Color(0.48, 0.16, 0.13)
+    var torso := CapsuleMesh.new()
+    torso.radius = 0.39
+    torso.height = 1.05
+    _make_part(torso, Color(0.20, 0.24, 0.18) if is_zombie else skin, Vector3(0, 1.0, 0))
+    var head := SphereMesh.new()
+    head.radius = 0.29
+    head.height = 0.58
+    _make_part(head, skin, Vector3(0, 1.78, 0))
+    for side in [-1.0, 1.0]:
+        var arm_pivot := Node3D.new()
+        arm_pivot.position = Vector3(side * 0.43, 1.35, 0)
+        add_child(arm_pivot)
+        var arm := CapsuleMesh.new()
+        arm.radius = 0.13
+        arm.height = 0.78
+        var arm_part := MeshInstance3D.new()
+        arm_part.mesh = arm
+        var arm_mat := StandardMaterial3D.new()
+        arm_mat.albedo_color = skin
+        arm_part.material_override = arm_mat
+        arm_part.position = Vector3(0, -0.34, -0.16 if is_zombie else 0.0)
+        arm_pivot.add_child(arm_part)
+        arms.append(arm_pivot)
+    if is_zombie:
+        var eye := SphereMesh.new()
+        eye.radius = 0.055
+        eye.height = 0.11
+        _make_part(eye, Color(0.82, 0.12, 0.08), Vector3(-0.105, 1.82, -0.245))
+        _make_part(eye, Color(0.82, 0.12, 0.08), Vector3(0.105, 1.82, -0.245))
 
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(target):
@@ -2063,10 +2104,11 @@ func _physics_process(delta: float) -> void:
     attack_cooldown = max(0.0, attack_cooldown - delta)
     var offset := target.global_position - global_position
     offset.y = 0
-    if offset.length() > attack_distance and offset.length() < 34.0:
+    if offset.length() > attack_distance and offset.length() < 42.0:
         var direction := offset.normalized()
-        velocity.x = direction.x * move_speed
-        velocity.z = direction.z * move_speed
+        var speed := move_speed * (0.82 if is_zombie else 1.0)
+        velocity.x = direction.x * speed
+        velocity.z = direction.z * speed
         rotation.y = atan2(-direction.x, -direction.z)
     else:
         velocity.x = move_toward(velocity.x, 0.0, move_speed * delta * 4.0)
@@ -2077,6 +2119,10 @@ func _physics_process(delta: float) -> void:
     if not is_on_floor():
         velocity.y -= gravity * delta
     move_and_slide()
+    if is_zombie:
+        walk_phase += delta * (5.0 if Vector2(velocity.x, velocity.z).length() > 0.2 else 1.0)
+        for index in range(arms.size()):
+            arms[index].rotation.x = -0.65 + sin(walk_phase + float(index) * PI) * 0.12
 '''
 
 def make_browser_preview(data, design):
