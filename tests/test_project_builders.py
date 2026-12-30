@@ -197,13 +197,13 @@ def test_generated_game_includes_two_player_multiplayer_prototype(tmp_path, monk
     ))
     script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
     readme = (tmp_path / result["game"] / "README.md").read_text(encoding="utf-8")
-    assert 'ENetMultiplayerPeer.new()' in script
-    assert 'peer.create_server(2456, 2)' in script
-    assert 'peer.create_client(host_address, 2456)' in script
-    assert '@rpc("any_peer", "call_remote", "unreliable")' in script
-    assert '_sync_remote_player' in script
-    assert "MULTIPLAYER" in script
-    assert "mesmo Wi-Fi" in readme
+    assert 'NEXORA_SERVER_URL' in script
+    assert '"/multiplayer/rooms"' in script
+    assert '"/join"' in script
+    assert 'func _create_online_room()' in script
+    assert 'func _join_online_room()' in script
+    assert 'MULTIPLAYER ONLINE' in script
+    assert "sala privada por código" in readme or "sala privada" in readme
 
 
 
