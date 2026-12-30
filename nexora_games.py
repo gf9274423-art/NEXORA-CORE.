@@ -588,7 +588,7 @@ func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
 
 func _terrain_height(x: float, z: float) -> float:
     var rolling := sin(x * 0.10) * cos(z * 0.08) * 0.55 + sin((x + z) * 0.045) * 0.30
-    var river_flatten := clamp(abs(z + 22.0) / 7.0, 0.0, 1.0)
+    var river_flatten: float = clampf(abs(z + 22.0) / 7.0, 0.0, 1.0)
     return rolling * river_flatten + 0.08
 
 func _build_world() -> void:
@@ -798,8 +798,8 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
         add_child(sign)
         for i in range(22):
             var prop := Node3D.new()
-            var px := region["center"].x + rng.randf_range(-size * 0.17, size * 0.17)
-            var pz := rng.randf_range(-size * 0.42, size * 0.42)
+            var px: float = float(region["center"].x) + rng.randf_range(-size * 0.17, size * 0.17)
+            var pz: float = rng.randf_range(-size * 0.42, size * 0.42)
             prop.position = Vector3(px, 0.0, pz)
             if region["kind"] == "snow":
                 var trunk := MeshInstance3D.new()
