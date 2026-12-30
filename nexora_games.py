@@ -958,10 +958,15 @@ func _setup_survival_systems() -> void:
 func _on_survival_resource_entered(body: Node3D, pickup: Area3D, resource_type: String) -> void:
     if body != player or not is_instance_valid(pickup):
         return
-    inventory.call("add_item", resource_type, 1)
+    var amount := 1
+    if resource_type == "Madeira" and inventory.call("get_count", "Machado") > 0:
+        amount = 2
+    elif resource_type == "Pedra" and inventory.call("get_count", "Picareta") > 0:
+        amount = 2
+    inventory.call("add_item", resource_type, amount)
     _refresh_inventory_ui()
     pickup.queue_free()
-    win_label.text = "Coletado: " + resource_type
+    win_label.text = "Coletado: %s × %d" % [resource_type, amount]
     SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
 
 func _update_survival(delta: float) -> void:
