@@ -357,7 +357,12 @@ func _build_world() -> void:
         sphere.radius = 1.15
         pickup_shape.shape = sphere
         pickup.add_child(pickup_shape)
-        pickup.position = Vector3(-18 + i * 9, 1.4, -12)
+        # Objetivos distribuídos pelo mapa, em vez de uma fileira previsível.
+        var goal_x := rng.randf_range(-size * 0.38, size * 0.38)
+        var goal_z := rng.randf_range(-size * 0.38, size * 0.38)
+        if Vector2(goal_x, goal_z).length() < 16.0:
+            goal_z -= 20.0
+        pickup.position = Vector3(goal_x, 1.4, goal_z)
         if goal_interaction == "touch":
             pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
         add_child(pickup)
@@ -446,6 +451,58 @@ var touch_move := Vector2.ZERO
 var touch_origin := Vector2.ZERO
 var touch_active := false
 var look_delta := Vector2.ZERO
+var left_arm: Node3D
+var right_arm: Node3D
+var left_leg: Node3D
+var right_leg: Node3D
+var walk_phase := 0.0
+
+func _add_capsule(parent: Node3D, radius: float, height: float, color: Color, local_position: Vector3) -> MeshInstance3D:
+    var part := MeshInstance3D.new()
+    var part_mesh := CapsuleMesh.new()
+    part_mesh.radius = radius
+    part_mesh.height = height
+    part.mesh = part_mesh
+    var part_material := StandardMaterial3D.new()
+    part_material.albedo_color = color
+    part_material.roughness = 0.72
+    part.material_override = part_material
+    part.position = local_position
+    parent.add_child(part)
+    return part
+
+func _build_character() -> void:
+    var suit := Color(0.16, 0.22, 0.32)
+    var accent := Color(0.82, 0.86, 0.92)
+    _add_capsule(self, 0.37, 0.88, suit, Vector3(0, 1.02, 0))
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.27
+    head_mesh.height = 0.54
+    head.mesh = head_mesh
+    var skin := StandardMaterial3D.new()
+    skin.albedo_color = Color(0.72, 0.58, 0.46)
+    head.material_override = skin
+    head.position = Vector3(0, 1.72, 0)
+    add_child(head)
+
+    left_arm = Node3D.new()
+    left_arm.position = Vector3(-0.43, 1.38, 0)
+    add_child(left_arm)
+    _add_capsule(left_arm, 0.15, 0.78, accent, Vector3(0, -0.34, 0))
+    right_arm = Node3D.new()
+    right_arm.position = Vector3(0.43, 1.38, 0)
+    add_child(right_arm)
+    _add_capsule(right_arm, 0.15, 0.78, accent, Vector3(0, -0.34, 0))
+
+    left_leg = Node3D.new()
+    left_leg.position = Vector3(-0.2, 0.68, 0)
+    add_child(left_leg)
+    _add_capsule(left_leg, 0.19, 0.82, Color(0.12, 0.15, 0.21), Vector3(0, -0.34, 0))
+    right_leg = Node3D.new()
+    right_leg.position = Vector3(0.2, 0.68, 0)
+    add_child(right_leg)
+    _add_capsule(right_leg, 0.19, 0.82, Color(0.12, 0.15, 0.21), Vector3(0, -0.34, 0))
 
 func _ready() -> void:
     var capsule := CollisionShape3D.new()
@@ -456,16 +513,7 @@ func _ready() -> void:
     capsule.position.y = 0.95
     add_child(capsule)
 
-    var visual := MeshInstance3D.new()
-    var mesh := CapsuleMesh.new()
-    mesh.radius = 0.46
-    mesh.height = 1.85
-    visual.mesh = mesh
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = Color(0.82, 0.84, 0.9)
-    visual.material_override = mat
-    visual.position.y = 0.95
-    add_child(visual)
+    _build_character()
 
     camera_pivot = Node3D.new()
     camera_pivot.position.y = 1.45
@@ -516,6 +564,18 @@ func _physics_process(delta: float) -> void:
     elif Input.is_action_just_pressed("ui_accept"):
         velocity.y = jump_velocity
     move_and_slide()
+    var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+    if horizontal_speed > 0.25:
+        walk_phase += delta * min(horizontal_speed * 1.1, 12.0)
+        left_leg.rotation.x = sin(walk_phase) * 0.62
+        right_leg.rotation.x = -sin(walk_phase) * 0.62
+        left_arm.rotation.x = -sin(walk_phase) * 0.48
+        right_arm.rotation.x = sin(walk_phase) * 0.48
+    else:
+        left_leg.rotation.x = lerp_angle(left_leg.rotation.x, 0.0, delta * 8.0)
+        right_leg.rotation.x = lerp_angle(right_leg.rotation.x, 0.0, delta * 8.0)
+        left_arm.rotation.x = lerp_angle(left_arm.rotation.x, 0.0, delta * 8.0)
+        right_arm.rotation.x = lerp_angle(right_arm.rotation.x, 0.0, delta * 8.0)
     touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
 '''
 
@@ -561,7 +621,8 @@ def create_game(data: GameRequest):
 Projeto 3D criado pela NEXORA CORE com Godot 4.
 
 - Mundo 3D com iluminação, céu, sombras e cenário procedural.
-- Personagem 3D com colisão, gravidade, movimento e câmera em terceira pessoa.
+- Personagem 3D articulado com animação procedural de caminhada, colisão, gravidade e câmera em terceira pessoa.
+- Objetivos distribuídos pelo mapa para incentivar exploração, em vez de uma fileira fixa.
 - Controles de toque com área esquerda de movimento contínuo e área direita para câmera.
 - Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
 - Cenário baseado no pedido: {data.description}
