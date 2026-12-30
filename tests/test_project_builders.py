@@ -199,7 +199,7 @@ def test_generated_game_includes_two_player_multiplayer_prototype(tmp_path, monk
     readme = (tmp_path / result["game"] / "README.md").read_text(encoding="utf-8")
     assert 'NEXORA_SERVER_URL' in script
     assert '"/multiplayer/rooms"' in script
-    assert '"/join"' in script
+    assert '"/multiplayer/rooms/%s/join"' in script
     assert 'func _create_online_room()' in script
     assert 'func _join_online_room()' in script
     assert 'MULTIPLAYER ONLINE' in script
