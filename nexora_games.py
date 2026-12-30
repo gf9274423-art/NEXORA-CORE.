@@ -1777,7 +1777,7 @@ func _build_touch_controls() -> void:
 func _toggle_camera() -> void:
     first_person = not first_person
     camera_button.text = "3ª PESSOA" if first_person else "1ª PESSOA"
-    var target := Vector3(0, 1.58, 0.12) if first_person else Vector3(0, 2.2, 6.5)
+    var target := Vector3(0, 0.08, 0.12) if first_person else Vector3(0, 2.2, 6.5)
     var tween := create_tween()
     tween.tween_property(camera, "position", target, 0.22)
 
