@@ -261,7 +261,7 @@ func _spawn_enemies() -> void:
         add_child(enemy)
 
 func _on_quest_completed() -> void:
-    win_label.text = "MISSÃO CONCLUÍDA!"
+    win_label.text = "OBJETIVO CONCLUÍDO! — MISSÃO CONCLUÍDA!"
 
 func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
