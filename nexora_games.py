@@ -1079,6 +1079,8 @@ var limb_speeds := {"left_arm": 0.0, "right_arm": 0.0, "left_leg": 0.0, "right_l
 var outfit_material: StandardMaterial3D
 var pants_material: StandardMaterial3D
 var hair_material: StandardMaterial3D
+var hair_root: Node3D
+var hair_angular_velocity := Vector2.ZERO
 var jump_button: Button
 var health := 100
 
@@ -1117,15 +1119,19 @@ func _build_character() -> void:
     hair_material = StandardMaterial3D.new()
     hair_material.albedo_color = Color(0.12, 0.075, 0.045)
     hair_material.roughness = 0.88
+    hair_root = Node3D.new()
+    hair_root.name = "HairSecondaryMotion"
+    hair_root.position = Vector3(0, 1.72, 0)
+    add_child(hair_root)
     var hair := MeshInstance3D.new()
     var hair_mesh := SphereMesh.new()
     hair_mesh.radius = 0.285
     hair_mesh.height = 0.30
     hair.mesh = hair_mesh
     hair.material_override = hair_material
-    hair.position = Vector3(0, 1.94, -0.015)
+    hair.position = Vector3(0, 0.22, -0.015)
     hair.scale = Vector3(1.0, 0.72, 1.0)
-    add_child(hair)
+    hair_root.add_child(hair)
     for lock_x in [-0.16, 0.0, 0.16]:
         var lock := MeshInstance3D.new()
         var lock_mesh := CapsuleMesh.new()
@@ -1133,9 +1139,9 @@ func _build_character() -> void:
         lock_mesh.height = 0.25
         lock.mesh = lock_mesh
         lock.material_override = hair_material
-        lock.position = Vector3(lock_x, 1.82, -0.19)
+        lock.position = Vector3(lock_x, 0.10, -0.19)
         lock.rotation.x = -0.35
-        add_child(lock)
+        hair_root.add_child(lock)
 
     left_arm = Node3D.new()
     left_arm.position = Vector3(-0.43, 1.38, 0)
@@ -1262,6 +1268,22 @@ func _physics_process(delta: float) -> void:
         limb_speeds[limb_name] = float(limb_speeds[limb_name]) + angular_error * 30.0 * delta
         limb_speeds[limb_name] *= exp(-7.5 * delta)
         limb.rotation.x += float(limb_speeds[limb_name]) * delta
+
+    # Movimento secundário do cabelo: acompanha aceleração, curvas e saltos.
+    if is_instance_valid(hair_root):
+        var local_velocity := global_basis.inverse() * velocity
+        var hair_target := Vector2(
+            clamp(-local_velocity.z * 0.012, -0.22, 0.22),
+            clamp(-local_velocity.x * 0.018, -0.18, 0.18)
+        )
+        if not is_on_floor():
+            hair_target.x += 0.10
+        var hair_error := hair_target - Vector2(hair_root.rotation.x, hair_root.rotation.z)
+        hair_angular_velocity += hair_error * 24.0 * delta
+        hair_angular_velocity *= exp(-6.5 * delta)
+        hair_root.rotation.x += hair_angular_velocity.x * delta
+        hair_root.rotation.z += hair_angular_velocity.y * delta
+
     touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
 '''
 
