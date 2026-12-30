@@ -346,7 +346,7 @@ func _build_network_panel() -> void:
     column.add_theme_constant_override("separation", 5)
     panel.add_child(column)
     var heading := Label.new()
-    heading.text = "SALA MULTIPLAYER"
+    heading.text = "MULTIPLAYER ONLINE • SALA PRIVADA"
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     heading.add_theme_font_size_override("font_size", 22)
     column.add_child(heading)
@@ -408,6 +408,7 @@ func _start_multiplayer_game() -> void:
         network_status.text = "Espere seu amigo entrar na sala antes de começar."
         return
     multiplayer_panel.hide()
+    multiplayer_shade.hide()
     lobby_layer.hide()
 
 func _create_online_room() -> void:
