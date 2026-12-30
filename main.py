@@ -498,7 +498,7 @@ html,body{min-height:100%;background:#fff!important}
 header{position:sticky!important;top:0!important;z-index:20!important}
 #appMain{min-height:calc(100dvh - 72px);padding-bottom:32px}
 #messages{padding-bottom:24px}
-.composer{position:sticky!important;bottom:0!important;z-index:15!important}
+.composer{position:sticky!important;bottom:var(--keyboard-inset,0px)!important;z-index:15!important;scroll-margin-bottom:12px}
 .projectSearch{display:flex;align-items:center;gap:10px;padding:5px 12px;border:1px solid #d8d8d8;border-radius:14px;background:#fff;margin:18px 0 8px;box-shadow:0 2px 8px #00000008}
 .projectSearch span{font-size:24px;color:#666}
 .projectSearch input{border:0!important;box-shadow:none!important;padding:11px 4px!important;min-width:0}
@@ -507,6 +507,16 @@ header{position:sticky!important;top:0!important;z-index:20!important}
 .projectActions{margin-top:14px}
 .projectOpen{display:inline-flex;padding:10px 14px;border:1px solid #d7d7d7;border-radius:10px;background:#f7f7f7;color:#202123!important;text-decoration:none;font-weight:650}
 .projectOpen:hover{background:#ededed}
+
+/* Acabamento claro e ergonomia mobile */
+#chat{display:flex;flex-direction:column;min-height:calc(100dvh - 105px)}
+#messages{width:100%;max-width:820px;margin:0 auto;flex:1;gap:14px;scroll-margin-bottom:calc(90px + var(--keyboard-inset,0px))}
+#chatForm{width:100%;max-width:820px;margin:0 auto 4px;border-radius:18px;padding:9px;align-items:flex-end;box-shadow:0 5px 24px #0000000a!important}
+#chatForm textarea{border:0!important;box-shadow:none!important;background:transparent!important;min-height:48px;max-height:150px;padding:12px;outline:none}
+#chatForm button{min-height:46px;min-width:76px;border-radius:13px}
+#chatStatus{width:100%;max-width:820px;margin:0 auto;color:#777!important;font-size:12px}
+.msg{overflow-wrap:anywhere;scroll-margin-bottom:calc(100px + var(--keyboard-inset,0px))}
+@media(max-width:600px){#chat{min-height:calc(100dvh - 82px)}#chatForm{gap:6px;padding:7px;border-radius:16px}#chatForm textarea{font-size:16px;min-height:46px;padding:10px}#chatForm button{min-width:66px;padding:10px;font-size:14px}#messages{padding-top:14px;padding-bottom:14px}}
 </style>
 </head>
 <body>
