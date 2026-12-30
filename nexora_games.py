@@ -692,6 +692,10 @@ VEHICLE_SCRIPT = r'''extends CharacterBody3D
 var gravity := 20.0
 var throttle := 0.0
 var steering := 0.0
+var gas_pressed := false
+var brake_pressed := false
+var left_pressed := false
+var right_pressed := false
 var current_speed := 0.0
 var wheels: Array[MeshInstance3D] = []
 
@@ -770,24 +774,16 @@ func _add_hold_button(parent: Control, caption: String, action: String) -> void:
 
 func _set_control(action: String, active: bool) -> void:
     match action:
-        "gas": throttle = 1.0 if active else 0.0
-        "brake": throttle = -1.0 if active else 0.0
-        "steer_left": steering = -1.0 if active else 0.0
-        "steer_right": steering = 1.0 if active else 0.0
+        "gas": gas_pressed = active
+        "brake": brake_pressed = active
+        "steer_left": left_pressed = active
+        "steer_right": right_pressed = active
 
 func _physics_process(delta: float) -> void:
     var keyboard_throttle := Input.get_axis("ui_down", "ui_up")
     var keyboard_steer := Input.get_axis("ui_left", "ui_right")
-    if abs(keyboard_throttle) > 0.05:
-        throttle = keyboard_throttle
-    elif not Input.is_action_pressed("ui_up") and not Input.is_action_pressed("ui_down"):
-        if not _touch_button_active():
-            throttle = 0.0
-    if abs(keyboard_steer) > 0.05:
-        steering = keyboard_steer
-    elif not Input.is_action_pressed("ui_left") and not Input.is_action_pressed("ui_right"):
-        if not _touch_steering_active():
-            steering = 0.0
+    throttle = keyboard_throttle if abs(keyboard_throttle) > 0.05 else (float(gas_pressed) - float(brake_pressed))
+    steering = keyboard_steer if abs(keyboard_steer) > 0.05 else (float(right_pressed) - float(left_pressed))
 
     var limit := max_speed if throttle >= 0.0 else reverse_speed
     current_speed = move_toward(current_speed, throttle * limit, acceleration * delta)
@@ -803,12 +799,6 @@ func _physics_process(delta: float) -> void:
     move_and_slide()
     for wheel in wheels:
         wheel.rotate_x(current_speed * delta / 0.42)
-
-func _touch_button_active() -> bool:
-    return throttle != 0.0
-
-func _touch_steering_active() -> bool:
-    return steering != 0.0
 '''
 
 INVENTORY_SCRIPT = r'''extends Node
