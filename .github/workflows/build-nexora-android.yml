@@ -18,11 +18,6 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
@@ -37,58 +32,19 @@ jobs:
           gradle-version: "8.9"
       - name: Compilar APK Android de teste
         run: gradle --no-daemon assembleDebug
-      - name: Validar chave de assinatura de produção
-        id: signing
-        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != '' }}
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/nexora-signing"
-          KEYSTORE="$RUNNER_TEMP/nexora-signing/nexora-release.p12"
-          python3 - <<'PY'
-          import base64, os, re
-          raw = os.environ["ANDROID_KEYSTORE_BASE64"]
-          clean = re.sub(r"\\s+", "", raw)
-          if not clean:
-              raise SystemExit("ANDROID_KEYSTORE_BASE64 está vazio.")
-          try:
-              data = base64.b64decode(clean, validate=True)
-          except Exception as exc:
-              raise SystemExit("ANDROID_KEYSTORE_BASE64 não é Base64 válido. Confira se o segredo contém o arquivo completo.") from exc
-          if len(data) < 100:
-              raise SystemExit("O arquivo PKCS12 decodificado está pequeno demais.")
-          path = os.path.join(os.environ["RUNNER_TEMP"], "nexora-signing", "nexora-release.p12")
-          with open(path, "wb") as f:
-              f.write(data)
-          print(f"Arquivo PKCS12 decodificado: {len(data)} bytes.")
-          PY
-          test -s "$KEYSTORE"
-          openssl pkcs12 -in "$KEYSTORE" -passin env:ANDROID_KEYSTORE_PASSWORD -noout
-          echo "valid=true" >> "$GITHUB_OUTPUT"
-          echo "Chave PKCS12 validada com sucesso."
-      - name: Compilar APK de produção assinado
-        if: ${{ steps.signing.outputs.valid == 'true' }}
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/nexora-signing/nexora-release.p12
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Compilar APK de produção sem assinatura
         run: gradle --no-daemon assembleRelease
       - name: Publicar APK de teste
-        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: NEXORA-CORE-Android-APK-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Publicar APK de produção assinado
-        if: ${{ steps.signing.outputs.valid == 'true' }}
+      - name: Publicar APK de produção para assinatura local
         uses: actions/upload-artifact@v4
         with:
-          name: NEXORA-CORE-Android-APK-release
-          path: app/build/outputs/apk/release/app-release.apk
+          name: NEXORA-CORE-Android-APK-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 30
