@@ -18,7 +18,7 @@ android {
         create("release") {
             storeFile = rootProject.file("nexora-release.p12")
             storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+            keyAlias = "nexora"
             keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
             storeType = "PKCS12"
         }
