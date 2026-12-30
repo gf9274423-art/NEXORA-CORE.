@@ -50,13 +50,19 @@ jobs:
           python3 - <<'PY'
           import base64, os, re
           raw = os.environ["ANDROID_KEYSTORE_BASE64"]
-          clean = re.sub(r"[^A-Za-z0-9+/=]", "", raw)
-          clean += "=" * ((-len(clean)) % 4)
-          data = base64.b64decode(clean, validate=False)
-          if not data.startswith(bytes.fromhex("3082")):
-              raise SystemExit("O segredo Base64 não parece conter um arquivo PKCS12 válido.")
-          with open(os.environ["RUNNER_TEMP"] + "/nexora-signing/nexora-release.p12", "wb") as f:
+          clean = re.sub(r"\\s+", "", raw)
+          if not clean:
+              raise SystemExit("ANDROID_KEYSTORE_BASE64 está vazio.")
+          try:
+              data = base64.b64decode(clean, validate=True)
+          except Exception as exc:
+              raise SystemExit("ANDROID_KEYSTORE_BASE64 não é Base64 válido. Confira se o segredo contém o arquivo completo.") from exc
+          if len(data) < 100:
+              raise SystemExit("O arquivo PKCS12 decodificado está pequeno demais.")
+          path = os.path.join(os.environ["RUNNER_TEMP"], "nexora-signing", "nexora-release.p12")
+          with open(path, "wb") as f:
               f.write(data)
+          print(f"Arquivo PKCS12 decodificado: {len(data)} bytes.")
           PY
           test -s "$KEYSTORE"
           openssl pkcs12 -in "$KEYSTORE" -passin env:ANDROID_KEYSTORE_PASSWORD -noout
