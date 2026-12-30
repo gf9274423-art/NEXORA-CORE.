@@ -153,7 +153,11 @@ def make_design(data):
             "Terreno 3D com relevo procedural e colisão de malha",
             "No gênero sobrevivência: coleta funcional de frutas, madeira e pedra; fome e sede diminuem com o tempo; comer frutas recupera fome e beber perto do rio recupera sede",
             "Pesca funcional perto do rio: captura peixe cru e adiciona ao inventário",
-            "Fogueira visual com ponto de preparo: consome madeira e transforma peixe cru em peixe assado"
+            "Fogueira visual com ponto de preparo: consome madeira e transforma peixe cru em peixe assado",
+            "Aldeia inicial com casas simples e moradores decorativos",
+            "Sistema de construção: mesa de trabalho, paredes e telhados colocáveis",
+            "Sistema de criação: machado e picareta fabricáveis com recursos",
+            "Evolução de civilização por etapas usando recursos coletados"
         ],
         "planned_features": profile["gameplay_systems"],
     }
@@ -248,6 +252,14 @@ var eat_button: Button
 var drink_button: Button
 var fish_button: Button
 var cook_button: Button
+var craft_table_button: Button
+var axe_button: Button
+var pickaxe_button: Button
+var wall_button: Button
+var roof_button: Button
+var civilization_button: Button
+var civilization_label: Label
+var civilization_level := 0
 var inventory_panel: PanelContainer
 var inventory_label: Label
 var lobby_layer: CanvasLayer
@@ -263,6 +275,7 @@ func _ready() -> void:
     survival_enabled = str(design.get("genre", "")) == "sobrevivência"
     if survival_enabled:
         _build_survival_environment()
+        _build_settlement()
     _spawn_player()
     _setup_gameplay_systems()
     if survival_enabled:
@@ -1026,6 +1039,155 @@ func _cook_fish() -> void:
     win_label.text = "Peixe assado! Sua fome foi recuperada."
     SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
 
+func _build_settlement() -> void:
+    var village := Node3D.new()
+    village.name = "AldeiaInicial"
+    village.position = Vector3(-18.0, 0.0, 8.0)
+    add_child(village)
+    for i in range(3):
+        var house := Node3D.new()
+        house.name = "Casa_%d" % i
+        house.position = Vector3(float(i) * 6.0, 0.0, 0.0)
+        var base := MeshInstance3D.new()
+        var base_mesh := BoxMesh.new()
+        base_mesh.size = Vector3(4.0, 2.4, 3.6)
+        base.mesh = base_mesh
+        base.position.y = 1.2
+        base.material_override = _material(Color(0.48, 0.34, 0.21))
+        house.add_child(base)
+        var roof := MeshInstance3D.new()
+        var roof_mesh := PrismMesh.new()
+        roof_mesh.size = Vector3(4.5, 1.4, 4.0)
+        roof.mesh = roof_mesh
+        roof.position.y = 3.1
+        roof.material_override = _material(Color(0.24, 0.17, 0.12))
+        house.add_child(roof)
+        village.add_child(house)
+    for i in range(3):
+        var villager := Node3D.new()
+        villager.name = "Morador_%d" % i
+        villager.position = Vector3(-5.0 + float(i) * 3.0, 0.0, 4.0)
+        var body := MeshInstance3D.new()
+        var body_mesh := CapsuleMesh.new()
+        body_mesh.radius = 0.32
+        body_mesh.height = 1.55
+        body.mesh = body_mesh
+        body.position.y = 0.78
+        body.material_override = _material(Color(0.58, 0.38, 0.24))
+        villager.add_child(body)
+        var head := MeshInstance3D.new()
+        var head_mesh := SphereMesh.new()
+        head_mesh.radius = 0.25
+        head.mesh = head_mesh
+        head.position.y = 1.72
+        head.material_override = _material(Color(0.72, 0.52, 0.36))
+        villager.add_child(head)
+        village.add_child(villager)
+
+func _has_resources(wood: int, stone: int) -> bool:
+    return inventory.call("get_count", "Madeira") >= wood and inventory.call("get_count", "Pedra") >= stone
+
+func _craft_table() -> void:
+    if inventory.call("get_count", "Mesa de trabalho") > 0:
+        win_label.text = "Você já tem uma mesa de trabalho."
+        return
+    if not _has_resources(4, 2):
+        win_label.text = "Mesa exige 4 madeiras e 2 pedras."
+        return
+    inventory.call("add_item", "Madeira", -4)
+    inventory.call("add_item", "Pedra", -2)
+    inventory.call("add_item", "Mesa de trabalho", 1)
+    var table := MeshInstance3D.new()
+    var table_mesh := BoxMesh.new()
+    table_mesh.size = Vector3(1.5, 0.9, 1.1)
+    table.mesh = table_mesh
+    table.position = player.global_position + -player.global_transform.basis.z * 2.0 + Vector3(0, 0.45, 0)
+    table.material_override = _material(Color(0.35, 0.20, 0.10))
+    add_child(table)
+    win_label.text = "Mesa de trabalho construída! Agora você pode fabricar ferramentas."
+    _refresh_inventory_ui()
+
+func _craft_axe() -> void:
+    if inventory.call("get_count", "Mesa de trabalho") <= 0:
+        win_label.text = "Construa uma mesa de trabalho primeiro."
+        return
+    if inventory.call("get_count", "Machado") > 0:
+        win_label.text = "Você já possui um machado."
+        return
+    if not _has_resources(3, 2):
+        win_label.text = "Machado exige 3 madeiras e 2 pedras."
+        return
+    inventory.call("add_item", "Madeira", -3)
+    inventory.call("add_item", "Pedra", -2)
+    inventory.call("add_item", "Machado", 1)
+    win_label.text = "Machado fabricado."
+    _refresh_inventory_ui()
+
+func _craft_pickaxe() -> void:
+    if inventory.call("get_count", "Mesa de trabalho") <= 0:
+        win_label.text = "Construa uma mesa de trabalho primeiro."
+        return
+    if inventory.call("get_count", "Picareta") > 0:
+        win_label.text = "Você já possui uma picareta."
+        return
+    if not _has_resources(2, 3):
+        win_label.text = "Picareta exige 2 madeiras e 3 pedras."
+        return
+    inventory.call("add_item", "Madeira", -2)
+    inventory.call("add_item", "Pedra", -3)
+    inventory.call("add_item", "Picareta", 1)
+    win_label.text = "Picareta fabricada."
+    _refresh_inventory_ui()
+
+func _place_building_piece(piece_name: String, size: Vector3, color: Color, cost: int) -> void:
+    if inventory.call("get_count", "Madeira") < cost:
+        win_label.text = "%s exige %d madeiras." % [piece_name, cost]
+        return
+    inventory.call("add_item", "Madeira", -cost)
+    var piece := StaticBody3D.new()
+    piece.name = piece_name
+    var visual := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    visual.mesh = mesh
+    visual.material_override = _material(color)
+    piece.add_child(visual)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = size
+    collision.shape = shape
+    piece.add_child(collision)
+    var forward := -player.global_transform.basis.z
+    piece.global_position = player.global_position + forward * 3.0 + Vector3(0, size.y * 0.5, 0)
+    piece.rotation.y = player.rotation.y
+    add_child(piece)
+    win_label.text = "%s construída." % piece_name
+    _refresh_inventory_ui()
+
+func _build_wall() -> void:
+    _place_building_piece("Parede", Vector3(3.2, 2.5, 0.22), Color(0.40, 0.25, 0.14), 4)
+
+func _build_roof() -> void:
+    _place_building_piece("Telhado", Vector3(3.5, 0.22, 3.2), Color(0.22, 0.16, 0.12), 3)
+
+func _advance_civilization() -> void:
+    var costs := [{"wood": 8, "stone": 5, "fruit": 3}, {"wood": 14, "stone": 10, "fruit": 6}, {"wood": 22, "stone": 18, "fruit": 10}]
+    var names := ["Aldeia", "Povoado", "Vila fortificada", "Cidade inicial"]
+    if civilization_level >= costs.size():
+        win_label.text = "Sua civilização já alcançou o estágio atual máximo."
+        return
+    var cost: Dictionary = costs[civilization_level]
+    if inventory.call("get_count", "Madeira") < int(cost["wood"]) or inventory.call("get_count", "Pedra") < int(cost["stone"]) or inventory.call("get_count", "Frutas") < int(cost["fruit"]):
+        win_label.text = "Para evoluir: %d madeira, %d pedra e %d frutas." % [cost["wood"], cost["stone"], cost["fruit"]]
+        return
+    inventory.call("add_item", "Madeira", -int(cost["wood"]))
+    inventory.call("add_item", "Pedra", -int(cost["stone"]))
+    inventory.call("add_item", "Frutas", -int(cost["fruit"]))
+    civilization_level += 1
+    civilization_label.text = "Civilização: " + names[civilization_level]
+    win_label.text = "Civilização evoluiu para %s!" % names[civilization_level]
+    _refresh_inventory_ui()
+
 func _spawn_player() -> void:
     player = CharacterBody3D.new()
     player.name = "Player"
@@ -1088,6 +1250,33 @@ func _build_hud() -> void:
         cook_button.text = "ASSAR PEIXE NA FOGUEIRA"
         cook_button.pressed.connect(_cook_fish)
         column.add_child(cook_button)
+        craft_table_button = Button.new()
+        craft_table_button.text = "CRIAR MESA DE TRABALHO"
+        craft_table_button.pressed.connect(_craft_table)
+        column.add_child(craft_table_button)
+        axe_button = Button.new()
+        axe_button.text = "FABRICAR MACHADO"
+        axe_button.pressed.connect(_craft_axe)
+        column.add_child(axe_button)
+        pickaxe_button = Button.new()
+        pickaxe_button.text = "FABRICAR PICARETA"
+        pickaxe_button.pressed.connect(_craft_pickaxe)
+        column.add_child(pickaxe_button)
+        wall_button = Button.new()
+        wall_button.text = "CONSTRUIR PAREDE"
+        wall_button.pressed.connect(_build_wall)
+        column.add_child(wall_button)
+        roof_button = Button.new()
+        roof_button.text = "CONSTRUIR TELHADO"
+        roof_button.pressed.connect(_build_roof)
+        column.add_child(roof_button)
+        civilization_label = Label.new()
+        civilization_label.text = "Civilização: Acampamento"
+        column.add_child(civilization_label)
+        civilization_button = Button.new()
+        civilization_button.text = "EVOLUIR CIVILIZAÇÃO"
+        civilization_button.pressed.connect(_advance_civilization)
+        column.add_child(civilization_button)
     score_label = Label.new()
     score_label.text = goal_label + ": 0/" + str(int(design.get("goal_count", 5)))
     column.add_child(score_label)
