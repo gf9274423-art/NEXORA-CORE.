@@ -149,6 +149,7 @@ def make_design(data):
             "Inimigos perseguidores com ataque e sistema de vida do jogador",
             "Veículo dirigível com aceleração, ré, direção, colisão e controles touch para corrida",
             "No gênero sobrevivência: rio 3D, margens rochosas, lago e modelos visuais de animais selvagens",
+            "Terreno 3D com relevo procedural e colisão de malha",
             "No gênero sobrevivência: coleta funcional de frutas, madeira e pedra; fome e sede diminuem com o tempo; comer frutas recupera fome e beber perto do rio recupera sede"
         ],
         "planned_features": profile["gameplay_systems"],
@@ -391,6 +392,11 @@ func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
     m.roughness = roughness
     return m
 
+func _terrain_height(x: float, z: float) -> float:
+    var rolling := sin(x * 0.10) * cos(z * 0.08) * 0.55 + sin((x + z) * 0.045) * 0.30
+    var river_flatten := clamp(abs(z + 22.0) / 7.0, 0.0, 1.0)
+    return rolling * river_flatten + 0.08
+
 func _build_world() -> void:
     var env := WorldEnvironment.new()
     var environment := Environment.new()
@@ -416,9 +422,34 @@ func _build_world() -> void:
     var floor := StaticBody3D.new()
     floor.name = "WorldFloor"
     var mesh := MeshInstance3D.new()
-    var plane := PlaneMesh.new()
-    plane.size = Vector2(size, size)
-    mesh.mesh = plane
+    var terrain := SurfaceTool.new()
+    terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var segments := 36
+    var step_size := size / float(segments)
+    for x in range(segments):
+        for z in range(segments):
+            var x0 := -size * 0.5 + float(x) * step_size
+            var x1 := x0 + step_size
+            var z0 := -size * 0.5 + float(z) * step_size
+            var z1 := z0 + step_size
+            var a := Vector3(x0, _terrain_height(x0, z0), z0)
+            var b := Vector3(x1, _terrain_height(x1, z0), z0)
+            var c := Vector3(x0, _terrain_height(x0, z1), z1)
+            var d := Vector3(x1, _terrain_height(x1, z1), z1)
+            terrain.set_uv(Vector2(float(x) / segments, float(z) / segments))
+            terrain.add_vertex(a)
+            terrain.set_uv(Vector2(float(x) / segments, float(z + 1) / segments))
+            terrain.add_vertex(c)
+            terrain.set_uv(Vector2(float(x + 1) / segments, float(z) / segments))
+            terrain.add_vertex(b)
+            terrain.set_uv(Vector2(float(x + 1) / segments, float(z) / segments))
+            terrain.add_vertex(b)
+            terrain.set_uv(Vector2(float(x) / segments, float(z + 1) / segments))
+            terrain.add_vertex(c)
+            terrain.set_uv(Vector2(float(x + 1) / segments, float(z + 1) / segments))
+            terrain.add_vertex(d)
+    terrain.generate_normals()
+    mesh.mesh = terrain.commit()
     var ground_color := Color(0.18, 0.38, 0.20)
     match str(design.get("environment", "nature")):
         "desert": ground_color = Color(0.65, 0.48, 0.25)
@@ -427,10 +458,7 @@ func _build_world() -> void:
     mesh.material_override = _material(ground_color)
     floor.add_child(mesh)
     var body := CollisionShape3D.new()
-    var shape := BoxShape3D.new()
-    shape.size = Vector3(size, 1, size)
-    body.shape = shape
-    body.position.y = -0.5
+    body.shape = mesh.mesh.create_trimesh_shape()
     floor.add_child(body)
     add_child(floor)
 
