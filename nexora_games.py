@@ -260,6 +260,7 @@ var roof_button: Button
 var civilization_button: Button
 var civilization_label: Label
 var civilization_level := 0
+var settlement_root: Node3D
 var inventory_panel: PanelContainer
 var inventory_label: Label
 var lobby_layer: CanvasLayer
@@ -1046,6 +1047,7 @@ func _cook_fish() -> void:
 
 func _build_settlement() -> void:
     var village := Node3D.new()
+    settlement_root = village
     village.name = "AldeiaInicial"
     village.position = Vector3(-18.0, 0.0, 8.0)
     add_child(village)
@@ -1189,9 +1191,44 @@ func _advance_civilization() -> void:
     inventory.call("add_item", "Pedra", -int(cost["stone"]))
     inventory.call("add_item", "Frutas", -int(cost["fruit"]))
     civilization_level += 1
+    _add_settlement_upgrade(civilization_level)
     civilization_label.text = "Civilização: " + names[civilization_level]
-    win_label.text = "Civilização evoluiu para %s!" % names[civilization_level]
+    win_label.text = "Civilização evoluiu para %s! Novas construções surgiram na aldeia." % names[civilization_level]
     _refresh_inventory_ui()
+
+func _add_settlement_upgrade(level: int) -> void:
+    if not is_instance_valid(settlement_root):
+        return
+    var building := Node3D.new()
+    building.name = "Edificacao_Civilizacao_%d" % level
+    building.position = Vector3(3.0 + float(level) * 4.0, 0.0, -5.0)
+    var body := MeshInstance3D.new()
+    var body_mesh := BoxMesh.new()
+    body_mesh.size = Vector3(4.2, 2.8, 3.8)
+    body.mesh = body_mesh
+    body.position.y = 1.4
+    body.material_override = _material(Color(0.52, 0.40, 0.27) if level == 1 else Color(0.38, 0.39, 0.34))
+    building.add_child(body)
+    var roof := MeshInstance3D.new()
+    var roof_mesh := BoxMesh.new()
+    roof_mesh.size = Vector3(4.6, 0.35, 4.2)
+    roof.mesh = roof_mesh
+    roof.position.y = 2.95
+    roof.material_override = _material(Color(0.25, 0.18, 0.13))
+    building.add_child(roof)
+    settlement_root.add_child(building)
+    var villager := Node3D.new()
+    villager.name = "Novo_Morador_%d" % level
+    villager.position = Vector3(2.0 + float(level) * 1.2, 0.0, 3.5)
+    var villager_mesh := MeshInstance3D.new()
+    var villager_shape := CapsuleMesh.new()
+    villager_shape.radius = 0.32
+    villager_shape.height = 1.55
+    villager_mesh.mesh = villager_shape
+    villager_mesh.position.y = 0.78
+    villager_mesh.material_override = _material(Color(0.58, 0.38, 0.24))
+    villager.add_child(villager_mesh)
+    settlement_root.add_child(villager)
 
 func _spawn_player() -> void:
     player = CharacterBody3D.new()
