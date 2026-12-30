@@ -60,6 +60,22 @@ def test_game_contains_collectible_goal_and_victory_condition(tmp_path, monkeypa
     assert 'OBJETIVO CONCLUÍDO!' in main_script
     assert 'Objetivos específicos por gênero com condição de vitória' in result['design']['implemented_features']
 
+def test_generated_game_includes_playable_core_systems(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="RPG Completo", description="Explore um reino, colete itens e enfrente inimigos", genre="rpg"))
+    project = tmp_path / result["game"]
+    assert {"scripts/enemy.gd", "scripts/inventory.gd", "scripts/quest_manager.gd", "scripts/save_manager.gd"} <= set(result["files"])
+    assert "MISSÃO CONCLUÍDA!" in (project / "scripts/main.gd").read_text(encoding="utf-8")
+    assert "jump_button.pressed.connect(_jump)" in (project / "scripts/player.gd").read_text(encoding="utf-8")
+    assert "user://nexora_save.json" in (project / "scripts/save_manager.gd").read_text(encoding="utf-8")
+    assert "enemy.set(\"target\", player)" in (project / "scripts/main.gd").read_text(encoding="utf-8")
+    with zipfile.ZipFile(tmp_path / (result["game"] + ".zip")) as bundle:
+        assert "scripts/enemy.gd" in bundle.namelist()
+        assert "scripts/inventory.gd" in bundle.namelist()
+
+
 def test_anime_site_has_search_filters_details_and_saved_list(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
     result = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
