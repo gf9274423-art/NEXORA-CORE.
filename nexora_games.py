@@ -263,6 +263,15 @@ var civilization_level := 0
 var settlement_root: Node3D
 var inventory_panel: PanelContainer
 var inventory_label: Label
+var inventory_grid: GridContainer
+var inventory_slots: Array[Button] = []
+var armor_slot_buttons: Dictionary = {}
+var world_sun: DirectionalLight3D
+var world_environment: WorldEnvironment
+var day_clock := 0.0
+var night_state := false
+var zombie_nodes: Array[Node3D] = []
+var day_night_label: Label
 var lobby_layer: CanvasLayer
 var multiplayer_panel: PanelContainer
 var multiplayer_shade: ColorRect
@@ -305,6 +314,7 @@ func _process(delta: float) -> void:
     if survival_enabled:
         _update_survival(delta)
         _update_farms(delta)
+        _update_day_night(delta)
         biome_refresh += delta
         if biome_refresh >= 0.5:
             biome_refresh = 0.0
@@ -610,24 +620,59 @@ func _build_inventory_ui() -> void:
     layer.layer = 8
     add_child(layer)
     var toggle := Button.new()
-    toggle.text = "MOCHILA"
+    toggle.text = "INVENTÁRIO"
     toggle.position = Vector2(18, 205)
-    toggle.custom_minimum_size = Vector2(112, 46)
+    toggle.custom_minimum_size = Vector2(126, 46)
     layer.add_child(toggle)
     inventory_panel = PanelContainer.new()
     inventory_panel.position = Vector2(18, 258)
-    inventory_panel.custom_minimum_size = Vector2(250, 180)
+    inventory_panel.custom_minimum_size = Vector2(350, 420)
+    inventory_panel.size = Vector2(350, 420)
     inventory_panel.visible = false
     layer.add_child(inventory_panel)
     var column := VBoxContainer.new()
     inventory_panel.add_child(column)
     var heading := Label.new()
-    heading.text = "INVENTÁRIO"
-    heading.add_theme_font_size_override("font_size", 20)
+    heading.text = "MOCHILA  •  27 ESPAÇOS"
+    heading.add_theme_font_size_override("font_size", 19)
     column.add_child(heading)
+    var armor_title := Label.new()
+    armor_title.text = "ARMADURA EQUIPADA"
+    column.add_child(armor_title)
+    var armor_grid := GridContainer.new()
+    armor_grid.columns = 2
+    armor_grid.add_theme_constant_override("h_separation", 5)
+    armor_grid.add_theme_constant_override("v_separation", 5)
+    column.add_child(armor_grid)
+    for slot in ["Capacete", "Peitoral", "Calças", "Botas"]:
+        var armor_button := Button.new()
+        armor_button.custom_minimum_size = Vector2(155, 38)
+        armor_button.text = slot + ": vazio"
+        armor_grid.add_child(armor_button)
+        armor_slot_buttons[slot] = armor_button
+    var items_title := Label.new()
+    items_title.text = "ITENS"
+    column.add_child(items_title)
+    inventory_grid = GridContainer.new()
+    inventory_grid.columns = 9
+    inventory_grid.add_theme_constant_override("h_separation", 3)
+    inventory_grid.add_theme_constant_override("v_separation", 3)
+    column.add_child(inventory_grid)
+    for i in range(27):
+        var item_button := Button.new()
+        item_button.custom_minimum_size = Vector2(34, 38)
+        item_button.text = "—"
+        item_button.disabled = true
+        inventory_grid.add_child(item_button)
+        inventory_slots.append(item_button)
     inventory_label = Label.new()
+    inventory_label.text = "Toque em uma peça de armadura para equipá-la."
     inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(inventory_label)
+    var craft_armor := Button.new()
+    craft_armor.text = "FABRICAR CONJUNTO DE COURO"
+    craft_armor.pressed.connect(_craft_armor_set)
+    column.add_child(craft_armor)
     toggle.pressed.connect(func():
         inventory_panel.visible = not inventory_panel.visible
         _refresh_inventory_ui()
@@ -637,14 +682,49 @@ func _build_inventory_ui() -> void:
 func _refresh_inventory_ui() -> void:
     if not is_instance_valid(inventory_label) or not is_instance_valid(inventory):
         return
-    var items: Dictionary = inventory.call("to_dict")
-    if items.is_empty():
-        inventory_label.text = "Mochila vazia"
+    var data: Dictionary = inventory.call("to_dict")
+    var items: Dictionary = data.get("items", {})
+    var names: Array = items.keys()
+    names.sort()
+    for i in range(inventory_slots.size()):
+        var slot_button: Button = inventory_slots[i]
+        if i < names.size():
+            var item_name := str(names[i])
+            slot_button.text = item_name.left(3) + "\\n" + str(items[item_name])
+            slot_button.tooltip_text = item_name
+            slot_button.disabled = false
+            for child in slot_button.get_children():
+                child.queue_free()
+            slot_button.pressed.disconnect_all()
+            slot_button.pressed.connect(_on_inventory_item_pressed.bind(item_name))
+        else:
+            slot_button.text = "—"
+            slot_button.tooltip_text = "Espaço vazio"
+            slot_button.disabled = true
+            slot_button.pressed.disconnect_all()
+    var equipment: Dictionary = data.get("equipment", {})
+    for slot in armor_slot_buttons.keys():
+        var equipped := str(equipment.get(slot, ""))
+        var button: Button = armor_slot_buttons[slot]
+        button.text = str(slot) + ": " + (equipped if not equipped.is_empty() else "vazio")
+
+func _on_inventory_item_pressed(item_name: String) -> void:
+    if inventory.call("equip_item", item_name):
+        inventory_label.text = item_name + " equipado!"
+        _refresh_inventory_ui()
+    else:
+        inventory_label.text = item_name + "  •  quantidade: " + str(inventory.call("get_count", item_name))
+
+func _craft_armor_set() -> void:
+    if inventory.call("get_count", "Pedra") < 8 or inventory.call("get_count", "Madeira") < 4:
+        inventory_label.text = "Precisa de 8 pedras e 4 madeiras para fabricar o conjunto."
         return
-    var lines := PackedStringArray()
-    for item in items.keys():
-        lines.append("%s  × %s" % [str(item), str(items[item])])
-    inventory_label.text = "\\n".join(lines)
+    inventory.call("add_item", "Pedra", -8)
+    inventory.call("add_item", "Madeira", -4)
+    for piece in ["Capacete de couro", "Peitoral de couro", "Calças de couro", "Botas de couro"]:
+        inventory.call("add_item", piece, 1)
+    inventory_label.text = "Conjunto criado! Toque nas peças para equipar."
+    _refresh_inventory_ui()
 
 func _setup_gameplay_systems() -> void:
     inventory = Node.new()
@@ -676,16 +756,44 @@ func _spawn_enemies() -> void:
         enemy.set_script(ENEMY_SCRIPT)
         enemy.set("target", player)
         enemy.set("is_zombie", zombie_mode)
+        if zombie_mode:
+            zombie_nodes.append(enemy)
+            enemy.set("night_active", night_state)
         var spawn_x := rng.randf_range(-38.0, 38.0)
         var spawn_z := rng.randf_range(-38.0, 38.0)
         if Vector2(spawn_x, spawn_z).length() < 13.0:
             spawn_x += 22.0 if spawn_x >= 0.0 else -22.0
         enemy.position = Vector3(spawn_x, 1.0, spawn_z)
         add_child(enemy)
+        if zombie_mode:
+            enemy.call_deferred("set_night_active", night_state)
+
+func _update_day_night(delta: float) -> void:
+    day_clock = fmod(day_clock + delta, 180.0)
+    var should_be_night := day_clock >= 120.0
+    if should_be_night != night_state:
+        night_state = should_be_night
+        for zombie in zombie_nodes:
+            if is_instance_valid(zombie) and zombie.has_method("set_night_active"):
+                zombie.call("set_night_active", night_state)
+    var night_progress := clampf((day_clock - 120.0) / 60.0, 0.0, 1.0) if night_state else 0.0
+    if is_instance_valid(world_sun):
+        world_sun.light_energy = 1.05 if not night_state else 0.10
+        world_sun.light_color = Color(1.0, 0.91, 0.76) if not night_state else Color(0.30, 0.38, 0.58)
+    if is_instance_valid(world_environment):
+        world_environment.environment.ambient_light_energy = 1.0 if not night_state else 0.28
+        world_environment.environment.fog_light_color = Color(0.48, 0.57, 0.52) if not night_state else Color(0.10, 0.14, 0.22)
+    if is_instance_valid(day_night_label):
+        day_night_label.text = "NOITE • ZUMBIS ATIVOS" if night_state else "DIA • SEM ZUMBIS"
 
 func _toggle_pause() -> void:
     get_tree().paused = not get_tree().paused
     pause_button.text = "VOLTAR" if get_tree().paused else "PAUSAR"
+
+func get_armor_defense() -> int:
+    if is_instance_valid(inventory):
+        return int(inventory.call("get_armor_defense"))
+    return 0
 
 func _on_player_health_changed(value: int) -> void:
     health_label.text = "Vida: %d" % value
@@ -751,6 +859,7 @@ func _build_world() -> void:
     environment.fog_sky_affect = 0.7
     environment.volumetric_fog_enabled = false
     env.environment = environment
+    world_environment = env
     add_child(env)
 
     var sun := DirectionalLight3D.new()
@@ -761,6 +870,7 @@ func _build_world() -> void:
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
     sun.directional_shadow_max_distance = 90.0
     sun.shadow_bias = 0.035
+    world_sun = sun
     add_child(sun)
 
     var size := float(design.get("world_size", 90))
@@ -1637,6 +1747,9 @@ func _build_hud() -> void:
         biome_label = Label.new()
         biome_label.text = "Bioma: Floresta temperada"
         column.add_child(biome_label)
+        day_night_label = Label.new()
+        day_night_label.text = "DIA • SEM ZUMBIS"
+        column.add_child(day_night_label)
     if survival_enabled:
         survival_label = Label.new()
         survival_label.text = "Fome: 100%  |  Sede: 100%"
@@ -1932,7 +2045,11 @@ func _jump() -> void:
         velocity.y = jump_velocity
 
 func take_damage(amount: int = 10) -> void:
-    health = max(0, health - amount)
+    var reduced_damage := amount
+    var controller := get_parent()
+    if is_instance_valid(controller) and controller.has_method("get_armor_defense"):
+        reduced_damage = maxi(1, amount - int(controller.call("get_armor_defense")))
+    health = max(0, health - reduced_damage)
     health_changed.emit(health)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -2172,18 +2289,51 @@ func _choose_roam_target() -> void:
 INVENTORY_SCRIPT = r'''extends Node
 
 var items: Dictionary = {}
+var equipment: Dictionary = {"Capacete": "", "Peitoral": "", "Calças": "", "Botas": ""}
 
 func add_item(item_name: String, amount := 1) -> void:
-    items[item_name] = int(items.get(item_name, 0)) + amount
+    items[item_name] = maxi(0, int(items.get(item_name, 0)) + amount)
+    if int(items[item_name]) <= 0:
+        items.erase(item_name)
 
 func get_count(item_name: String) -> int:
     return int(items.get(item_name, 0))
 
+func equip_item(item_name: String) -> bool:
+    var slot := ""
+    if item_name == "Capacete de couro":
+        slot = "Capacete"
+    elif item_name == "Peitoral de couro":
+        slot = "Peitoral"
+    elif item_name == "Calças de couro":
+        slot = "Calças"
+    elif item_name == "Botas de couro":
+        slot = "Botas"
+    if slot.is_empty() or get_count(item_name) <= 0:
+        return false
+    var previous: String = str(equipment.get(slot, ""))
+    if not previous.is_empty():
+        add_item(previous, 1)
+    add_item(item_name, -1)
+    equipment[slot] = item_name
+    return true
+
+func get_armor_defense() -> int:
+    var defense := 0
+    for item in equipment.values():
+        if not str(item).is_empty():
+            defense += 2
+    return defense
+
 func to_dict() -> Dictionary:
-    return items.duplicate(true)
+    return {"items": items.duplicate(true), "equipment": equipment.duplicate(true)}
 
 func load_items(data: Dictionary) -> void:
-    items = data.duplicate(true)
+    if data.has("items"):
+        items = data.get("items", {}).duplicate(true)
+        equipment = data.get("equipment", equipment).duplicate(true)
+    else:
+        items = data.duplicate(true)
 '''
 
 QUEST_SCRIPT = r'''extends Node
@@ -2242,6 +2392,7 @@ var gravity := 18.0
 var attack_distance := 1.5
 var attack_cooldown := 0.0
 var is_zombie := false
+var night_active := false
 var walk_phase := 0.0
 var arms: Array[Node3D] = []
 
@@ -2296,7 +2447,16 @@ func _ready() -> void:
         _make_part(eye, Color(0.82, 0.12, 0.08), Vector3(-0.105, 1.82, -0.245))
         _make_part(eye, Color(0.82, 0.12, 0.08), Vector3(0.105, 1.82, -0.245))
 
+func set_night_active(active: bool) -> void:
+    night_active = active
+    visible = active
+    set_physics_process(active)
+    if not active:
+        velocity = Vector3.ZERO
+
 func _physics_process(delta: float) -> void:
+    if is_zombie and not night_active:
+        return
     if not is_instance_valid(target):
         return
     attack_cooldown = max(0.0, attack_cooldown - delta)
