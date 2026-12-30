@@ -90,6 +90,20 @@ def test_racing_game_includes_drivable_vehicle_controller(tmp_path, monkeypatch)
     assert "scripts/vehicle.gd" in result["files"]
 
 
+def test_rpg_enemy_combat_and_player_health_are_connected(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Aventura com inimigos", description="Explore e enfrente criaturas", genre="aventura"))
+    project = tmp_path / result["game"]
+    enemy = (project / "scripts" / "enemy.gd").read_text(encoding="utf-8")
+    player = (project / "scripts" / "player.gd").read_text(encoding="utf-8")
+    main_script = (project / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert 'target.call("take_damage", 10)' in enemy
+    assert "signal health_changed" in player
+    assert "FIM DE JOGO" in main_script
+
+
 def test_anime_site_has_search_filters_details_and_saved_list(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
     result = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
