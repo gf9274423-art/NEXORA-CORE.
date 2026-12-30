@@ -59,6 +59,22 @@ def assess_upgrade(request: str) -> dict:
     if any(term in text for term in ("física", "veículo", "carro", "corrida")):
         missing.extend(["Física veicular avançada", "Suspensão e colisões especializadas"])
         priorities.append({"priority": 2, "task": "Implementar física específica do gênero", "status": "not_implemented"})
+    if any(term in text for term in ("sobrevivência", "sobreviver", "pesca", "pescar", "caça", "caçar", "agricultura", "fazenda", "fome", "sede")):
+        supported.extend([
+            "Ambiente 3D com rio, lago e terreno procedural",
+            "Coleta de frutas, madeira e pedra",
+            "Fome e sede com consumo ao longo do tempo",
+            "Comer frutas e beber perto do rio"
+        ])
+        missing.extend([
+            "Pesca com vara, isca e cozimento",
+            "Caça interativa e fauna com comportamento",
+            "Plantio, colheita e crescimento de culturas",
+            "Criação e manejo de animais",
+            "Veículos, barcos e sistema de combustível"
+        ])
+        priorities.append({"priority": 1, "task": "Adicionar pesca, fogueira e caça interativa", "status": "not_implemented"})
+        priorities.append({"priority": 2, "task": "Adicionar agricultura e criação de animais", "status": "not_implemented"})
     if any(term in text for term in ("rpg", "missão", "inventário", "inimigo")):
         supported.extend(["Inventário básico", "Missões com progresso", "Salvamento local", "Inimigos perseguidores básicos"])
         missing.extend(["Progressão de campanha e equipamentos", "IA de inimigos com estados e comportamento avançado"])
