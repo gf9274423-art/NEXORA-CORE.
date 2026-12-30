@@ -147,7 +147,8 @@ def make_design(data):
             "Gerenciador de missões com progresso e conclusão",
             "Salvamento local de inventário e progresso da sessão",
             "Inimigos perseguidores com ataque e sistema de vida do jogador",
-            "Veículo dirigível com aceleração, ré, direção, colisão e controles touch para corrida"
+            "Veículo dirigível com aceleração, ré, direção, colisão e controles touch para corrida",
+            "No gênero sobrevivência: rio 3D, margens rochosas, lago e modelos visuais de animais selvagens"
         ],
         "planned_features": profile["gameplay_systems"],
     }
@@ -234,6 +235,8 @@ func _ready() -> void:
     goal_label = str(design.get("goal_label", "Cristais"))
     goal_interaction = str(design.get("goal_interaction", "touch"))
     _build_world()
+    if str(design.get("genre", "")) == "sobrevivência":
+        _build_survival_environment()
     _spawn_player()
     _setup_gameplay_systems()
     _build_hud()
@@ -519,6 +522,96 @@ func _build_world() -> void:
         if goal_interaction == "touch":
             pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
         add_child(pickup)
+
+
+func _build_survival_environment() -> void:
+    # Rio navegável visualmente, margens rochosas e água com material translúcido.
+    var water := MeshInstance3D.new()
+    water.name = "Rio"
+    var water_mesh := PlaneMesh.new()
+    water_mesh.size = Vector2(68.0, 9.0)
+    water.mesh = water_mesh
+    var water_material := StandardMaterial3D.new()
+    water_material.albedo_color = Color(0.10, 0.39, 0.55, 0.78)
+    water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    water_material.roughness = 0.16
+    water_material.metallic = 0.12
+    water_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    water.material_override = water_material
+    water.position = Vector3(0, 0.09, -22.0)
+    add_child(water)
+
+    for bank_z in [-27.2, -16.8]:
+        var bank := MeshInstance3D.new()
+        var bank_mesh := BoxMesh.new()
+        bank_mesh.size = Vector3(70.0, 0.34, 1.8)
+        bank.mesh = bank_mesh
+        bank.position = Vector3(0, 0.12, bank_z)
+        bank.material_override = _material(Color(0.34, 0.29, 0.20))
+        add_child(bank)
+
+    var rng := RandomNumberGenerator.new()
+    rng.randomize()
+    for i in range(22):
+        var rock := MeshInstance3D.new()
+        var rock_mesh := SphereMesh.new()
+        rock_mesh.radius = rng.randf_range(0.28, 0.82)
+        rock_mesh.height = rock_mesh.radius * 0.75
+        rock.mesh = rock_mesh
+        rock.scale = Vector3(rng.randf_range(1.0, 1.8), 0.7, rng.randf_range(0.8, 1.4))
+        var side := -1.0 if i % 2 == 0 else 1.0
+        rock.position = Vector3(rng.randf_range(-32.0, 32.0), 0.16, -22.0 + side * rng.randf_range(5.0, 7.0))
+        rock.material_override = _material(Color(0.36, 0.38, 0.35))
+        add_child(rock)
+
+    # Animais de cenário com silhuetas distintas; comportamento de caça será uma etapa própria.
+    for i in range(5):
+        var animal := Node3D.new()
+        animal.name = "Animal_Selvagem_%d" % i
+        animal.position = Vector3(rng.randf_range(-28.0, 28.0), 0.0, rng.randf_range(-8.0, 32.0))
+        var coat := _material(Color(0.42, 0.25, 0.13) if i % 2 == 0 else Color(0.72, 0.68, 0.56))
+        var torso := MeshInstance3D.new()
+        var torso_mesh := CapsuleMesh.new()
+        torso_mesh.radius = 0.48
+        torso_mesh.height = 1.65
+        torso.mesh = torso_mesh
+        torso.rotation.z = PI / 2.0
+        torso.position.y = 0.95
+        torso.material_override = coat
+        animal.add_child(torso)
+
+        var head := MeshInstance3D.new()
+        var head_mesh := SphereMesh.new()
+        head_mesh.radius = 0.34
+        head_mesh.height = 0.58
+        head.mesh = head_mesh
+        head.position = Vector3(0.72, 1.42, -0.05)
+        head.material_override = coat
+        animal.add_child(head)
+
+        for leg_x in [-0.42, 0.42]:
+            for leg_z in [-0.28, 0.28]:
+                var leg := MeshInstance3D.new()
+                var leg_mesh := CylinderMesh.new()
+                leg_mesh.top_radius = 0.075
+                leg_mesh.bottom_radius = 0.095
+                leg_mesh.height = 0.72
+                leg.mesh = leg_mesh
+                leg.position = Vector3(leg_x, 0.38, leg_z)
+                leg.material_override = coat
+                animal.add_child(leg)
+        add_child(animal)
+
+    # Pequeno lago conectado visualmente ao curso principal.
+    var pool := MeshInstance3D.new()
+    var pool_mesh := CylinderMesh.new()
+    pool_mesh.top_radius = 5.2
+    pool_mesh.bottom_radius = 5.2
+    pool_mesh.height = 0.08
+    pool.mesh = pool_mesh
+    pool.position = Vector3(27.0, 0.08, -22.0)
+    pool.material_override = water_material
+    add_child(pool)
 
 func _spawn_player() -> void:
     player = CharacterBody3D.new()
@@ -1063,6 +1156,7 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 - O teste multiplayer atual funciona em rede local (mesmo Wi-Fi); jogar pela internet exige encaminhamento da porta UDP 2456 ou servidor/relay público.
 - Nos jogos de corrida, veículo dirigível com aceleração, marcha à ré, direção, colisão e controles touch.
 - Objetivos distribuídos pelo mapa para incentivar exploração.
+- No gênero sobrevivência: primeiro passe visual com rio, lago, margens rochosas e modelos de animais selvagens. Animais ainda não têm IA de fuga/caça nesta versão.
 - Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
 - Cenário baseado no pedido: {data.description}
 
@@ -1083,7 +1177,7 @@ Este pacote contém o projeto-fonte. A compilação Android no servidor NEXORA a
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
             "design": design, "files": list(files) + ["preview.html"], "preview_url": f"/games/preview/{slug}", "download_url": f"/games/download/{slug}",
-            "limitations": ["Modelos 3D profissionais e animações complexas não estão incluídos", "Multiplayer e física veicular avançada ainda precisam ser implementados"],
+            "limitations": ["Modelos 3D de produção, animações avançadas e comportamento de fauna ainda precisam ser desenvolvidos", "Sistemas completos de caça, pesca, agricultura, fome, sede, fogueira, fabricação de combustível e multiplayer online ainda precisam ser implementados"],
             "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
 
