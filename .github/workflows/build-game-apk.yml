@@ -95,7 +95,7 @@ jobs:
             echo "sdkmanager não encontrado no Android SDK."
             exit 1
           fi
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
       - name: Validar caminho e projeto
         shell: bash
