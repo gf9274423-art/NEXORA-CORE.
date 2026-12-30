@@ -1070,8 +1070,20 @@ func _update_survival(delta: float) -> void:
     survival_tick += delta
     if survival_tick >= 8.0:
         survival_tick = 0.0
-        hunger = max(0.0, hunger - 1.0)
-        thirst = max(0.0, thirst - 1.5)
+        var region_x := player.global_position.x if is_instance_valid(player) else 0.0
+        if region_x > 14.0:
+            hunger = max(0.0, hunger - 1.0)
+            thirst = max(0.0, thirst - 2.8)
+            if is_instance_valid(win_label):
+                win_label.text = "Calor do deserto: procure água e sombra."
+        elif region_x < -14.0:
+            hunger = max(0.0, hunger - 1.8)
+            thirst = max(0.0, thirst - 1.2)
+            if is_instance_valid(win_label):
+                win_label.text = "Frio intenso: mantenha comida e procure abrigo."
+        else:
+            hunger = max(0.0, hunger - 1.0)
+            thirst = max(0.0, thirst - 1.5)
         _refresh_survival_hud()
     if hunger <= 0.0 or thirst <= 0.0:
         survival_damage_tick += delta
