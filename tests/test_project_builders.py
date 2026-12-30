@@ -253,3 +253,25 @@ def test_survival_game_has_fishing_campfire_and_cooking_loop(tmp_path, monkeypat
     assert 'campfire.name = "Fogueira"' in script
     assert "func _fish()" in script and "func _cook_fish()" in script
     assert any("Pesca funcional" in feature for feature in result["design"]["implemented_features"])
+
+
+def test_survival_game_includes_crafting_building_and_civilization_systems(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Civilização Survival",
+        description="Construa uma civilização com aldeias, ferramentas, paredes e telhados",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "func _build_settlement()" in script
+    assert "Morador_%d" in script
+    assert "func _craft_table()" in script
+    assert "func _craft_axe()" in script
+    assert "func _craft_pickaxe()" in script
+    assert "func _build_wall()" in script
+    assert "func _build_roof()" in script
+    assert "func _advance_civilization()" in script
+    assert 'inventory.call("get_count", "Machado") > 0' in script
+    assert 'inventory.call("get_count", "Picareta") > 0' in script
+    assert any("Sistema de construção" in feature for feature in result["design"]["implemented_features"])
