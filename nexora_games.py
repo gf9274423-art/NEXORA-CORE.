@@ -664,6 +664,7 @@ func _build_inventory_ui() -> void:
         item_button.text = "—"
         item_button.disabled = true
         inventory_grid.add_child(item_button)
+        item_button.pressed.connect(_on_inventory_slot_pressed.bind(i))
         inventory_slots.append(item_button)
     inventory_label = Label.new()
     inventory_label.text = "Toque em uma peça de armadura para equipá-la."
@@ -692,23 +693,25 @@ func _refresh_inventory_ui() -> void:
             var item_name := str(names[i])
             slot_button.text = item_name.left(3) + "\\n" + str(items[item_name])
             slot_button.tooltip_text = item_name
+            slot_button.set_meta("item_name", item_name)
             slot_button.disabled = false
-            for child in slot_button.get_children():
-                child.queue_free()
-            slot_button.pressed.disconnect_all()
-            slot_button.pressed.connect(_on_inventory_item_pressed.bind(item_name))
         else:
             slot_button.text = "—"
             slot_button.tooltip_text = "Espaço vazio"
+            slot_button.set_meta("item_name", "")
             slot_button.disabled = true
-            slot_button.pressed.disconnect_all()
     var equipment: Dictionary = data.get("equipment", {})
     for slot in armor_slot_buttons.keys():
         var equipped := str(equipment.get(slot, ""))
         var button: Button = armor_slot_buttons[slot]
         button.text = str(slot) + ": " + (equipped if not equipped.is_empty() else "vazio")
 
-func _on_inventory_item_pressed(item_name: String) -> void:
+func _on_inventory_slot_pressed(slot_index: int) -> void:
+    if slot_index < 0 or slot_index >= inventory_slots.size():
+        return
+    var item_name := str(inventory_slots[slot_index].get_meta("item_name", ""))
+    if item_name.is_empty():
+        return
     if inventory.call("equip_item", item_name):
         inventory_label.text = item_name + " equipado!"
         _refresh_inventory_ui()
