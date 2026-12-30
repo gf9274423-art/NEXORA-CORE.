@@ -265,6 +265,10 @@ var inventory_panel: PanelContainer
 var inventory_label: Label
 var lobby_layer: CanvasLayer
 var multiplayer_panel: PanelContainer
+var farm_plots: Array = []
+var seed_button: Button
+var plant_button: Button
+var harvest_button: Button
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -290,6 +294,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
     if survival_enabled:
         _update_survival(delta)
+        _update_farms(delta)
     if room_code.is_empty() or network_player_id.is_empty() or not is_instance_valid(player):
         return
     network_sync_timer += delta
@@ -994,6 +999,83 @@ func _refresh_survival_hud() -> void:
     if is_instance_valid(cook_button) and is_instance_valid(player):
         cook_button.disabled = player.global_position.distance_to(Vector3(5.0, 0.0, 10.0)) > 6.0
 
+func _make_seeds() -> void:
+    if inventory.call("get_count", "Frutas") <= 0:
+        win_label.text = "Colete frutas para preparar sementes."
+        return
+    inventory.call("add_item", "Frutas", -1)
+    inventory.call("add_item", "Sementes", 2)
+    _refresh_inventory_ui()
+    win_label.text = "Você preparou 2 sementes para plantar."
+
+func _plant_crop() -> void:
+    if inventory.call("get_count", "Sementes") <= 0:
+        win_label.text = "Prepare sementes usando frutas primeiro."
+        return
+    if farm_plots.size() >= 8:
+        win_label.text = "Limite de 8 canteiros. Colha uma plantação primeiro."
+        return
+    inventory.call("add_item", "Sementes", -1)
+    var plot := Node3D.new()
+    plot.name = "Canteiro"
+    var soil := MeshInstance3D.new()
+    var soil_mesh := BoxMesh.new()
+    soil_mesh.size = Vector3(2.2, 0.18, 2.2)
+    soil.mesh = soil_mesh
+    soil.position.y = 0.09
+    soil.material_override = _material(Color(0.25, 0.16, 0.09))
+    plot.add_child(soil)
+    var crop := MeshInstance3D.new()
+    var crop_mesh := SphereMesh.new()
+    crop_mesh.radius = 0.22
+    crop_mesh.height = 0.5
+    crop.mesh = crop_mesh
+    crop.position.y = 0.42
+    crop.material_override = _material(Color(0.25, 0.55, 0.18))
+    plot.add_child(crop)
+    plot.global_position = player.global_position + -player.global_transform.basis.z * 3.0
+    plot.global_position.y = 0.0
+    add_child(plot)
+    farm_plots.append({"root": plot, "crop": crop, "timer": 0.0, "grown": false})
+    _refresh_inventory_ui()
+    win_label.text = "Semente plantada! A plantação cresce com o tempo."
+
+func _update_farms(delta: float) -> void:
+    for plot_data in farm_plots:
+        if bool(plot_data.get("grown", false)):
+            continue
+        plot_data["timer"] = float(plot_data.get("timer", 0.0)) + delta
+        var crop: MeshInstance3D = plot_data.get("crop")
+        if is_instance_valid(crop):
+            var progress: float = clamp(float(plot_data["timer"]) / 30.0, 0.0, 1.0)
+            crop.scale = Vector3.ONE * (0.35 + progress * 1.4)
+            crop.position.y = 0.25 + progress * 0.75
+            if progress >= 1.0:
+                plot_data["grown"] = true
+                crop.material_override = _material(Color(0.72, 0.68, 0.20))
+
+func _harvest_crop() -> void:
+    var harvested := 0
+    for i in range(farm_plots.size() - 1, -1, -1):
+        var plot_data: Dictionary = farm_plots[i]
+        var root: Node3D = plot_data.get("root")
+        if not is_instance_valid(root) or player.global_position.distance_to(root.global_position) > 6.0:
+            continue
+        if not bool(plot_data.get("grown", false)):
+            win_label.text = "A plantação ainda está crescendo. Aguarde 30 segundos."
+            continue
+        root.queue_free()
+        farm_plots.remove_at(i)
+        harvested += 1
+    if harvested > 0:
+        inventory.call("add_item", "Frutas", harvested * 3)
+        hunger = min(100.0, hunger + harvested * 8.0)
+        _refresh_inventory_ui()
+        _refresh_survival_hud()
+        win_label.text = "Colheita concluída: %d frutas recebidas." % (harvested * 3)
+    elif win_label.text == "":
+        win_label.text = "Chegue perto de um canteiro pronto para colher."
+
 func _eat_food() -> void:
     if inventory.call("get_count", "Frutas") <= 0:
         win_label.text = "Colete frutas para comer."
@@ -1258,10 +1340,16 @@ func _build_hud() -> void:
     layer.add_child(pause_button)
     var panel := PanelContainer.new()
     panel.position = Vector2(18, 18)
-    panel.custom_minimum_size = Vector2(300, 82)
+    panel.custom_minimum_size = Vector2(300, 260)
+    panel.custom_maximum_size = Vector2(340, 420)
     layer.add_child(panel)
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(280, 240)
+    scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+    panel.add_child(scroll)
     var column := VBoxContainer.new()
-    panel.add_child(column)
+    column.custom_minimum_size.x = 280
+    scroll.add_child(column)
     var title := Label.new()
     title.text = str(design.get("title", "NEXORA GAME"))
     title.add_theme_font_size_override("font_size", 22)
@@ -1292,6 +1380,18 @@ func _build_hud() -> void:
         cook_button.text = "ASSAR PEIXE NA FOGUEIRA"
         cook_button.pressed.connect(_cook_fish)
         column.add_child(cook_button)
+        seed_button = Button.new()
+        seed_button.text = "PREPARAR SEMENTES"
+        seed_button.pressed.connect(_make_seeds)
+        column.add_child(seed_button)
+        plant_button = Button.new()
+        plant_button.text = "PLANTAR HORTA"
+        plant_button.pressed.connect(_plant_crop)
+        column.add_child(plant_button)
+        harvest_button = Button.new()
+        harvest_button.text = "COLHER PLANTAÇÕES"
+        harvest_button.pressed.connect(_harvest_crop)
+        column.add_child(harvest_button)
         craft_table_button = Button.new()
         craft_table_button.text = "CRIAR MESA DE TRABALHO"
         craft_table_button.pressed.connect(_craft_table)
@@ -1950,7 +2050,7 @@ Este ZIP contém o projeto-fonte Godot. O APK Android é gerado separadamente pe
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
             "design": design, "files": list(files) + ["preview.html"], "preview_url": f"/games/preview/{slug}", "download_url": f"/games/download/{slug}",
-            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução e animações esqueléticas avançadas ainda precisam ser desenvolvidos", "IA atual dos animais é simples: caminhada e fuga; ainda faltam comportamentos complexos de grupo, alimentação e ciclo dia/noite", "Multiplayer online é experimental e ainda precisa de teste real em dois celulares e validação de reconexão/latência", "Agricultura, criação de animais, caça interativa, veículos de sobrevivência e produção de combustível ainda precisam ser implementados"],
+            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução e animações esqueléticas avançadas ainda precisam ser desenvolvidos", "IA atual dos animais é simples: caminhada e fuga; ainda faltam comportamentos complexos de grupo, alimentação e ciclo dia/noite", "Multiplayer online é experimental e ainda precisa de teste real em dois celulares e validação de reconexão/latência", "Criação de animais, caça interativa, veículos de sobrevivência e produção de combustível ainda precisam ser implementados"],
             "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
 
