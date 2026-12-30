@@ -292,6 +292,55 @@ func _build_world() -> void:
         block.position = Vector3(rng.randf_range(-size * 0.42, size * 0.42), sy / 2.0, rng.randf_range(-size * 0.42, size * 0.42))
         add_child(block)
 
+    # Cenário com elementos reconhecíveis por bioma, além dos obstáculos básicos.
+    var scenery_count := int(clamp(size * 0.42, 24, 60))
+    for i in range(scenery_count):
+        var px := rng.randf_range(-size * 0.46, size * 0.46)
+        var pz := rng.randf_range(-size * 0.46, size * 0.46)
+        if Vector2(px, pz).length() < 12.0:
+            continue
+        var prop := Node3D.new()
+        prop.position = Vector3(px, 0, pz)
+        if str(design.get("environment", "nature")) == "nature":
+            var trunk := MeshInstance3D.new()
+            var trunk_mesh := CylinderMesh.new()
+            trunk_mesh.top_radius = 0.22
+            trunk_mesh.bottom_radius = 0.34
+            trunk_mesh.height = rng.randf_range(2.2, 3.8)
+            trunk.mesh = trunk_mesh
+            trunk.position.y = trunk_mesh.height * 0.5
+            trunk.material_override = _material(Color(0.28, 0.19, 0.12))
+            prop.add_child(trunk)
+            var crown := MeshInstance3D.new()
+            var crown_mesh := SphereMesh.new()
+            crown_mesh.radius = rng.randf_range(1.0, 1.7)
+            crown_mesh.height = crown_mesh.radius * 1.8
+            crown.mesh = crown_mesh
+            crown.position.y = trunk_mesh.height + crown_mesh.radius * 0.45
+            crown.material_override = _material(Color(0.12, rng.randf_range(0.28, 0.43), 0.16))
+            prop.add_child(crown)
+        elif str(design.get("environment", "nature")) == "city":
+            var building := MeshInstance3D.new()
+            var building_mesh := BoxMesh.new()
+            var bw := rng.randf_range(2.0, 4.5)
+            var bh := rng.randf_range(4.0, 11.0)
+            building_mesh.size = Vector3(bw, bh, bw)
+            building.mesh = building_mesh
+            building.position.y = bh * 0.5
+            building.material_override = _material(Color(0.34, 0.37, 0.42))
+            prop.add_child(building)
+        else:
+            var rock := MeshInstance3D.new()
+            var rock_mesh := SphereMesh.new()
+            rock_mesh.radius = rng.randf_range(0.8, 1.8)
+            rock_mesh.height = rock_mesh.radius * 1.1
+            rock.mesh = rock_mesh
+            rock.scale = Vector3(1.4, 0.75, 1.0)
+            rock.position.y = rock_mesh.radius * 0.35
+            rock.material_override = _material(Color(0.43, 0.39, 0.33))
+            prop.add_child(rock)
+        add_child(prop)
+
     for i in range(int(design.get("goal_count", 5))):
         var pickup := Area3D.new()
         pickup.name = "Goal_%d" % i
@@ -394,6 +443,8 @@ var look_sensitivity := 0.006
 var camera_pivot: Node3D
 var camera: Camera3D
 var touch_move := Vector2.ZERO
+var touch_origin := Vector2.ZERO
+var touch_active := false
 var look_delta := Vector2.ZERO
 
 func _ready() -> void:
@@ -426,13 +477,20 @@ func _ready() -> void:
     camera.current = true
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventScreenTouch and not event.pressed:
-        touch_move = Vector2.ZERO
+    var split := get_viewport().get_visible_rect().size.x * 0.45
+    if event is InputEventScreenTouch:
+        if event.pressed and event.position.x <= split:
+            touch_origin = event.position
+            touch_active = true
+            touch_move = Vector2.ZERO
+        elif not event.pressed:
+            touch_active = false
+            touch_move = Vector2.ZERO
     elif event is InputEventScreenDrag:
-        if event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
+        if event.position.x > split:
             look_delta += event.relative
-        else:
-            touch_move = (event.relative / 18.0).limit_length(1.0)
+        elif touch_active:
+            touch_move = ((event.position - touch_origin) / 64.0).limit_length(1.0)
 
 func _physics_process(delta: float) -> void:
     var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -504,7 +562,8 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 
 - Mundo 3D com iluminação, céu, sombras e cenário procedural.
 - Personagem 3D com colisão, gravidade, movimento e câmera em terceira pessoa.
-- Controles de toque para celular e teclado para testes.
+- Controles de toque com área esquerda de movimento contínuo e área direita para câmera.
+- Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
 - Cenário baseado no pedido: {data.description}
 
 ## Abrir
