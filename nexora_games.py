@@ -199,9 +199,9 @@ window/size/viewport_height=720
 window/handheld/orientation=1
 
 [rendering]
-renderer/rendering_method="mobile"
-renderer/rendering_method.mobile="mobile"
-textures/vram_compression/import_etc2_astc=true
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=false
 environment/defaults/default_clear_color=Color(0.035, 0.045, 0.07, 1)
 '''
 
