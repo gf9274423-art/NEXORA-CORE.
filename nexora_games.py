@@ -1314,7 +1314,7 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 Use Godot 4.3 ou superior e importe esta pasta pelo arquivo project.godot.
 
 ## APK Android
-Este pacote contém o projeto-fonte. A compilação Android no servidor NEXORA ainda precisa ser conectada e testada; portanto, este ZIP não é um APK.
+Este ZIP contém o projeto-fonte Godot. O APK Android é gerado separadamente pelo fluxo de compilação Android da NEXORA e publicado junto dos artefatos da versão.
 """,
     }
     for name, content in files.items():
