@@ -25,6 +25,7 @@ except ImportError:
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = Path(os.getenv("NEXORA_DB_PATH", str(APP_DIR / "nexora.db")))
 DB_LOCK = Lock()
+MAX_MULTIPLAYER_PLAYERS = 2
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
@@ -161,7 +162,10 @@ init_multiplayer_db()
 
 
 def _clean_multiplayer_rooms(db, now):
-    db.execute("DELETE FROM multiplayer_rooms WHERE updated_at < ?", (now - 180,))
+    expired = db.execute("SELECT code FROM multiplayer_rooms WHERE updated_at < ?", (now - 180,)).fetchall()
+    for room in expired:
+        db.execute("DELETE FROM multiplayer_players WHERE room_code = ?", (room["code"],))
+        db.execute("DELETE FROM multiplayer_rooms WHERE code = ?", (room["code"],))
 
 
 @app.post("/multiplayer/rooms")
@@ -193,8 +197,8 @@ def multiplayer_join_room(code: str):
                 "SELECT COUNT(*) AS total FROM multiplayer_players WHERE room_code = ? AND updated_at >= ?",
                 (code, now - 15)
             ).fetchone()["total"]
-            if count >= 2:
-                raise HTTPException(status_code=409, detail="A sala já está cheia.")
+            if count >= MAX_MULTIPLAYER_PLAYERS:
+                raise HTTPException(status_code=409, detail=f"A sala já está cheia. Limite: {MAX_MULTIPLAYER_PLAYERS} jogadores.")
             player_id = secrets.token_urlsafe(18)
             db.execute(
                 "INSERT INTO multiplayer_players(player_id, room_code, updated_at) VALUES (?, ?, ?)",
