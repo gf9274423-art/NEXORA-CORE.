@@ -145,7 +145,8 @@ def make_design(data):
             "Inventário funcional para itens coletados",
             "Gerenciador de missões com progresso e conclusão",
             "Salvamento local de inventário e progresso da sessão",
-            "Inimigos perseguidores básicos em aventura, RPG, terror e sobrevivência"
+            "Inimigos perseguidores básicos em aventura, RPG, terror e sobrevivência",
+            "Veículo dirigível com aceleração, ré, direção, colisão e controles touch para corrida"
         ],
         "planned_features": profile["gameplay_systems"],
     }
@@ -204,6 +205,7 @@ script = ExtResource("1")
 MAIN_SCRIPT = r'''extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const VEHICLE_SCRIPT = preload("res://scripts/vehicle.gd")
 const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
 const INVENTORY_SCRIPT = preload("res://scripts/inventory.gd")
 const QUEST_SCRIPT = preload("res://scripts/quest_manager.gd")
@@ -418,8 +420,11 @@ func _build_world() -> void:
 func _spawn_player() -> void:
     player = CharacterBody3D.new()
     player.name = "Player"
-    player.set_script(PLAYER_SCRIPT)
-    player.set("move_speed", float(design.get("player_speed", 7.0)))
+    if str(design.get("genre", "")) == "corrida":
+        player.set_script(VEHICLE_SCRIPT)
+    else:
+        player.set_script(PLAYER_SCRIPT)
+        player.set("move_speed", float(design.get("player_speed", 7.0)))
     player.position = Vector3(0, 2, 12)
     add_child(player)
 
@@ -647,6 +652,134 @@ func _physics_process(delta: float) -> void:
 '''
 
 
+VEHICLE_SCRIPT = r'''extends CharacterBody3D
+
+@export var acceleration := 22.0
+@export var max_speed := 24.0
+@export var reverse_speed := 8.0
+@export var steering_speed := 1.7
+var gravity := 20.0
+var throttle := 0.0
+var steering := 0.0
+var current_speed := 0.0
+var wheels: Array[MeshInstance3D] = []
+
+func _ready() -> void:
+    var collider := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(1.9, 1.0, 3.8)
+    collider.shape = shape
+    collider.position.y = 0.65
+    add_child(collider)
+
+    var chassis := MeshInstance3D.new()
+    var chassis_mesh := BoxMesh.new()
+    chassis_mesh.size = Vector3(1.9, 0.65, 3.8)
+    chassis.mesh = chassis_mesh
+    chassis.position.y = 0.7
+    var paint := StandardMaterial3D.new()
+    paint.albedo_color = Color(0.78, 0.12, 0.09)
+    paint.metallic = 0.55
+    paint.roughness = 0.3
+    chassis.material_override = paint
+    add_child(chassis)
+
+    var cabin := MeshInstance3D.new()
+    var cabin_mesh := BoxMesh.new()
+    cabin_mesh.size = Vector3(1.35, 0.72, 1.65)
+    cabin.mesh = cabin_mesh
+    cabin.position = Vector3(0, 1.25, -0.25)
+    cabin.material_override = paint
+    add_child(cabin)
+
+    for x in [-0.98, 0.98]:
+        for z in [-1.25, 1.25]:
+            var wheel := MeshInstance3D.new()
+            var wheel_mesh := CylinderMesh.new()
+            wheel_mesh.top_radius = 0.42
+            wheel_mesh.bottom_radius = 0.42
+            wheel_mesh.height = 0.28
+            wheel.mesh = wheel_mesh
+            wheel.rotation.z = PI / 2.0
+            wheel.position = Vector3(x, 0.43, z)
+            var rubber := StandardMaterial3D.new()
+            rubber.albedo_color = Color(0.035, 0.035, 0.04)
+            wheel.material_override = rubber
+            add_child(wheel)
+            wheels.append(wheel)
+
+    var camera := Camera3D.new()
+    camera.position = Vector3(0, 4.5, 8.5)
+    add_child(camera)
+    camera.look_at(Vector3(0, 0.8, 0), Vector3.UP)
+    camera.current = true
+    _build_vehicle_controls()
+
+func _build_vehicle_controls() -> void:
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    var controls := HBoxContainer.new()
+    controls.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    controls.position = Vector2(-300, -105)
+    controls.add_theme_constant_override("separation", 10)
+    layer.add_child(controls)
+    _add_hold_button(controls, "◀", "steer_left")
+    _add_hold_button(controls, "▶", "steer_right")
+    _add_hold_button(controls, "FREIO", "brake")
+    _add_hold_button(controls, "ACELERAR", "gas")
+
+func _add_hold_button(parent: Control, caption: String, action: String) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(72, 66)
+    button.add_theme_font_size_override("font_size", 15)
+    parent.add_child(button)
+    button.button_down.connect(func(): _set_control(action, true))
+    button.button_up.connect(func(): _set_control(action, false))
+
+func _set_control(action: String, active: bool) -> void:
+    match action:
+        "gas": throttle = 1.0 if active else 0.0
+        "brake": throttle = -1.0 if active else 0.0
+        "steer_left": steering = -1.0 if active else 0.0
+        "steer_right": steering = 1.0 if active else 0.0
+
+func _physics_process(delta: float) -> void:
+    var keyboard_throttle := Input.get_axis("ui_down", "ui_up")
+    var keyboard_steer := Input.get_axis("ui_left", "ui_right")
+    if abs(keyboard_throttle) > 0.05:
+        throttle = keyboard_throttle
+    elif not Input.is_action_pressed("ui_up") and not Input.is_action_pressed("ui_down"):
+        if not _touch_button_active():
+            throttle = 0.0
+    if abs(keyboard_steer) > 0.05:
+        steering = keyboard_steer
+    elif not Input.is_action_pressed("ui_left") and not Input.is_action_pressed("ui_right"):
+        if not _touch_steering_active():
+            steering = 0.0
+
+    var limit := max_speed if throttle >= 0.0 else reverse_speed
+    current_speed = move_toward(current_speed, throttle * limit, acceleration * delta)
+    var steer_factor := clamp(abs(current_speed) / 5.0, 0.0, 1.0)
+    rotation.y -= steering * steering_speed * steer_factor * delta * sign(current_speed if abs(current_speed) > 0.1 else 1.0)
+    var forward := -global_basis.z
+    velocity.x = forward.x * current_speed
+    velocity.z = forward.z * current_speed
+    if not is_on_floor():
+        velocity.y -= gravity * delta
+    else:
+        velocity.y = -0.5
+    move_and_slide()
+    for wheel in wheels:
+        wheel.rotate_x(current_speed * delta / 0.42)
+
+func _touch_button_active() -> bool:
+    return throttle != 0.0
+
+func _touch_steering_active() -> bool:
+    return steering != 0.0
+'''
+
 INVENTORY_SCRIPT = r'''extends Node
 
 var items: Dictionary = {}
@@ -792,6 +925,7 @@ def create_game(data: GameRequest):
         "Main.tscn": MAIN_SCENE,
         "scripts/main.gd": MAIN_SCRIPT,
         "scripts/player.gd": PLAYER_SCRIPT,
+        "scripts/vehicle.gd": VEHICLE_SCRIPT,
         "scripts/enemy.gd": ENEMY_SCRIPT,
         "scripts/inventory.gd": INVENTORY_SCRIPT,
         "scripts/quest_manager.gd": QUEST_SCRIPT,
@@ -807,6 +941,7 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 - Botão de salto na tela, além do joystick e controle de câmera por toque.
 - Inventário funcional, gerenciador de missão e salvamento local da sessão.
 - Inimigos perseguidores básicos em gêneros de aventura, RPG, terror e sobrevivência.
+- Nos jogos de corrida, veículo dirigível com aceleração, marcha à ré, direção, colisão e controles touch.
 - Objetivos distribuídos pelo mapa para incentivar exploração.
 - Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
 - Cenário baseado no pedido: {data.description}
