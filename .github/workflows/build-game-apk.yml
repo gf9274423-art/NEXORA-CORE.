@@ -44,9 +44,9 @@ jobs:
           python3 - <<'PY'
           from nexora_games import GameRequest, create_game
           result = create_game(GameRequest(
-              title="NEXORA CI Generated Game",
-              genre="aventura",
-              description="Projeto de aventura 3D gerado automaticamente para validar a exportação Android."
+              title="NEXORA Survival Realista",
+              genre="sobrevivência",
+              description="Jogo de sobrevivência 3D para celular em uma ilha natural com floresta densa, rios, lago, margens rochosas e fauna. Inclua coleta de recursos, fome, sede e exploração; priorize cenário natural detalhado e desempenho mobile."
           ))
           print("Projeto gerado:", result["game"])
           print("Arquivos:", ", ".join(result["files"]))
@@ -85,7 +85,7 @@ jobs:
           PROJECT_PATH_INPUT: ${{ inputs.project_path }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            PROJECT_PATH="nexora_projects/games/nexora_ci_generated_game"
+            PROJECT_PATH="nexora_projects/games/nexora_survival_realista"
           else
             PROJECT_PATH="$PROJECT_PATH_INPUT"
           fi
@@ -107,10 +107,26 @@ jobs:
           cd "$PROJECT_PATH"
           godot --headless --path . --export-debug "Android" "build/nexora-debug.apk"
           test -s build/nexora-debug.apk
-      - name: Publicar APK
+      - name: Empacotar projeto-fonte do jogo
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          project = Path("nexora_projects/games/nexora_survival_realista")
+          archive = Path("nexora_projects/games/nexora_survival_realista-source.zip")
+          with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+              for item in project.rglob("*"):
+                  if item.is_file():
+                      bundle.write(item, item.relative_to(project))
+          print("Projeto-fonte empacotado:", archive)
+          PY
+      - name: Publicar APK e projeto-fonte
         uses: actions/upload-artifact@v4
         with:
-          name: nexora-android-apk
-          path: nexora_projects/games/*/build/nexora-debug.apk
+          name: nexora-survival-realista
+          path: |
+            nexora_projects/games/nexora_survival_realista/build/nexora-debug.apk
+            nexora_projects/games/nexora_survival_realista-source.zip
           if-no-files-found: error
           retention-days: 14
