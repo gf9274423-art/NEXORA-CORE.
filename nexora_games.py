@@ -265,6 +265,7 @@ var inventory_panel: PanelContainer
 var inventory_label: Label
 var lobby_layer: CanvasLayer
 var multiplayer_panel: PanelContainer
+var multiplayer_shade: ColorRect
 var farm_plots: Array = []
 var seed_button: Button
 var plant_button: Button
@@ -326,28 +327,28 @@ func _build_network_panel() -> void:
     var layer := CanvasLayer.new()
     layer.layer = 30
     layer.process_mode = Node.PROCESS_MODE_ALWAYS
-    layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(layer)
+    multiplayer_shade = ColorRect.new()
+    multiplayer_shade.color = Color(0.015, 0.025, 0.035, 0.82)
+    multiplayer_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    multiplayer_shade.visible = false
+    layer.add_child(multiplayer_shade)
     var center := CenterContainer.new()
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.add_child(center)
     var panel := PanelContainer.new()
     multiplayer_panel = panel
-    panel.custom_minimum_size = Vector2(460, 0)
+    panel.custom_minimum_size = Vector2(420, 0)
     panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     center.add_child(panel)
     panel.visible = false
-    var shade := ColorRect.new()
-    shade.color = Color(0.015, 0.025, 0.035, 0.82)
-    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    layer.add_child(shade)
     var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 12)
+    column.add_theme_constant_override("separation", 5)
     panel.add_child(column)
     var heading := Label.new()
     heading.text = "SALA MULTIPLAYER"
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    heading.add_theme_font_size_override("font_size", 25)
+    heading.add_theme_font_size_override("font_size", 22)
     column.add_child(heading)
     var subheading := Label.new()
     subheading.text = "Jogue online com seu amigo • até 2 jogadores"
@@ -361,7 +362,7 @@ func _build_network_panel() -> void:
     column.add_child(address_input)
     var join_button := Button.new()
     join_button.text = "ENTRAR NA SALA"
-    join_button.custom_minimum_size.y = 48
+    join_button.custom_minimum_size.y = 38
     join_button.pressed.connect(_join_online_room)
     column.add_child(join_button)
     network_status = Label.new()
@@ -373,20 +374,21 @@ func _build_network_panel() -> void:
     room_code_display.text = "SEU CÓDIGO VAI APARECER AQUI"
     room_code_display.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     room_code_display.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    room_code_display.add_theme_font_size_override("font_size", 28)
-    room_code_display.custom_minimum_size.y = 76
+    room_code_display.add_theme_font_size_override("font_size", 23)
+    room_code_display.custom_minimum_size.y = 52
     column.add_child(room_code_display)
     multiplayer_start_button = Button.new()
     multiplayer_start_button.text = "INICIAR PARTIDA"
     multiplayer_start_button.disabled = true
-    multiplayer_start_button.custom_minimum_size.y = 50
+    multiplayer_start_button.custom_minimum_size.y = 38
     multiplayer_start_button.pressed.connect(_start_multiplayer_game)
     column.add_child(multiplayer_start_button)
     var back_button := Button.new()
     back_button.text = "VOLTAR AO LOBBY"
-    back_button.custom_minimum_size.y = 44
+    back_button.custom_minimum_size.y = 34
     back_button.pressed.connect(func():
         multiplayer_panel.hide()
+        multiplayer_shade.hide()
         lobby_layer.show()
     )
     column.add_child(back_button)
@@ -528,6 +530,7 @@ func _build_lobby() -> void:
     solo.custom_minimum_size.y = 54
     solo.pressed.connect(func():
         multiplayer_panel.hide()
+        multiplayer_shade.hide()
         lobby_layer.hide()
     )
     modes_page.add_child(solo)
@@ -536,6 +539,7 @@ func _build_lobby() -> void:
     create_room.custom_minimum_size.y = 54
     create_room.pressed.connect(func():
         lobby_layer.show()
+        multiplayer_shade.show()
         multiplayer_panel.show()
         network_status.text = "Conectando ao servidor e criando sua sala..."
         room_code_display.text = "SEU CÓDIGO VAI APARECER AQUI"
@@ -548,6 +552,7 @@ func _build_lobby() -> void:
     join_room.custom_minimum_size.y = 54
     join_room.pressed.connect(func():
         lobby_layer.show()
+        multiplayer_shade.show()
         multiplayer_panel.show()
         network_status.text = "Digite o código de 6 caracteres para entrar na sala."
         room_code_display.text = "AGUARDANDO CÓDIGO DA SALA"
