@@ -104,6 +104,16 @@ def test_rpg_enemy_combat_and_player_health_are_connected(tmp_path, monkeypatch)
     assert "FIM DE JOGO" in main_script
 
 
+def test_generated_game_has_pause_control(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Pausa", description="Explore o cenário e complete o objetivo", genre="aventura"))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert 'pause_button.text = "PAUSAR"' in script
+    assert "get_tree().paused = not get_tree().paused" in script
+
+
 def test_anime_site_has_search_filters_details_and_saved_list(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
     result = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
