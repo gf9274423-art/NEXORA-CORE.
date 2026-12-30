@@ -468,11 +468,17 @@ func _build_world() -> void:
     for i in range(count):
         var block := StaticBody3D.new()
         var block_mesh := MeshInstance3D.new()
-        var box := BoxMesh.new()
         var sx := rng.randf_range(1.5, 4.0)
         var sy := rng.randf_range(1.5, 5.0)
+        var box := BoxMesh.new()
         box.size = Vector3(sx, sy, sx)
-        block_mesh.mesh = box
+        if str(design.get("environment", "nature")) == "nature":
+            var natural_mesh := SphereMesh.new()
+            natural_mesh.radius = sx * 0.5
+            natural_mesh.height = sy
+            block_mesh.mesh = natural_mesh
+        else:
+            block_mesh.mesh = box
         var tint := Color(0.22, 0.34, 0.20)
         if design.get("environment") == "desert":
             tint = Color(0.52, 0.37, 0.22)
@@ -483,11 +489,17 @@ func _build_world() -> void:
         block_mesh.material_override = _material(tint)
         block.add_child(block_mesh)
         var collider := CollisionShape3D.new()
-        var box_shape := BoxShape3D.new()
-        box_shape.size = box.size
-        collider.shape = box_shape
+        if str(design.get("environment", "nature")) == "nature":
+            var natural_shape := SphereShape3D.new()
+            natural_shape.radius = max(sx, sy) * 0.5
+            collider.shape = natural_shape
+        else:
+            var box_shape := BoxShape3D.new()
+            box_shape.size = box.size
+            collider.shape = box_shape
         block.add_child(collider)
         block.position = Vector3(rng.randf_range(-size * 0.42, size * 0.42), sy / 2.0, rng.randf_range(-size * 0.42, size * 0.42))
+        block.rotation.y = rng.randf_range(0.0, TAU)
         add_child(block)
 
     # Cenário com elementos reconhecíveis por bioma, além dos obstáculos básicos.
