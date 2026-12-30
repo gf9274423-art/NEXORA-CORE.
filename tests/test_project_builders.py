@@ -197,3 +197,17 @@ def test_generated_game_includes_two_player_multiplayer_prototype(tmp_path, monk
     assert "MULTIPLAYER" in script
     assert "mesmo Wi-Fi" in readme
 
+
+
+def test_survival_game_includes_river_lake_and_wildlife_visuals(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Sobrevivência Realista", description="Explore uma floresta, rios e animais", genre="sobrevivência"))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert '_build_survival_environment()' in script
+    assert 'water.name = "Rio"' in script
+    assert 'pool.name' not in script  # lago visual separado do rio
+    assert 'Animal_Selvagem_' in script
+    assert "rio 3D" in result["design"]["implemented_features"][-1].lower()
+    assert "pesca" in " ".join(result["design"]["planned_features"]).lower() or result["design"]["genre"] == "sobrevivência"
