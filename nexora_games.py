@@ -269,6 +269,8 @@ var farm_plots: Array = []
 var seed_button: Button
 var plant_button: Button
 var harvest_button: Button
+var biome_label: Label
+var biome_refresh := 0.0
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -295,6 +297,10 @@ func _process(delta: float) -> void:
     if survival_enabled:
         _update_survival(delta)
         _update_farms(delta)
+        biome_refresh += delta
+        if biome_refresh >= 0.5:
+            biome_refresh = 0.0
+            _update_biome_hud()
     if room_code.is_empty() or network_player_id.is_empty() or not is_instance_valid(player):
         return
     network_sync_timer += delta
@@ -732,6 +738,9 @@ func _build_world() -> void:
             prop.add_child(rock)
         add_child(prop)
 
+    if str(design.get("genre", "")) == "sobrevivência":
+        _build_survival_biomes(size, rng)
+
     for i in range(int(design.get("goal_count", 5))):
         var pickup := Area3D.new()
         pickup.name = "Goal_%d" % i
@@ -757,6 +766,88 @@ func _build_world() -> void:
         if goal_interaction == "touch":
             pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
         add_child(pickup)
+
+
+func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
+    # Três grandes regiões conectadas: floresta central, inverno ao norte e deserto ao sul.
+    var regions := [
+        {"name": "TUNDRA GELADA", "center": Vector3(-size * 0.29, 0.035, 0.0), "color": Color(0.72, 0.82, 0.88), "kind": "snow"},
+        {"name": "DESERTO DAS DUNAS", "center": Vector3(size * 0.29, 0.035, 0.0), "color": Color(0.72, 0.56, 0.31), "kind": "desert"}
+    ]
+    for region in regions:
+        var ground := MeshInstance3D.new()
+        var patch := PlaneMesh.new()
+        patch.size = Vector2(size * 0.38, size * 0.92)
+        ground.mesh = patch
+        ground.position = region["center"]
+        ground.material_override = _material(region["color"])
+        add_child(ground)
+        var sign := Label3D.new()
+        sign.text = str(region["name"])
+        sign.font_size = 48
+        sign.outline_size = 8
+        sign.position = Vector3(region["center"].x, 2.8, -size * 0.36)
+        sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+        add_child(sign)
+        for i in range(22):
+            var prop := Node3D.new()
+            var px := region["center"].x + rng.randf_range(-size * 0.17, size * 0.17)
+            var pz := rng.randf_range(-size * 0.42, size * 0.42)
+            prop.position = Vector3(px, 0.0, pz)
+            if region["kind"] == "snow":
+                var trunk := MeshInstance3D.new()
+                var trunk_mesh := CylinderMesh.new()
+                trunk_mesh.top_radius = 0.12
+                trunk_mesh.bottom_radius = 0.22
+                trunk_mesh.height = rng.randf_range(1.8, 3.0)
+                trunk.mesh = trunk_mesh
+                trunk.position.y = trunk_mesh.height * 0.5
+                trunk.material_override = _material(Color(0.25, 0.20, 0.16))
+                prop.add_child(trunk)
+                for tier in range(3):
+                    var pine := MeshInstance3D.new()
+                    var cone := CylinderMesh.new()
+                    cone.top_radius = 0.0
+                    cone.bottom_radius = 1.05 - float(tier) * 0.20
+                    cone.height = 1.35
+                    pine.mesh = cone
+                    pine.position.y = trunk_mesh.height * 0.55 + float(tier) * 0.72
+                    pine.material_override = _material(Color(0.82, 0.90, 0.94))
+                    prop.add_child(pine)
+            else:
+                if i % 3 == 0:
+                    var cactus := MeshInstance3D.new()
+                    var cactus_mesh := CylinderMesh.new()
+                    cactus_mesh.top_radius = 0.22
+                    cactus_mesh.bottom_radius = 0.30
+                    cactus_mesh.height = rng.randf_range(1.6, 2.7)
+                    cactus.mesh = cactus_mesh
+                    cactus.position.y = cactus_mesh.height * 0.5
+                    cactus.material_override = _material(Color(0.18, 0.40, 0.20))
+                    prop.add_child(cactus)
+                else:
+                    var dune := MeshInstance3D.new()
+                    var dune_mesh := SphereMesh.new()
+                    dune_mesh.radius = rng.randf_range(1.2, 2.8)
+                    dune_mesh.height = dune_mesh.radius * 0.32
+                    dune.mesh = dune_mesh
+                    dune.scale = Vector3(1.7, 0.55, 1.0)
+                    dune.position.y = 0.12
+                    dune.material_override = _material(Color(0.82, 0.66, 0.39))
+                    prop.add_child(dune)
+            add_child(prop)
+
+
+func _update_biome_hud() -> void:
+    if not is_instance_valid(player) or not is_instance_valid(biome_label):
+        return
+    var x := player.global_position.x
+    if x < -14.0:
+        biome_label.text = "Bioma: Tundra gelada • Inverno"
+    elif x > 14.0:
+        biome_label.text = "Bioma: Deserto das dunas"
+    else:
+        biome_label.text = "Bioma: Floresta temperada"
 
 
 func _build_survival_environment() -> void:
@@ -1360,6 +1451,10 @@ func _build_hud() -> void:
     health_label = Label.new()
     health_label.text = "Vida: 100"
     column.add_child(health_label)
+    if survival_enabled:
+        biome_label = Label.new()
+        biome_label.text = "Bioma: Floresta temperada"
+        column.add_child(biome_label)
     if survival_enabled:
         survival_label = Label.new()
         survival_label.text = "Fome: 100%  |  Sede: 100%"
