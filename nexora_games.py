@@ -135,7 +135,7 @@ def make_design(data):
         "quality_profile": "high_mobile",
         "performance_profile": "balanced",
         "shadows": True, "target_fps": 60,
-        "generator_version": "1.4.0",
+        "generator_version": "1.5.0",
         "implemented_features": [
             "Cenário 3D procedural", "Personagem com colisão e gravidade",
             "Câmera em terceira pessoa", "Controles básicos para celular",
@@ -196,7 +196,7 @@ run/main_scene="res://Main.tscn"
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
-window/handheld/orientation=1
+window/handheld/orientation=0
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
@@ -271,6 +271,7 @@ var plant_button: Button
 var harvest_button: Button
 var biome_label: Label
 var biome_refresh := 0.0
+var multiplayer_start_button: Button
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -348,9 +349,22 @@ func _build_network_panel() -> void:
     join_button.pressed.connect(_join_online_room)
     buttons.add_child(join_button)
     network_status = Label.new()
-    network_status.text = "Crie uma sala e envie o código ao seu primo."
+    network_status.text = "Crie uma sala ou entre com o código do seu amigo."
     network_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(network_status)
+    multiplayer_start_button = Button.new()
+    multiplayer_start_button.text = "INICIAR PARTIDA"
+    multiplayer_start_button.disabled = true
+    multiplayer_start_button.custom_minimum_size.y = 50
+    multiplayer_start_button.pressed.connect(_start_multiplayer_game)
+    column.add_child(multiplayer_start_button)
+    var back_button := Button.new()
+    back_button.text = "VOLTAR AO LOBBY"
+    back_button.pressed.connect(func():
+        multiplayer_panel.hide()
+        lobby_layer.show()
+    )
+    column.add_child(back_button)
 
 func _network_request(path: String, method: int, payload: Dictionary, action: String) -> void:
     if network_http.is_requesting():
@@ -361,6 +375,13 @@ func _network_request(path: String, method: int, payload: Dictionary, action: St
     var error := network_http.request(NEXORA_SERVER_URL + path, headers, method, body)
     if error != OK:
         network_status.text = "Falha ao iniciar conexão. Tente novamente."
+
+func _start_multiplayer_game() -> void:
+    if room_code.is_empty() or remote_players.is_empty():
+        network_status.text = "Espere seu amigo entrar na sala antes de começar."
+        return
+    multiplayer_panel.hide()
+    lobby_layer.hide()
 
 func _create_online_room() -> void:
     _network_request("/multiplayer/rooms", HTTPClient.METHOD_POST, {}, "create")
@@ -387,9 +408,11 @@ func _on_network_request_completed(result: int, response_code: int, _headers: Pa
     if network_action == "sync":
         var players: Array = parsed.get("players", [])
         if players.is_empty():
-            network_status.text = "Sala %s • aguardando seu primo..." % room_code
+            multiplayer_start_button.disabled = true
+            network_status.text = "Sala %s • aguardando seu amigo..." % room_code
             return
-        network_status.text = "Sala %s • seu primo está conectado!" % room_code
+        network_status.text = "Sala %s • 2 jogadores conectados! Os dois podem iniciar." % room_code
+        multiplayer_start_button.disabled = false
         _update_online_avatar(players[0])
 
 func _update_online_avatar(data: Dictionary) -> void:
@@ -440,7 +463,7 @@ func _build_lobby() -> void:
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     column.add_child(subtitle)
     var play := Button.new()
-    play.text = "JOGAR"
+    play.text = "JOGAR SOLO"
     play.custom_minimum_size.y = 52
     play.pressed.connect(func(): lobby_layer.hide())
     column.add_child(play)
@@ -448,9 +471,8 @@ func _build_lobby() -> void:
     online.text = "MULTIPLAYER"
     online.custom_minimum_size.y = 48
     online.pressed.connect(func():
-        multiplayer_panel.visible = not multiplayer_panel.visible
-        if multiplayer_panel.visible:
-            lobby_layer.hide()
+        multiplayer_panel.visible = true
+        lobby_layer.hide()
     )
     column.add_child(online)
     var wardrobe := Button.new()
@@ -608,8 +630,11 @@ func _build_world() -> void:
 
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.25
+    sun.light_energy = 1.35
     sun.shadow_enabled = true
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+    sun.directional_shadow_max_distance = 90.0
+    sun.shadow_bias = 0.035
     add_child(sun)
 
     var size := float(design.get("world_size", 90))
@@ -618,7 +643,7 @@ func _build_world() -> void:
     var mesh := MeshInstance3D.new()
     var terrain := SurfaceTool.new()
     terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var segments := 36
+    var segments := 56
     var step_size := size / float(segments)
     for x in range(segments):
         for z in range(segments):
@@ -1608,6 +1633,11 @@ var hair_material: StandardMaterial3D
 var hair_root: Node3D
 var hair_angular_velocity := Vector2.ZERO
 var jump_button: Button
+var camera_button: Button
+var crouch_button: Button
+var collision_shape: CollisionShape3D
+var crouched := false
+var first_person := false
 var health := 100
 
 func _add_capsule(parent: Node3D, radius: float, height: float, color: Color, local_position: Vector3) -> MeshInstance3D:
@@ -1698,13 +1728,13 @@ func set_outfit(top_color: Color, leg_color: Color, hair_color: Color) -> void:
         hair_material.albedo_color = hair_color
 
 func _ready() -> void:
-    var capsule := CollisionShape3D.new()
+    collision_shape = CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
     shape.radius = 0.48
     shape.height = 1.9
-    capsule.shape = shape
-    capsule.position.y = 0.95
-    add_child(capsule)
+    collision_shape.shape = shape
+    collision_shape.position.y = 0.95
+    add_child(collision_shape)
 
     _build_character()
 
@@ -1729,6 +1759,35 @@ func _build_touch_controls() -> void:
     jump_button.add_theme_font_size_override("font_size", 18)
     layer.add_child(jump_button)
     jump_button.pressed.connect(_jump)
+    camera_button = Button.new()
+    camera_button.text = "1ª PESSOA"
+    camera_button.custom_minimum_size = Vector2(116, 52)
+    camera_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    camera_button.position = Vector2(-138, -170)
+    layer.add_child(camera_button)
+    camera_button.pressed.connect(_toggle_camera)
+    crouch_button = Button.new()
+    crouch_button.text = "AGACHAR"
+    crouch_button.custom_minimum_size = Vector2(116, 52)
+    crouch_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    crouch_button.position = Vector2(-270, -104)
+    layer.add_child(crouch_button)
+    crouch_button.pressed.connect(_toggle_crouch)
+
+func _toggle_camera() -> void:
+    first_person = not first_person
+    camera_button.text = "3ª PESSOA" if first_person else "1ª PESSOA"
+    var target := Vector3(0, 1.58, 0.12) if first_person else Vector3(0, 2.2, 6.5)
+    var tween := create_tween()
+    tween.tween_property(camera, "position", target, 0.22)
+
+func _toggle_crouch() -> void:
+    crouched = not crouched
+    crouch_button.text = "LEVANTAR" if crouched else "AGACHAR"
+    var shape := collision_shape.shape as CapsuleShape3D
+    shape.height = 1.15 if crouched else 1.9
+    collision_shape.position.y = 0.58 if crouched else 0.95
+    camera_pivot.position.y = 0.92 if crouched else 1.45
 
 func _jump() -> void:
     if is_on_floor():
@@ -1765,9 +1824,10 @@ func _physics_process(delta: float) -> void:
 
     var direction := (camera_pivot.global_basis * Vector3(input.x, 0, input.y)).normalized()
     direction.y = 0
+    var active_speed := move_speed * (0.52 if crouched else 1.0)
     if direction.length() > 0.01:
-        velocity.x = direction.x * move_speed
-        velocity.z = direction.z * move_speed
+        velocity.x = direction.x * active_speed
+        velocity.z = direction.z * active_speed
         rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), delta * 9.0)
     else:
         velocity.x = move_toward(velocity.x, 0, move_speed * 5 * delta)
