@@ -323,13 +323,17 @@ func _build_network_panel() -> void:
     network_http.request_completed.connect(_on_network_request_completed)
     add_child(network_http)
     var layer := CanvasLayer.new()
+    layer.layer = 30
     layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(layer)
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(center)
     var panel := PanelContainer.new()
     multiplayer_panel = panel
-    panel.position = Vector2(18, 112)
-    panel.custom_minimum_size = Vector2(280, 0)
-    layer.add_child(panel)
+    panel.custom_minimum_size = Vector2(520, 0)
+    panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    center.add_child(panel)
     panel.visible = false
     var column := VBoxContainer.new()
     panel.add_child(column)
@@ -356,7 +360,8 @@ func _build_network_panel() -> void:
     room_code_display = Label.new()
     room_code_display.text = "CÓDIGO DA SALA: —"
     room_code_display.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    room_code_display.add_theme_font_size_override("font_size", 22)
+    room_code_display.add_theme_font_size_override("font_size", 34)
+    room_code_display.custom_minimum_size.y = 90
     column.add_child(room_code_display)
     multiplayer_start_button = Button.new()
     multiplayer_start_button.text = "INICIAR PARTIDA"
@@ -400,17 +405,26 @@ func _join_online_room() -> void:
     _network_request("/multiplayer/rooms/%s/join" % code, HTTPClient.METHOD_POST, {}, "join")
 
 func _on_network_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+    if result != HTTPRequest.RESULT_SUCCESS:
+        network_status.text = "Falha na conexão. Confira a internet e tente criar a sala novamente."
+        room_code_display.text = "CÓDIGO DA SALA:\nNÃO FOI POSSÍVEL CRIAR"
+        return
     var parsed = JSON.parse_string(body.get_string_from_utf8())
     if response_code < 200 or response_code >= 300 or not parsed is Dictionary:
         var detail := str(parsed.get("detail", "Não foi possível conectar.")) if parsed is Dictionary else "Servidor indisponível."
         network_status.text = detail
+        room_code_display.text = "CÓDIGO DA SALA:\nERRO AO CRIAR"
         return
     if network_action == "create" or network_action == "join":
         room_code = str(parsed.get("room_code", ""))
         network_player_id = str(parsed.get("player_id", ""))
         address_input.text = room_code
-        room_code_display.text = "CÓDIGO DA SALA:\n%s" % room_code
-        network_status.text = "Sala criada! Seu amigo deve escolher ENTRAR EM SALA e digitar esse código."
+        if room_code.is_empty():
+            room_code_display.text = "CÓDIGO DA SALA:\nNÃO RECEBIDO"
+            network_status.text = "O servidor respondeu sem enviar o código. Tente novamente."
+            return
+        room_code_display.text = "SEU CÓDIGO DA SALA:\n%s" % room_code
+        network_status.text = "Envie esse código ao seu primo para ele entrar na sala."
         return
     if network_action == "sync":
         var players: Array = parsed.get("players", [])
