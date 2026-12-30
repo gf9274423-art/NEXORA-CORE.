@@ -22,6 +22,14 @@ def test_fps_request_applies_safe_mobile_profile():
     assert design["obstacles"] <= 10
 
 
+def test_upgrade_assessment_reports_survival_progress_and_gaps():
+    result = assess_upgrade("Quero pesca, caça, agricultura e criação de animais no survival")
+    assert "Coleta de frutas, madeira e pedra" in result["supported_now"]
+    assert "Fome e sede com consumo ao longo do tempo" in result["supported_now"]
+    assert "Pesca com vara, isca e cozimento" in result["missing_capabilities"]
+    assert "Plantio, colheita e crescimento de culturas" in result["missing_capabilities"]
+
+
 def test_upgrade_assessment_reports_missing_realism_features():
     result = assess_upgrade("Quero gráficos ultra realistas e multiplayer")
     assert "Biblioteca de modelos 3D profissionais e licenciados" in result["missing_capabilities"]
