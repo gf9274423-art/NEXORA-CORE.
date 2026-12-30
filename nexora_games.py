@@ -705,8 +705,8 @@ func _terrain_height(x: float, z: float) -> float:
         var dx := (x - peak.x) / 10.5
         var dz := (z - peak.z) / 13.0
         mountains += 12.0 * exp(-((dx * dx) + (dz * dz)) * 0.5)
-    var river_flatten: float = clampf(abs(z + 22.0) / 8.0, 0.0, 1.0)
-    return maxf(-0.25, (rolling + ridge * 0.28) * river_flatten + mountains + 0.08)
+    var river_flatten: float = clampf((abs(z + 22.0) - 6.0) / 8.0, 0.0, 1.0)
+    return maxf(-0.25, (rolling + ridge * 0.28 + mountains) * river_flatten + 0.08)
 
 func _build_world() -> void:
     var env := WorldEnvironment.new()
@@ -923,7 +923,7 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
     for region in regions:
         var ground := MeshInstance3D.new()
         var patch := PlaneMesh.new()
-        patch.size = Vector2(size * 0.38, size * 0.92)
+        patch.size = Vector2(size * 0.08, size * 0.92)
         ground.mesh = patch
         ground.position = region["center"]
         ground.material_override = _material(region["color"])
@@ -932,7 +932,7 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
         sign.text = str(region["name"])
         sign.font_size = 48
         sign.outline_size = 8
-        sign.position = Vector3(region["center"].x, 2.8, -size * 0.36)
+        sign.position = Vector3(region["center"].x, _terrain_height(region["center"].x, -size * 0.36) + 2.8, -size * 0.36)
         sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
         add_child(sign)
         for i in range(22):
