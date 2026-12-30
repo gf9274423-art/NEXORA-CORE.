@@ -208,7 +208,7 @@ script = ExtResource("1")
 
 MAIN_SCRIPT = r'''extends Node3D
 
-const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const NEXORA_SERVER_URL := "https://nexora-core-production-d086e18c.up.railway.app"\nconst PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const VEHICLE_SCRIPT = preload("res://scripts/vehicle.gd")
 const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
 const INVENTORY_SCRIPT = preload("res://scripts/inventory.gd")
@@ -229,6 +229,10 @@ var network_status: Label
 var address_input: LineEdit
 var remote_players: Dictionary = {}
 var network_sync_timer := 0.0
+var network_http: HTTPRequest
+var network_action := ""
+var room_code := ""
+var network_player_id := ""
 var survival_enabled := false
 var hunger := 100.0
 var thirst := 100.0
@@ -259,22 +263,100 @@ func _ready() -> void:
 func _process(delta: float) -> void:
     if survival_enabled:
         _update_survival(delta)
-    if multiplayer.multiplayer_peer == null or multiplayer.get_peers().is_empty():
+    if room_code.is_empty() or network_player_id.is_empty() or not is_instance_valid(player):
         return
     network_sync_timer += delta
-    if network_sync_timer >= 0.05 and is_instance_valid(player):
+    if network_sync_timer >= 0.20 and not network_http.is_requesting():
         network_sync_timer = 0.0
-        rpc("_sync_remote_player", player.global_position, player.rotation.y)
+        var state := {
+            "player_id": network_player_id,
+            "x": player.global_position.x,
+            "y": player.global_position.y,
+            "z": player.global_position.z,
+            "yaw": player.rotation.y
+        }
+        _network_request("/multiplayer/rooms/%s/state" % room_code, HTTPClient.METHOD_POST, state, "sync")
 
-@rpc("any_peer", "call_remote", "unreliable")
-func _sync_remote_player(remote_position: Vector3, remote_yaw: float) -> void:
-    var peer_id := multiplayer.get_remote_sender_id()
-    if peer_id <= 0:
+func _build_network_panel() -> void:
+    network_http = HTTPRequest.new()
+    network_http.timeout = 8.0
+    network_http.request_completed.connect(_on_network_request_completed)
+    add_child(network_http)
+    var layer := CanvasLayer.new()
+    layer.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(layer)
+    var panel := PanelContainer.new()
+    panel.position = Vector2(18, 112)
+    panel.custom_minimum_size = Vector2(280, 0)
+    layer.add_child(panel)
+    var column := VBoxContainer.new()
+    panel.add_child(column)
+    var heading := Label.new()
+    heading.text = "MULTIPLAYER ONLINE • 2 JOGADORES"
+    column.add_child(heading)
+    address_input = LineEdit.new()
+    address_input.placeholder_text = "Código da sala do seu primo"
+    column.add_child(address_input)
+    var buttons := HBoxContainer.new()
+    column.add_child(buttons)
+    var host_button := Button.new()
+    host_button.text = "CRIAR SALA"
+    host_button.pressed.connect(_create_online_room)
+    buttons.add_child(host_button)
+    var join_button := Button.new()
+    join_button.text = "ENTRAR"
+    join_button.pressed.connect(_join_online_room)
+    buttons.add_child(join_button)
+    network_status = Label.new()
+    network_status.text = "Crie uma sala e envie o código ao seu primo."
+    network_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(network_status)
+
+func _network_request(path: String, method: int, payload: Dictionary, action: String) -> void:
+    if network_http.is_requesting():
         return
-    var avatar: Node3D = remote_players.get(peer_id)
+    network_action = action
+    var headers := PackedStringArray(["Content-Type: application/json"])
+    var body := JSON.stringify(payload)
+    var error := network_http.request(NEXORA_SERVER_URL + path, headers, method, body)
+    if error != OK:
+        network_status.text = "Falha ao iniciar conexão. Tente novamente."
+
+func _create_online_room() -> void:
+    _network_request("/multiplayer/rooms", HTTPClient.METHOD_POST, {}, "create")
+
+func _join_online_room() -> void:
+    var code := address_input.text.strip_edges().to_upper()
+    if code.length() != 6:
+        network_status.text = "Digite o código de 6 letras/números."
+        return
+    _network_request("/multiplayer/rooms/%s/join" % code, HTTPClient.METHOD_POST, {}, "join")
+
+func _on_network_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+    var parsed = JSON.parse_string(body.get_string_from_utf8())
+    if response_code < 200 or response_code >= 300 or not parsed is Dictionary:
+        var detail := str(parsed.get("detail", "Não foi possível conectar.")) if parsed is Dictionary else "Servidor indisponível."
+        network_status.text = detail
+        return
+    if network_action == "create" or network_action == "join":
+        room_code = str(parsed.get("room_code", ""))
+        network_player_id = str(parsed.get("player_id", ""))
+        address_input.text = room_code
+        network_status.text = "Sala %s criada/conectada! Envie o código ao seu primo." % room_code
+        return
+    if network_action == "sync":
+        var players: Array = parsed.get("players", [])
+        if players.is_empty():
+            network_status.text = "Sala %s • aguardando seu primo..." % room_code
+            return
+        network_status.text = "Sala %s • seu primo está conectado!" % room_code
+        _update_online_avatar(players[0])
+
+func _update_online_avatar(data: Dictionary) -> void:
+    var avatar: Node3D = remote_players.get(1)
     if not is_instance_valid(avatar):
         avatar = Node3D.new()
-        avatar.name = "RemotePlayer_%d" % peer_id
+        avatar.name = "PrimoOnline"
         var body := MeshInstance3D.new()
         var capsule := CapsuleMesh.new()
         capsule.radius = 0.42
@@ -286,63 +368,10 @@ func _sync_remote_player(remote_position: Vector3, remote_yaw: float) -> void:
         body.position.y = 0.9
         avatar.add_child(body)
         add_child(avatar)
-        remote_players[peer_id] = avatar
-    avatar.global_position = avatar.global_position.lerp(remote_position, 0.65)
-    avatar.rotation.y = remote_yaw
-
-func _build_network_panel() -> void:
-    var layer := CanvasLayer.new()
-    layer.process_mode = Node.PROCESS_MODE_ALWAYS
-    add_child(layer)
-    var panel := PanelContainer.new()
-    panel.position = Vector2(18, 112)
-    panel.custom_minimum_size = Vector2(280, 0)
-    layer.add_child(panel)
-    var column := VBoxContainer.new()
-    panel.add_child(column)
-    var heading := Label.new()
-    heading.text = "MULTIPLAYER • TESTE 2 JOGADORES"
-    column.add_child(heading)
-    address_input = LineEdit.new()
-    address_input.placeholder_text = "IP do anfitrião"
-    address_input.text = "127.0.0.1"
-    column.add_child(address_input)
-    var buttons := HBoxContainer.new()
-    column.add_child(buttons)
-    var host_button := Button.new()
-    host_button.text = "CRIAR SALA"
-    host_button.pressed.connect(_host_multiplayer)
-    buttons.add_child(host_button)
-    var join_button := Button.new()
-    join_button.text = "ENTRAR"
-    join_button.pressed.connect(_join_multiplayer)
-    buttons.add_child(join_button)
-    network_status = Label.new()
-    network_status.text = "Crie uma sala ou informe o IP do anfitrião."
-    network_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    column.add_child(network_status)
-
-func _host_multiplayer() -> void:
-    var peer := ENetMultiplayerPeer.new()
-    var error := peer.create_server(2456, 2)
-    if error != OK:
-        network_status.text = "Não foi possível criar a sala. Código: %d" % error
-        return
-    multiplayer.multiplayer_peer = peer
-    network_status.text = "Sala criada na porta 2456. No mesmo Wi-Fi, seu primo deve inserir o IP local deste celular."
-
-func _join_multiplayer() -> void:
-    var host_address := address_input.text.strip_edges()
-    if host_address.is_empty():
-        network_status.text = "Digite o IP do anfitrião."
-        return
-    var peer := ENetMultiplayerPeer.new()
-    var error := peer.create_client(host_address, 2456)
-    if error != OK:
-        network_status.text = "Não foi possível conectar. Código: %d" % error
-        return
-    multiplayer.multiplayer_peer = peer
-    network_status.text = "Conectando a %s:2456..." % host_address
+        remote_players[1] = avatar
+    var target_position := Vector3(float(data.get("x", 0.0)), float(data.get("y", 0.0)), float(data.get("z", 0.0)))
+    avatar.global_position = avatar.global_position.lerp(target_position, 0.65)
+    avatar.rotation.y = float(data.get("yaw", 0.0))
 
 func _setup_gameplay_systems() -> void:
     inventory = Node.new()
@@ -1327,7 +1356,7 @@ Este ZIP contém o projeto-fonte Godot. O APK Android é gerado separadamente pe
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
             "design": design, "files": list(files) + ["preview.html"], "preview_url": f"/games/preview/{slug}", "download_url": f"/games/download/{slug}",
-            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução, animações avançadas e comportamento de fauna ainda precisam ser desenvolvidos", "Pesca, caça interativa, agricultura, criação de animais, fogueira/cozimento, veículos de sobrevivência e produção de combustível ainda precisam ser implementados", "Multiplayer atual é protótipo por rede local; multiplayer online com servidor público ainda não está implementado"],
+            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução, animações avançadas e comportamento de fauna ainda precisam ser desenvolvidos", "Pesca, caça interativa, agricultura, criação de animais, fogueira/cozimento, veículos de sobrevivência e produção de combustível ainda precisam ser implementados", "Multiplayer online é experimental e ainda precisa de teste real em dois celulares e validação de reconexão/latência"],
             "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
 
