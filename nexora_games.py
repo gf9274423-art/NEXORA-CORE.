@@ -750,6 +750,7 @@ func _build_survival_environment() -> void:
         animal.set_script(ANIMAL_SCRIPT)
         animal.set("target", player)
         animal.name = "Animal_Selvagem_%d" % i
+        animal.add_to_group("wildlife")
         animal.position = Vector3(rng.randf_range(-28.0, 28.0), 0.0, rng.randf_range(-8.0, 32.0))
         var coat := _material(Color(0.42, 0.25, 0.13) if i % 2 == 0 else Color(0.72, 0.68, 0.56))
         var torso := MeshInstance3D.new()
@@ -930,6 +931,8 @@ func _spawn_player() -> void:
         player.set("move_speed", float(design.get("player_speed", 7.0)))
     player.position = Vector3(0, 2, 12)
     add_child(player)
+    for animal in get_tree().get_nodes_in_group("wildlife"):
+        animal.set("target", player)
     if player.has_signal("health_changed"):
         player.connect("health_changed", Callable(self, "_on_player_health_changed"))
 
