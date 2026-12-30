@@ -1918,7 +1918,7 @@ func _physics_process(delta: float) -> void:
 
     var limit := max_speed if throttle >= 0.0 else reverse_speed
     current_speed = move_toward(current_speed, throttle * limit, acceleration * delta)
-    var steer_factor := clamp(abs(current_speed) / 5.0, 0.0, 1.0)
+    var steer_factor: float = clampf(abs(current_speed) / 5.0, 0.0, 1.0)
     rotation.y -= steering * steering_speed * steer_factor * delta * sign(current_speed if abs(current_speed) > 0.1 else 1.0)
     var forward := -global_basis.z
     velocity.x = forward.x * current_speed
