@@ -145,7 +145,7 @@ def make_design(data):
             "Inventário funcional para itens coletados",
             "Gerenciador de missões com progresso e conclusão",
             "Salvamento local de inventário e progresso da sessão",
-            "Inimigos perseguidores básicos em aventura, RPG, terror e sobrevivência",
+            "Inimigos perseguidores com ataque e sistema de vida do jogador",
             "Veículo dirigível com aceleração, ré, direção, colisão e controles touch para corrida"
         ],
         "planned_features": profile["gameplay_systems"],
@@ -219,6 +219,7 @@ var goal_label := "Cristais"
 var goal_interaction := "touch"
 var score_label: Label
 var win_label: Label
+var health_label: Label
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -261,6 +262,11 @@ func _spawn_enemies() -> void:
         enemy.set("target", player)
         enemy.position = Vector3(rng.randf_range(-22.0, 22.0), 1.0, rng.randf_range(-22.0, 22.0))
         add_child(enemy)
+
+func _on_player_health_changed(value: int) -> void:
+    health_label.text = "Vida: %d" % value
+    if value <= 0:
+        win_label.text = "FIM DE JOGO"
 
 func _on_quest_completed() -> void:
     win_label.text = "OBJETIVO CONCLUÍDO! — MISSÃO CONCLUÍDA!"
@@ -427,6 +433,8 @@ func _spawn_player() -> void:
         player.set("move_speed", float(design.get("player_speed", 7.0)))
     player.position = Vector3(0, 2, 12)
     add_child(player)
+    if player.has_signal("health_changed"):
+        player.connect("health_changed", Callable(self, "_on_player_health_changed"))
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
@@ -444,6 +452,9 @@ func _build_hud() -> void:
     var objective := Label.new()
     objective.text = str(design.get("objective", "Explore o mundo"))
     column.add_child(objective)
+    health_label = Label.new()
+    health_label.text = "Vida: 100"
+    column.add_child(health_label)
     score_label = Label.new()
     score_label.text = goal_label + ": 0/" + str(int(design.get("goal_count", 5)))
     column.add_child(score_label)
@@ -951,7 +962,7 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 - Personagem 3D articulado com animação procedural de caminhada, colisão, gravidade e câmera em terceira pessoa.
 - Botão de salto na tela, além do joystick e controle de câmera por toque.
 - Inventário funcional, gerenciador de missão e salvamento local da sessão.
-- Inimigos perseguidores básicos em gêneros de aventura, RPG, terror e sobrevivência.
+- Inimigos perseguidores com ataque e sistema de vida em aventura, RPG, terror e sobrevivência.
 - Nos jogos de corrida, veículo dirigível com aceleração, marcha à ré, direção, colisão e controles touch.
 - Objetivos distribuídos pelo mapa para incentivar exploração.
 - Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
