@@ -86,17 +86,6 @@ jobs:
           echo "Android SDK: $SDK_PATH"
           echo "Java SDK: $JAVA_PATH"
           godot --headless --version
-      - name: Instalar plataforma e ferramentas Android compatíveis
-        shell: bash
-        run: |
-          SDK_PATH="${ANDROID_HOME:-/usr/lib/android-sdk}"
-          SDKMANAGER="$(find "$SDK_PATH" -type f -name sdkmanager 2>/dev/null | head -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager não encontrado no Android SDK."
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
       - name: Validar caminho e projeto
         shell: bash
         env:
