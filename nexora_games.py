@@ -139,7 +139,13 @@ def make_design(data):
         "implemented_features": [
             "Cenário 3D procedural", "Personagem com colisão e gravidade",
             "Câmera em terceira pessoa", "Controles básicos para celular",
-            "Objetivos específicos por gênero com condição de vitória"
+            "Objetivos específicos por gênero com condição de vitória",
+            "Personagem articulado com animação procedural de caminhada",
+            "Botão de salto para tela sensível ao toque",
+            "Inventário funcional para itens coletados",
+            "Gerenciador de missões com progresso e conclusão",
+            "Salvamento local de inventário e progresso da sessão",
+            "Inimigos perseguidores básicos em aventura, RPG, terror e sobrevivência"
         ],
         "planned_features": profile["gameplay_systems"],
     }
@@ -198,7 +204,14 @@ script = ExtResource("1")
 MAIN_SCRIPT = r'''extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const ENEMY_SCRIPT = preload("res://scripts/enemy.gd")
+const INVENTORY_SCRIPT = preload("res://scripts/inventory.gd")
+const QUEST_SCRIPT = preload("res://scripts/quest_manager.gd")
+const SAVE_SCRIPT = preload("res://scripts/save_manager.gd")
 var design: Dictionary = {}
+var inventory: Node
+var quest_manager: Node
+var player: CharacterBody3D
 var collected := 0
 var goal_label := "Cristais"
 var goal_interaction := "touch"
@@ -213,7 +226,42 @@ func _ready() -> void:
     goal_interaction = str(design.get("goal_interaction", "touch"))
     _build_world()
     _spawn_player()
+    _setup_gameplay_systems()
     _build_hud()
+    _spawn_enemies()
+
+func _setup_gameplay_systems() -> void:
+    inventory = Node.new()
+    inventory.name = "Inventory"
+    inventory.set_script(INVENTORY_SCRIPT)
+    add_child(inventory)
+
+    quest_manager = Node.new()
+    quest_manager.name = "QuestManager"
+    quest_manager.set_script(QUEST_SCRIPT)
+    quest_manager.configure(int(design.get("goal_count", 5)))
+    quest_manager.quest_completed.connect(_on_quest_completed)
+    add_child(quest_manager)
+
+    var previous := SAVE_SCRIPT.load_session()
+    if previous.get("game_title", "") == design.get("title", ""):
+        inventory.load_items(previous.get("inventory", {}))
+
+func _spawn_enemies() -> void:
+    if not ["rpg", "aventura", "sobrevivência", "terror"].has(str(design.get("genre", ""))):
+        return
+    var rng := RandomNumberGenerator.new()
+    rng.randomize()
+    for i in range(3):
+        var enemy := CharacterBody3D.new()
+        enemy.name = "Enemy_%d" % i
+        enemy.set_script(ENEMY_SCRIPT)
+        enemy.set("target", player)
+        enemy.position = Vector3(rng.randf_range(-22.0, 22.0), 1.0, rng.randf_range(-22.0, 22.0))
+        add_child(enemy)
+
+func _on_quest_completed() -> void:
+    win_label.text = "MISSÃO CONCLUÍDA!"
 
 func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -368,7 +416,7 @@ func _build_world() -> void:
         add_child(pickup)
 
 func _spawn_player() -> void:
-    var player := CharacterBody3D.new()
+    player = CharacterBody3D.new()
     player.name = "Player"
     player.set_script(PLAYER_SCRIPT)
     player.set("move_speed", float(design.get("player_speed", 7.0)))
@@ -433,10 +481,11 @@ func _collect_goal(pickup: Area3D) -> void:
         return
     collected += 1
     pickup.queue_free()
+    inventory.add_item(goal_label, 1)
+    quest_manager.advance()
     var total := int(design.get("goal_count", 5))
     score_label.text = goal_label + ": %d/%d" % [collected, total]
-    if collected >= total:
-        win_label.text = "OBJETIVO CONCLUÍDO!"
+    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.to_dict(), collected)
 '''
 
 PLAYER_SCRIPT = r'''extends CharacterBody3D
@@ -456,6 +505,7 @@ var right_arm: Node3D
 var left_leg: Node3D
 var right_leg: Node3D
 var walk_phase := 0.0
+var jump_button: Button
 
 func _add_capsule(parent: Node3D, radius: float, height: float, color: Color, local_position: Vector3) -> MeshInstance3D:
     var part := MeshInstance3D.new()
@@ -523,6 +573,23 @@ func _ready() -> void:
     camera_pivot.add_child(camera)
     camera.look_at(Vector3(0, 1.2, 0), Vector3.UP)
     camera.current = true
+    _build_touch_controls()
+
+func _build_touch_controls() -> void:
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    jump_button = Button.new()
+    jump_button.text = "PULAR"
+    jump_button.custom_minimum_size = Vector2(112, 64)
+    jump_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    jump_button.position = Vector2(-132, -104)
+    jump_button.add_theme_font_size_override("font_size", 18)
+    layer.add_child(jump_button)
+    jump_button.pressed.connect(_jump)
+
+func _jump() -> void:
+    if is_on_floor():
+        velocity.y = jump_velocity
 
 func _unhandled_input(event: InputEvent) -> void:
     var split := get_viewport().get_visible_rect().size.x * 0.45
@@ -562,7 +629,7 @@ func _physics_process(delta: float) -> void:
     if not is_on_floor():
         velocity.y -= gravity * delta
     elif Input.is_action_just_pressed("ui_accept"):
-        velocity.y = jump_velocity
+        _jump()
     move_and_slide()
     var horizontal_speed := Vector2(velocity.x, velocity.z).length()
     if horizontal_speed > 0.25:
@@ -577,6 +644,117 @@ func _physics_process(delta: float) -> void:
         left_arm.rotation.x = lerp_angle(left_arm.rotation.x, 0.0, delta * 8.0)
         right_arm.rotation.x = lerp_angle(right_arm.rotation.x, 0.0, delta * 8.0)
     touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
+'''
+
+
+INVENTORY_SCRIPT = r'''extends Node
+
+var items: Dictionary = {}
+
+func add_item(item_name: String, amount := 1) -> void:
+    items[item_name] = int(items.get(item_name, 0)) + amount
+
+func get_count(item_name: String) -> int:
+    return int(items.get(item_name, 0))
+
+func to_dict() -> Dictionary:
+    return items.duplicate(true)
+
+func load_items(data: Dictionary) -> void:
+    items = data.duplicate(true)
+'''
+
+QUEST_SCRIPT = r'''extends Node
+
+signal progress_changed(current: int, total: int)
+signal quest_completed
+
+var current := 0
+var total := 5
+var finished := false
+
+func configure(goal_total: int) -> void:
+    total = max(1, goal_total)
+
+func advance() -> void:
+    if finished:
+        return
+    current = min(current + 1, total)
+    progress_changed.emit(current, total)
+    if current >= total:
+        finished = true
+        quest_completed.emit()
+'''
+
+SAVE_SCRIPT = r'''extends RefCounted
+
+const SAVE_PATH := "user://nexora_save.json"
+
+static func save_session(game_title: String, inventory: Dictionary, progress: int) -> bool:
+    var payload := {
+        "game_title": game_title,
+        "inventory": inventory,
+        "last_progress": progress
+    }
+    var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+    if file == null:
+        return false
+    file.store_string(JSON.stringify(payload))
+    return true
+
+static func load_session() -> Dictionary:
+    if not FileAccess.file_exists(SAVE_PATH):
+        return {}
+    var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+    if file == null:
+        return {}
+    var parsed = JSON.parse_string(file.get_as_text())
+    return parsed if parsed is Dictionary else {}
+'''
+
+ENEMY_SCRIPT = r'''extends CharacterBody3D
+
+var target: Node3D
+@export var move_speed := 2.8
+var gravity := 18.0
+var attack_distance := 1.5
+
+func _ready() -> void:
+    var collider := CollisionShape3D.new()
+    var shape := CapsuleShape3D.new()
+    shape.radius = 0.48
+    shape.height = 1.7
+    collider.shape = shape
+    collider.position.y = 0.85
+    add_child(collider)
+
+    var visual := MeshInstance3D.new()
+    var mesh := CapsuleMesh.new()
+    mesh.radius = 0.46
+    mesh.height = 1.65
+    visual.mesh = mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.48, 0.16, 0.13)
+    visual.material_override = material
+    visual.position.y = 0.85
+    add_child(visual)
+
+func _physics_process(delta: float) -> void:
+    if not is_instance_valid(target):
+        return
+    var offset := target.global_position - global_position
+    offset.y = 0
+    if offset.length() > attack_distance and offset.length() < 34.0:
+        var direction := offset.normalized()
+        velocity.x = direction.x * move_speed
+        velocity.z = direction.z * move_speed
+        rotation.y = atan2(-direction.x, -direction.z)
+    else:
+        velocity.x = move_toward(velocity.x, 0.0, move_speed * delta * 4.0)
+        velocity.z = move_toward(velocity.z, 0.0, move_speed * delta * 4.0)
+    if not is_on_floor():
+        velocity.y -= gravity * delta
+    move_and_slide()
 '''
 
 def make_browser_preview(data, design):
@@ -614,6 +792,10 @@ def create_game(data: GameRequest):
         "Main.tscn": MAIN_SCENE,
         "scripts/main.gd": MAIN_SCRIPT,
         "scripts/player.gd": PLAYER_SCRIPT,
+        "scripts/enemy.gd": ENEMY_SCRIPT,
+        "scripts/inventory.gd": INVENTORY_SCRIPT,
+        "scripts/quest_manager.gd": QUEST_SCRIPT,
+        "scripts/save_manager.gd": SAVE_SCRIPT,
         "game_design.json": json.dumps(design, ensure_ascii=False, indent=2),
         "export_presets.cfg": "[preset.0]\nname=\"Android\"\nplatform=\"Android\"\nrunnable=true\nadvanced_options=false\ndedicated_server=false\ncustom_features=\"\"\nexport_filter=\"all_resources\"\ninclude_filter=\"\"\nexclude_filter=\"\"\nexport_path=\"build/nexora.apk\"\n\n[preset.0.options]\ncustom_template/debug=\"\"\ncustom_template/release=\"\"\ngradle_build/use_gradle_build=false\npackage/unique_name=\"com.nexora.game\"\npackage/name=\"NEXORA Game\"\npackage/signed=true\nscreen/immersive_mode=true\npermissions/internet=true\n",
         "README.md": f"""# {data.title}
@@ -622,8 +804,10 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 
 - Mundo 3D com iluminação, céu, sombras e cenário procedural.
 - Personagem 3D articulado com animação procedural de caminhada, colisão, gravidade e câmera em terceira pessoa.
-- Objetivos distribuídos pelo mapa para incentivar exploração, em vez de uma fileira fixa.
-- Controles de toque com área esquerda de movimento contínuo e área direita para câmera.
+- Botão de salto na tela, além do joystick e controle de câmera por toque.
+- Inventário funcional, gerenciador de missão e salvamento local da sessão.
+- Inimigos perseguidores básicos em gêneros de aventura, RPG, terror e sobrevivência.
+- Objetivos distribuídos pelo mapa para incentivar exploração.
 - Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
 - Cenário baseado no pedido: {data.description}
 
