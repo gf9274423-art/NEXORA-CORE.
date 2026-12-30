@@ -495,6 +495,7 @@ func _collect_goal(pickup: Area3D) -> void:
 
 PLAYER_SCRIPT = r'''extends CharacterBody3D
 
+signal health_changed(value: int)
 @export var move_speed := 7.0
 @export var jump_velocity := 5.0
 var gravity := 18.0
@@ -511,6 +512,7 @@ var left_leg: Node3D
 var right_leg: Node3D
 var walk_phase := 0.0
 var jump_button: Button
+var health := 100
 
 func _add_capsule(parent: Node3D, radius: float, height: float, color: Color, local_position: Vector3) -> MeshInstance3D:
     var part := MeshInstance3D.new()
@@ -595,6 +597,10 @@ func _build_touch_controls() -> void:
 func _jump() -> void:
     if is_on_floor():
         velocity.y = jump_velocity
+
+func take_damage(amount: int = 10) -> void:
+    health = max(0, health - amount)
+    health_changed.emit(health)
 
 func _unhandled_input(event: InputEvent) -> void:
     var split := get_viewport().get_visible_rect().size.x * 0.45
@@ -851,6 +857,7 @@ var target: Node3D
 @export var move_speed := 2.8
 var gravity := 18.0
 var attack_distance := 1.5
+var attack_cooldown := 0.0
 
 func _ready() -> void:
     var collider := CollisionShape3D.new()
@@ -875,6 +882,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(target):
         return
+    attack_cooldown = max(0.0, attack_cooldown - delta)
     var offset := target.global_position - global_position
     offset.y = 0
     if offset.length() > attack_distance and offset.length() < 34.0:
@@ -885,6 +893,9 @@ func _physics_process(delta: float) -> void:
     else:
         velocity.x = move_toward(velocity.x, 0.0, move_speed * delta * 4.0)
         velocity.z = move_toward(velocity.z, 0.0, move_speed * delta * 4.0)
+        if offset.length() <= attack_distance and attack_cooldown <= 0.0 and target.has_method("take_damage"):
+            target.call("take_damage", 10)
+            attack_cooldown = 1.4
     if not is_on_floor():
         velocity.y -= gravity * delta
     move_and_slide()
