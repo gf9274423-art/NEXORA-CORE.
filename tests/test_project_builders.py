@@ -272,6 +272,8 @@ def test_survival_game_includes_crafting_building_and_civilization_systems(tmp_p
     assert "func _build_wall()" in script
     assert "func _build_roof()" in script
     assert "func _advance_civilization()" in script
+    assert "func _add_settlement_upgrade(level: int)" in script
+    assert "Novo_Morador_%d" in script
     assert 'inventory.call("get_count", "Machado") > 0' in script
     assert 'inventory.call("get_count", "Picareta") > 0' in script
     assert any("Sistema de construção" in feature for feature in result["design"]["implemented_features"])
