@@ -298,7 +298,10 @@ def test_multiplayer_room_supports_two_players_and_syncs_positions(tmp_path, mon
     guest_state = main.MultiplayerPlayerState(
         player_id=guest["player_id"], x=-3, y=0, z=6, yaw=0.4
     )
-    host_view = main.multiplayer_update_state(host["room_code"], host_state)
+    # The host publishes first; the guest then sees the host's position.
+    main.multiplayer_update_state(host["room_code"], host_state)
     guest_view = main.multiplayer_update_state(host["room_code"], guest_state)
+    # On the next host update, it receives the guest's latest position.
+    host_view = main.multiplayer_update_state(host["room_code"], host_state)
     assert host_view["players"] == [{"x": -3.0, "y": 0.0, "z": 6.0, "yaw": 0.4}]
     assert guest_view["players"] == [{"x": 4.0, "y": 0.0, "z": 8.0, "yaw": 1.2}]
