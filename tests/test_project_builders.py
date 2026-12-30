@@ -24,8 +24,8 @@ def test_fps_request_applies_safe_mobile_profile():
 
 def test_upgrade_assessment_reports_missing_realism_features():
     result = assess_upgrade("Quero gráficos ultra realistas e multiplayer")
-    assert "Modelos 3D profissionais" in result["missing_capabilities"]
-    assert "Servidor multiplayer" in result["missing_capabilities"]
+    assert "Biblioteca de modelos 3D profissionais e licenciados" in result["missing_capabilities"]
+    assert "Servidor público ou relay para jogar pela internet" in result["missing_capabilities"]
     assert result["automatic_code_changes"] is False
 
 
