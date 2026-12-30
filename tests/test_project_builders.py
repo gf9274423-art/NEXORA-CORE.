@@ -235,3 +235,21 @@ def test_survival_game_includes_river_lake_and_wildlife_visuals(tmp_path, monkey
     assert "func _drink_water" in script
     assert "Fome:" in script and "Sede:" in script
     assert "take_damage" in script
+
+
+def test_survival_game_has_fishing_campfire_and_cooking_loop(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Sobrevivência com Pesca",
+        description="Explore floresta, pesque no rio e cozinhe na fogueira",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert 'fish_button.pressed.connect(_fish)' in script
+    assert 'cook_button.pressed.connect(_cook_fish)' in script
+    assert 'inventory.call("add_item", "Peixe cru", 1)' in script
+    assert 'inventory.call("add_item", "Peixe assado", 1)' in script
+    assert 'campfire.name = "Fogueira"' in script
+    assert "func _fish()" in script and "func _cook_fish()" in script
+    assert any("Pesca funcional" in feature for feature in result["design"]["implemented_features"])
