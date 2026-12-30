@@ -151,7 +151,9 @@ def make_design(data):
             "Veículo dirigível com aceleração, ré, direção, colisão e controles touch para corrida",
             "No gênero sobrevivência: rio 3D, margens rochosas, lago e modelos visuais de animais selvagens",
             "Terreno 3D com relevo procedural e colisão de malha",
-            "No gênero sobrevivência: coleta funcional de frutas, madeira e pedra; fome e sede diminuem com o tempo; comer frutas recupera fome e beber perto do rio recupera sede"
+            "No gênero sobrevivência: coleta funcional de frutas, madeira e pedra; fome e sede diminuem com o tempo; comer frutas recupera fome e beber perto do rio recupera sede",
+            "Pesca funcional perto do rio: captura peixe cru e adiciona ao inventário",
+            "Fogueira visual com ponto de preparo: consome madeira e transforma peixe cru em peixe assado"
         ],
         "planned_features": profile["gameplay_systems"],
     }
@@ -244,6 +246,8 @@ var survival_damage_tick := 0.0
 var survival_label: Label
 var eat_button: Button
 var drink_button: Button
+var fish_button: Button
+var cook_button: Button
 var inventory_panel: PanelContainer
 var inventory_label: Label
 var lobby_layer: CanvasLayer
@@ -817,6 +821,38 @@ func _build_survival_environment() -> void:
                 animal.add_child(leg)
         add_child(animal)
 
+    # Fogueira de acampamento próxima ao ponto inicial, com toras, pedras, chama e luz.
+    var campfire := Node3D.new()
+    campfire.name = "Fogueira"
+    campfire.position = Vector3(5.0, 0.0, 10.0)
+    for i in range(4):
+        var log := MeshInstance3D.new()
+        var log_mesh := CylinderMesh.new()
+        log_mesh.top_radius = 0.16
+        log_mesh.bottom_radius = 0.16
+        log_mesh.height = 1.35
+        log.mesh = log_mesh
+        log.rotation.z = PI / 2.0
+        log.rotation.y = float(i) * PI / 2.0
+        log.position.y = 0.18
+        log.material_override = _material(Color(0.25, 0.13, 0.07))
+        campfire.add_child(log)
+    var flame := MeshInstance3D.new()
+    var flame_mesh := SphereMesh.new()
+    flame_mesh.radius = 0.42
+    flame_mesh.height = 0.95
+    flame.mesh = flame_mesh
+    flame.position.y = 0.62
+    flame.material_override = _material(Color(1.0, 0.36, 0.06), 0.35)
+    campfire.add_child(flame)
+    var fire_light := OmniLight3D.new()
+    fire_light.position.y = 1.0
+    fire_light.light_color = Color(1.0, 0.48, 0.18)
+    fire_light.light_energy = 1.3
+    fire_light.omni_range = 8.0
+    campfire.add_child(fire_light)
+    add_child(campfire)
+
     # Caverna rochosa explorável com entrada em arco, túnel escuro e iluminação suave.
     var cave := Node3D.new()
     cave.name = "Caverna"
@@ -934,6 +970,10 @@ func _refresh_survival_hud() -> void:
         survival_label.text = "Fome: %d%%  |  Sede: %d%%" % [int(hunger), int(thirst)]
     if is_instance_valid(drink_button) and is_instance_valid(player):
         drink_button.disabled = player.global_position.distance_to(Vector3(0, 0, -22)) > 12.0
+    if is_instance_valid(fish_button) and is_instance_valid(player):
+        fish_button.disabled = player.global_position.distance_to(Vector3(0, 0, -22)) > 12.0
+    if is_instance_valid(cook_button) and is_instance_valid(player):
+        cook_button.disabled = player.global_position.distance_to(Vector3(5.0, 0.0, 10.0)) > 6.0
 
 func _eat_food() -> void:
     if inventory.call("get_count", "Frutas") <= 0:
@@ -952,6 +992,39 @@ func _drink_water() -> void:
     thirst = min(100.0, thirst + 35.0)
     _refresh_survival_hud()
     win_label.text = "Você bebeu água do rio."
+
+func _fish() -> void:
+    if not is_instance_valid(player) or player.global_position.distance_to(Vector3(0, 0, -22)) > 12.0:
+        win_label.text = "Chegue à margem do rio para pescar."
+        return
+    var rng := RandomNumberGenerator.new()
+    rng.randomize()
+    if rng.randf() > 0.18:
+        inventory.call("add_item", "Peixe cru", 1)
+        win_label.text = "Você pescou um peixe! Leve-o à fogueira."
+    else:
+        win_label.text = "Os peixes não morderam. Tente novamente."
+    _refresh_inventory_ui()
+    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
+
+func _cook_fish() -> void:
+    if not is_instance_valid(player) or player.global_position.distance_to(Vector3(5.0, 0.0, 10.0)) > 6.0:
+        win_label.text = "Chegue perto da fogueira para cozinhar."
+        return
+    if inventory.call("get_count", "Peixe cru") <= 0:
+        win_label.text = "Você precisa pescar primeiro."
+        return
+    if inventory.call("get_count", "Madeira") <= 0:
+        win_label.text = "Colete madeira para alimentar a fogueira."
+        return
+    inventory.call("add_item", "Peixe cru", -1)
+    inventory.call("add_item", "Madeira", -1)
+    inventory.call("add_item", "Peixe assado", 1)
+    hunger = min(100.0, hunger + 42.0)
+    _refresh_inventory_ui()
+    _refresh_survival_hud()
+    win_label.text = "Peixe assado! Sua fome foi recuperada."
+    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
 
 func _spawn_player() -> void:
     player = CharacterBody3D.new()
@@ -1007,6 +1080,14 @@ func _build_hud() -> void:
         drink_button.text = "BEBER NO RIO"
         drink_button.pressed.connect(_drink_water)
         column.add_child(drink_button)
+        fish_button = Button.new()
+        fish_button.text = "PESCAR NO RIO"
+        fish_button.pressed.connect(_fish)
+        column.add_child(fish_button)
+        cook_button = Button.new()
+        cook_button.text = "ASSAR PEIXE NA FOGUEIRA"
+        cook_button.pressed.connect(_cook_fish)
+        column.add_child(cook_button)
     score_label = Label.new()
     score_label.text = goal_label + ": 0/" + str(int(design.get("goal_count", 5)))
     column.add_child(score_label)
