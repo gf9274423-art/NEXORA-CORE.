@@ -76,6 +76,20 @@ def test_generated_game_includes_playable_core_systems(tmp_path, monkeypatch):
         assert "scripts/inventory.gd" in bundle.namelist()
 
 
+def test_racing_game_includes_drivable_vehicle_controller(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Corrida Mobile", description="Corra em uma pista e controle o carro", genre="corrida"))
+    project = tmp_path / result["game"]
+    vehicle = (project / "scripts" / "vehicle.gd").read_text(encoding="utf-8")
+    main_script = (project / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "VEHICLE_SCRIPT" in main_script
+    assert "current_speed" in vehicle and "move_and_slide()" in vehicle
+    assert "ACELERAR" in vehicle and "FREIO" in vehicle
+    assert "scripts/vehicle.gd" in result["files"]
+
+
 def test_anime_site_has_search_filters_details_and_saved_list(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_projects, "PROJECTS_DIR", tmp_path)
     result = nexora_projects.create_web_project(nexora_projects.WebProjectRequest(
