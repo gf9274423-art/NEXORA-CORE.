@@ -1512,11 +1512,10 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 - Botão de pausar e retomar a partida.
 - Inventário funcional, gerenciador de missão e salvamento local da sessão.
 - Inimigos perseguidores com ataque e sistema de vida em aventura, RPG, terror e sobrevivência.
-- Multiplayer experimental para até 2 jogadores via ENet, com criação de sala, entrada por IP e sincronização básica de posição.
-- O teste multiplayer atual funciona em rede local (mesmo Wi-Fi); jogar pela internet exige encaminhamento da porta UDP 2456 ou servidor/relay público.
+- Multiplayer online experimental para até 2 jogadores, com lobby inicial, sala privada por código e sincronização de posição pelo servidor NEXORA.
 - Nos jogos de corrida, veículo dirigível com aceleração, marcha à ré, direção, colisão e controles touch.
 - Objetivos distribuídos pelo mapa para incentivar exploração.
-- No gênero sobrevivência: rio e lago 3D, margens rochosas, animais visuais, coleta de frutas/madeira/pedra, fome e sede com consumo ao longo do tempo, comer frutas e beber perto do rio. Animais ainda não têm IA de fuga/caça nesta versão.
+- No gênero sobrevivência: rio, lago e caverna rochosa explorável; animais selvagens caminham pelo mapa e fogem quando o jogador se aproxima; coleta de recursos, inventário visual, fome, sede, alimentação e água.
 - Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
 - Cenário baseado no pedido: {data.description}
 
@@ -1537,7 +1536,7 @@ Este ZIP contém o projeto-fonte Godot. O APK Android é gerado separadamente pe
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
             "design": design, "files": list(files) + ["preview.html"], "preview_url": f"/games/preview/{slug}", "download_url": f"/games/download/{slug}",
-            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução, animações avançadas e comportamento de fauna ainda precisam ser desenvolvidos", "Pesca, caça interativa, agricultura, criação de animais, fogueira/cozimento, veículos de sobrevivência e produção de combustível ainda precisam ser implementados", "Multiplayer online é experimental e ainda precisa de teste real em dois celulares e validação de reconexão/latência"],
+            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução e animações esqueléticas avançadas ainda precisam ser desenvolvidos", "IA atual dos animais é simples: caminhada e fuga; ainda faltam comportamentos complexos de grupo, alimentação e ciclo dia/noite", "Multiplayer online é experimental e ainda precisa de teste real em dois celulares e validação de reconexão/latência", "Agricultura, criação de animais, caça interativa, veículos de sobrevivência e produção de combustível ainda precisam ser implementados"],
             "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
 
