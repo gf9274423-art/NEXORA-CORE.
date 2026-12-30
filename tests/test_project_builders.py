@@ -199,6 +199,13 @@ def test_generated_game_includes_two_player_multiplayer_prototype(tmp_path, monk
 
 
 
+def test_generated_world_uses_procedural_terrain_mesh_and_collision():
+    assert "SurfaceTool.new()" in nexora_games.MAIN_SCRIPT
+    assert "terrain.generate_normals()" in nexora_games.MAIN_SCRIPT
+    assert "mesh.mesh.create_trimesh_shape()" in nexora_games.MAIN_SCRIPT
+    assert "func _terrain_height" in nexora_games.MAIN_SCRIPT
+
+
 def test_survival_game_includes_river_lake_and_wildlife_visuals(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "")
