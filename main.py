@@ -489,6 +489,24 @@ a{color:#333!important}
 #authPanel>.item{background:#fff!important;border:1px solid #e5e5e5!important;box-shadow:0 12px 38px #0000000c!important}
 #authPanel h2{color:#202123!important}
 @media(max-width:480px){#appNav{padding-top:66px}.navBrand{padding-bottom:16px}}
+
+/* Layout persistente: navegação fixa e área de conteúdo com rolagem própria */
+html,body{min-height:100%;background:#fff!important}
+#appNav{position:fixed!important;top:0!important;bottom:0!important;height:100dvh!important;overflow-y:auto!important;overscroll-behavior:contain!important;z-index:50!important}
+#menuToggle{position:fixed!important;z-index:60!important}
+#navBackdrop{z-index:45!important}
+header{position:sticky!important;top:0!important;z-index:20!important}
+#appMain{min-height:calc(100dvh - 72px);padding-bottom:32px}
+#messages{padding-bottom:24px}
+.composer{position:sticky!important;bottom:0!important;z-index:15!important}
+.projectSearch{display:flex;align-items:center;gap:10px;padding:5px 12px;border:1px solid #d8d8d8;border-radius:14px;background:#fff;margin:18px 0 8px;box-shadow:0 2px 8px #00000008}
+.projectSearch span{font-size:24px;color:#666}
+.projectSearch input{border:0!important;box-shadow:none!important;padding:11px 4px!important;min-width:0}
+.projectCard{background:#fff!important;border:1px solid #e5e5e5!important;border-radius:15px!important;padding:18px!important;margin:12px 0!important}
+.projectCard strong{font-size:16px;color:#202123}
+.projectActions{margin-top:14px}
+.projectOpen{display:inline-flex;padding:10px 14px;border:1px solid #d7d7d7;border-radius:10px;background:#f7f7f7;color:#202123!important;text-decoration:none;font-weight:650}
+.projectOpen:hover{background:#ededed}
 </style>
 </head>
 <body>
@@ -497,7 +515,7 @@ a{color:#333!important}
 <main id="appMain" style="display:none">
 <section id="chat" class="panel active">
 <div id="messages"><div class="msg ai">Olá! Eu sou a NEXORA CORE. O que vamos criar hoje?</div></div>
-<form id="chatForm" class="composer"><textarea id="message" maxlength="20000" rows="2" autocomplete="off" placeholder="Peça para criar um jogo, app ou site... Descreva tudo aqui." required></textarea><button class="primary" id="send">Enviar</button></form>
+<form id="chatForm" class="composer"><textarea id="message" maxlength="20000" rows="2" autocomplete="off" placeholder="Converse ou peça para criar/alterar um jogo, aplicativo ou site..." required></textarea><button class="primary" id="send">Enviar</button></form>
 <p class="status" id="chatStatus">Suas conversas aparecem aqui.</p>
 </section>
 <section id="games" class="panel"><h2>Criador de jogos 3D</h2><p class="muted">Descreva seu jogo para criar um projeto Godot 3D.</p><form id="gameForm"><div class="field"><label for="gameTitle">Nome do jogo</label><input id="gameTitle" maxlength="60" required placeholder="Meu jogo 3D"></div><div class="field"><label for="gameGenre">Gênero</label><select id="gameGenre" required><option value="corrida">Corrida</option><option value="mundo aberto">Mundo aberto</option><option value="rpg">RPG</option><option value="tiro">Tiro</option><option value="terror">Terror</option><option value="sobrevivência">Sobrevivência</option><option value="aventura" selected>Aventura</option><option value="simulador">Simulador</option><option value="estratégia">Estratégia</option><option value="plataforma">Plataforma</option><option value="esportes">Esportes</option><option value="puzzle">Puzzle</option></select></div><div class="field"><label for="gameDescription">Como deve ser o jogo?</label><textarea id="gameDescription" maxlength="3000" required placeholder="Descreva cenário, personagem e objetivo..."></textarea></div><button class="primary" id="gameCreate">Criar projeto 3D</button></form><p class="status" id="gameStatus"></p><div id="gameResult"></div></section>
@@ -511,7 +529,7 @@ a{color:#333!important}
 </form><div id="lessons"></div><p class="status" id="trainingStatus"></p>
 </section>
 <section id="history" class="panel"><h2>Histórico recente</h2><div id="historyItems"></div></section>
-<section id="myprojects" class="panel"><h2>Meus projetos</h2><p class="muted">Projetos criados na sua conta.</p><div id="projectItems"></div></section>
+<section id="myprojects" class="panel"><h2>Meus projetos</h2><p class="muted">Encontre e abra os projetos que você criou, como em um painel de projetos.</p><div class="projectSearch"><span>⌕</span><input id="projectSearchInput" type="search" placeholder="Buscar projeto pelo nome..." autocomplete="off" aria-label="Buscar projeto pelo nome"></div><p class="status" id="projectSearchStatus">Carregando seus projetos...</p><div id="projectItems"></div></section>
 <section id="system" class="panel">
 <h2>Sistema NEXORA</h2><p class="muted">Terminal administrativo protegido: comandos de diagnóstico permitidos, sem acesso livre ao sistema operacional.</p>
 <div class="item"><strong>Status do servidor</strong><p id="systemStatus" class="status">Consultando...</p><button class="action" id="refreshSystem">Atualizar status</button></div>
@@ -672,7 +690,25 @@ $('terminalForm').addEventListener('submit',async e=>{
  catch(err){out.textContent+='Erro: '+err.message+'\\n'}
  out.scrollTop=out.scrollHeight;
 });
-async function loadMyProjects(){try{const d=await api('/my-projects');$('projectItems').replaceChildren();if(!d.projects.length){$('projectItems').textContent='Você ainda não criou projetos.';return;}d.projects.forEach(x=>{const el=document.createElement('div');el.className='item';const title=document.createElement('strong');title.textContent=x.name+' · '+x.project_type;const link=document.createElement('a');link.href=x.download_url;link.textContent='Baixar projeto (.zip)';link.style.display='block';link.style.marginTop='10px';link.style.color='white';const date=document.createElement('small');date.textContent=new Date(x.created_at).toLocaleString('pt-BR');el.append(title,link,date);$('projectItems').append(el)});}catch(e){$('projectItems').textContent=e.message}}
+let nexoraProjects=[];
+function renderMyProjects(){
+ const q=($('projectSearchInput')?.value||'').trim().toLocaleLowerCase('pt-BR');
+ const filtered=nexoraProjects.filter(x=>(x.name+' '+x.project_type).toLocaleLowerCase('pt-BR').includes(q));
+ $('projectItems').replaceChildren();
+ $('projectSearchStatus').textContent=filtered.length+' de '+nexoraProjects.length+' projeto(s)';
+ if(!filtered.length){$('projectItems').textContent=q?'Nenhum projeto encontrado com esse nome.':'Você ainda não criou projetos. Peça no Chat IA para criar seu primeiro projeto.';return;}
+ filtered.forEach(x=>{
+  const el=document.createElement('article');el.className='item projectCard';
+  const title=document.createElement('strong');title.textContent=x.name;
+  const type=document.createElement('p');type.className='muted';type.textContent=x.project_type;
+  const date=document.createElement('small');date.textContent='Criado em '+new Date(x.created_at).toLocaleString('pt-BR');
+  const actions=document.createElement('div');actions.className='projectActions';
+  const link=document.createElement('a');link.href=x.download_url;link.textContent='Abrir / baixar projeto';link.className='projectOpen';link.setAttribute('aria-label','Abrir ou baixar '+x.name);
+  actions.append(link);el.append(title,type,date,actions);$('projectItems').append(el);
+ });
+}
+$('projectSearchInput').addEventListener('input',renderMyProjects);
+async function loadMyProjects(){try{const d=await api('/my-projects');nexoraProjects=d.projects||[];renderMyProjects()}catch(e){$('projectSearchStatus').textContent='Não foi possível carregar os projetos: '+e.message}}
 async function loadHistory(){try{const d=await api('/history');$('historyItems').replaceChildren();d.history.forEach(x=>{const el=document.createElement('div');el.className='item';const q=document.createElement('strong');q.textContent='Você: '+x.question;const a=document.createElement('p');a.textContent='NEXORA: '+x.answer;el.append(q,a);$('historyItems').append(el)})}catch(e){$('historyItems').textContent=e.message}}
 api('/health').then(d=>$('status').textContent=d.gemini_configured?'Online':'Online · configure a chave Gemini').catch(()=>$('status').textContent='Verifique o servidor');
 </script>
