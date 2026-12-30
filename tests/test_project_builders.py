@@ -204,6 +204,8 @@ def test_generated_world_uses_procedural_terrain_mesh_and_collision():
     assert "terrain.generate_normals()" in nexora_games.MAIN_SCRIPT
     assert "mesh.mesh.create_trimesh_shape()" in nexora_games.MAIN_SCRIPT
     assert "func _terrain_height" in nexora_games.MAIN_SCRIPT
+    assert "var natural_mesh := SphereMesh.new()" in nexora_games.MAIN_SCRIPT
+    assert "var natural_shape := SphereShape3D.new()" in nexora_games.MAIN_SCRIPT
 
 
 def test_survival_game_includes_river_lake_and_wildlife_visuals(tmp_path, monkeypatch):
