@@ -37,19 +37,32 @@ def assess_upgrade(request: str) -> dict:
         actions.append("Aplicar perfil de desempenho ao próximo jogo criado")
         priorities.append({"priority": 1, "task": "Medir FPS em aparelho real", "status": "needs_device_test"})
     if any(term in text for term in ("gráfico", "realista", "ultra", "visual", "qualidade")):
-        supported.append("Cenário procedural e iluminação básica")
-        missing.extend(["Modelos 3D profissionais", "Texturas PBR", "Animações avançadas", "Pós-processamento avançado"])
-        actions.append("Separar o projeto em cenário, personagem, câmera e sistemas de jogo")
-        priorities.append({"priority": 2, "task": "Adicionar assets 3D licenciados e animações", "status": "not_implemented"})
+        supported.extend([
+            "Geração de cenário 3D procedural",
+            "Iluminação, céu, sombras configuráveis e perfil de desempenho mobile",
+            "Personagem 3D com câmera em terceira pessoa e controles touch"
+        ])
+        missing.extend([
+            "Biblioteca de modelos 3D profissionais e licenciados",
+            "Materiais PBR completos (albedo, normal, roughness e ambient occlusion)",
+            "Animações avançadas com esqueleto e captura de movimento",
+            "Terreno detalhado com LOD e streaming de mundo",
+            "Pós-processamento avançado validado em aparelhos Android"
+        ])
+        actions.append("Usar um perfil de alta fidelidade mobile e validar cada asset e efeito por desempenho")
+        priorities.append({"priority": 1, "task": "Criar pipeline de assets PBR, modelos otimizados e LOD", "status": "not_implemented"})
+        priorities.append({"priority": 2, "task": "Adicionar animações avançadas e efeitos climáticos", "status": "not_implemented"})
     if any(term in text for term in ("multiplayer", "online", "multijogador")):
-        missing.extend(["Servidor multiplayer", "Sincronização de jogadores", "Sistema de salas"])
-        priorities.append({"priority": 3, "task": "Projetar servidor e salas multiplayer", "status": "not_implemented"})
+        supported.append("Protótipo multiplayer ENet para 2 jogadores em rede local")
+        missing.extend(["Servidor público ou relay para jogar pela internet", "Autenticação e salas persistentes", "Sincronização completa de mundo, inventário e estado"])
+        priorities.append({"priority": 3, "task": "Criar servidor autoritativo e salas online", "status": "not_implemented"})
     if any(term in text for term in ("física", "veículo", "carro", "corrida")):
         missing.extend(["Física veicular avançada", "Suspensão e colisões especializadas"])
         priorities.append({"priority": 2, "task": "Implementar física específica do gênero", "status": "not_implemented"})
     if any(term in text for term in ("rpg", "missão", "inventário", "inimigo")):
-        missing.extend(["Sistema de inventário", "IA de inimigos", "Progressão e salvamento de campanha"])
-        priorities.append({"priority": 2, "task": "Implementar sistemas centrais de RPG", "status": "not_implemented"})
+        supported.extend(["Inventário básico", "Missões com progresso", "Salvamento local", "Inimigos perseguidores básicos"])
+        missing.extend(["Progressão de campanha e equipamentos", "IA de inimigos com estados e comportamento avançado"])
+        priorities.append({"priority": 2, "task": "Expandir progressão, equipamentos e IA de inimigos", "status": "not_implemented"})
     if not supported and not missing:
         supported.append("Análise de requisitos e planejamento")
         actions.append("Converter o pedido em etapas verificáveis")
