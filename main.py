@@ -123,16 +123,8 @@ def format_recent_history(rows):
         for row in reversed(rows)
     )
 
-# Salas privadas de multiplayer online (relay leve de posições).
-MULTIPLAYER_ROOMS = {}
-MULTIPLAYER_LOCK = Lock()
-
-class MultiplayerRoomCreate(BaseModel):
-    pass
-
-class MultiplayerRoomJoin(BaseModel):
-    pass
-
+# Multiplayer persistido em SQLite: funciona entre workers/processos e sobrevive a reinícios
+# quando o banco está em um volume persistente.
 class MultiplayerPlayerState(BaseModel):
     player_id: str = Field(min_length=8, max_length=80)
     x: float = Field(ge=-100000, le=100000)
@@ -140,77 +132,125 @@ class MultiplayerPlayerState(BaseModel):
     z: float = Field(ge=-100000, le=100000)
     yaw: float = Field(ge=-1000, le=1000)
 
-def _clean_multiplayer_rooms(now):
-    expired = [code for code, room in MULTIPLAYER_ROOMS.items()
-               if now - room["updated_at"] > 180]
-    for code in expired:
-        MULTIPLAYER_ROOMS.pop(code, None)
+
+def init_multiplayer_db():
+    with DB_LOCK:
+        with db_connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS multiplayer_rooms (
+                    code TEXT PRIMARY KEY,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                )
+            """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS multiplayer_players (
+                    player_id TEXT PRIMARY KEY,
+                    room_code TEXT NOT NULL REFERENCES multiplayer_rooms(code) ON DELETE CASCADE,
+                    x REAL NOT NULL DEFAULT 0,
+                    y REAL NOT NULL DEFAULT 0,
+                    z REAL NOT NULL DEFAULT 0,
+                    yaw REAL NOT NULL DEFAULT 0,
+                    updated_at REAL NOT NULL
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS idx_multiplayer_players_room ON multiplayer_players(room_code, updated_at)")
+
+
+init_multiplayer_db()
+
+
+def _clean_multiplayer_rooms(db, now):
+    db.execute("DELETE FROM multiplayer_rooms WHERE updated_at < ?", (now - 180,))
+
 
 @app.post("/multiplayer/rooms")
 def multiplayer_create_room():
     now = datetime.now(timezone.utc).timestamp()
-    with MULTIPLAYER_LOCK:
-        _clean_multiplayer_rooms(now)
-        code = secrets.token_hex(3).upper()
-        while code in MULTIPLAYER_ROOMS:
+    with DB_LOCK:
+        with db_connect() as db:
+            _clean_multiplayer_rooms(db, now)
             code = secrets.token_hex(3).upper()
-        player_id = secrets.token_urlsafe(18)
-        MULTIPLAYER_ROOMS[code] = {
-            "players": {player_id: {"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "updated_at": now}},
-            "updated_at": now
-        }
+            while db.execute("SELECT 1 FROM multiplayer_rooms WHERE code = ?", (code,)).fetchone():
+                code = secrets.token_hex(3).upper()
+            player_id = secrets.token_urlsafe(18)
+            db.execute("INSERT INTO multiplayer_rooms(code, created_at, updated_at) VALUES (?, ?, ?)", (code, now, now))
+            db.execute("INSERT INTO multiplayer_players(player_id, room_code, updated_at) VALUES (?, ?, ?)", (player_id, code, now))
     return {"success": True, "room_code": code, "player_id": player_id}
+
 
 @app.post("/multiplayer/rooms/{code}/join")
 def multiplayer_join_room(code: str):
     now = datetime.now(timezone.utc).timestamp()
     code = code.upper()
-    with MULTIPLAYER_LOCK:
-        _clean_multiplayer_rooms(now)
-        room = MULTIPLAYER_ROOMS.get(code)
-        if room is None:
-            raise HTTPException(status_code=404, detail="Sala não encontrada ou expirada.")
-        if len(room["players"]) >= 2:
-            raise HTTPException(status_code=409, detail="A sala já está cheia.")
-        player_id = secrets.token_urlsafe(18)
-        room["players"][player_id] = {"x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "updated_at": now}
-        room["updated_at"] = now
+    with DB_LOCK:
+        with db_connect() as db:
+            _clean_multiplayer_rooms(db, now)
+            room = db.execute("SELECT code FROM multiplayer_rooms WHERE code = ?", (code,)).fetchone()
+            if room is None:
+                raise HTTPException(status_code=404, detail="Sala não encontrada ou expirada.")
+            count = db.execute(
+                "SELECT COUNT(*) AS total FROM multiplayer_players WHERE room_code = ? AND updated_at >= ?",
+                (code, now - 15)
+            ).fetchone()["total"]
+            if count >= 2:
+                raise HTTPException(status_code=409, detail="A sala já está cheia.")
+            player_id = secrets.token_urlsafe(18)
+            db.execute(
+                "INSERT INTO multiplayer_players(player_id, room_code, updated_at) VALUES (?, ?, ?)",
+                (player_id, code, now)
+            )
+            db.execute("UPDATE multiplayer_rooms SET updated_at = ? WHERE code = ?", (now, code))
     return {"success": True, "room_code": code, "player_id": player_id}
+
 
 @app.post("/multiplayer/rooms/{code}/state")
 def multiplayer_update_state(code: str, data: MultiplayerPlayerState):
     now = datetime.now(timezone.utc).timestamp()
-    with MULTIPLAYER_LOCK:
-        room = MULTIPLAYER_ROOMS.get(code.upper())
-        if room is None or data.player_id not in room["players"]:
-            raise HTTPException(status_code=404, detail="Jogador ou sala não encontrado.")
-        room["players"][data.player_id] = {
-            "x": data.x, "y": data.y, "z": data.z, "yaw": data.yaw, "updated_at": now
-        }
-        room["updated_at"] = now
-        players = [
-            {"x": p["x"], "y": p["y"], "z": p["z"], "yaw": p["yaw"]}
-            for pid, p in room["players"].items() if pid != data.player_id
-            and now - p["updated_at"] <= 15
-        ]
-    return {"success": True, "players": players}
+    code = code.upper()
+    with DB_LOCK:
+        with db_connect() as db:
+            _clean_multiplayer_rooms(db, now)
+            cursor = db.execute(
+                """UPDATE multiplayer_players SET x=?, y=?, z=?, yaw=?, updated_at=?
+                   WHERE room_code=? AND player_id=?""",
+                (data.x, data.y, data.z, data.yaw, now, code, data.player_id)
+            )
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Jogador ou sala não encontrado.")
+            db.execute("UPDATE multiplayer_rooms SET updated_at = ? WHERE code = ?", (now, code))
+            players = db.execute(
+                """SELECT x, y, z, yaw FROM multiplayer_players
+                   WHERE room_code=? AND player_id != ? AND updated_at >= ?""",
+                (code, data.player_id, now - 15)
+            ).fetchall()
+    return {"success": True, "players": [dict(row) for row in players]}
+
 
 @app.get("/multiplayer/rooms/{code}/state")
 def multiplayer_get_state(code: str, player_id: str):
     now = datetime.now(timezone.utc).timestamp()
-    with MULTIPLAYER_LOCK:
-        _clean_multiplayer_rooms(now)
-        room = MULTIPLAYER_ROOMS.get(code.upper())
-        if room is None or player_id not in room["players"]:
-            raise HTTPException(status_code=404, detail="Sala encerrada ou jogador desconectado.")
-        room["players"][player_id]["updated_at"] = now
-        room["updated_at"] = now
-        players = [
-            {"x": p["x"], "y": p["y"], "z": p["z"], "yaw": p["yaw"]}
-            for pid, p in room["players"].items() if pid != player_id
-            and now - p["updated_at"] <= 15
-        ]
-    return {"success": True, "players": players}
+    code = code.upper()
+    with DB_LOCK:
+        with db_connect() as db:
+            _clean_multiplayer_rooms(db, now)
+            player = db.execute(
+                "SELECT 1 FROM multiplayer_players WHERE room_code=? AND player_id=?",
+                (code, player_id)
+            ).fetchone()
+            if player is None:
+                raise HTTPException(status_code=404, detail="Sala encerrada ou jogador desconectado.")
+            db.execute(
+                "UPDATE multiplayer_players SET updated_at=? WHERE room_code=? AND player_id=?",
+                (now, code, player_id)
+            )
+            db.execute("UPDATE multiplayer_rooms SET updated_at=? WHERE code=?", (now, code))
+            players = db.execute(
+                """SELECT x, y, z, yaw FROM multiplayer_players
+                   WHERE room_code=? AND player_id != ? AND updated_at >= ?""",
+                (code, player_id, now - 15)
+            ).fetchall()
+    return {"success": True, "players": [dict(row) for row in players]}
 
 
 @app.get("/health")
