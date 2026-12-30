@@ -277,3 +277,28 @@ def test_survival_game_includes_crafting_building_and_civilization_systems(tmp_p
     assert 'inventory.call("get_count", "Machado") > 0' in script
     assert 'inventory.call("get_count", "Picareta") > 0' in script
     assert any("Sistema de construção" in feature for feature in result["design"]["implemented_features"])
+
+
+def test_multiplayer_room_supports_two_players_and_syncs_positions(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "multiplayer-test.db")
+    main.init_multiplayer_db()
+
+    host = main.multiplayer_create_room()
+    guest = main.multiplayer_join_room(host["room_code"])
+    assert host["room_code"] == guest["room_code"]
+
+    with pytest.raises(main.HTTPException) as full:
+        main.multiplayer_join_room(host["room_code"])
+    assert full.value.status_code == 409
+    assert "2 jogadores" in full.value.detail
+
+    host_state = main.MultiplayerPlayerState(
+        player_id=host["player_id"], x=4, y=0, z=8, yaw=1.2
+    )
+    guest_state = main.MultiplayerPlayerState(
+        player_id=guest["player_id"], x=-3, y=0, z=6, yaw=0.4
+    )
+    host_view = main.multiplayer_update_state(host["room_code"], host_state)
+    guest_view = main.multiplayer_update_state(host["room_code"], guest_state)
+    assert host_view["players"] == [{"x": -3.0, "y": 0.0, "z": 6.0, "yaw": 0.4}]
+    assert guest_view["players"] == [{"x": 4.0, "y": 0.0, "z": 8.0, "yaw": 1.2}]
