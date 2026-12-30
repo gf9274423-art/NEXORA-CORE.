@@ -21,19 +21,61 @@ jobs:
     steps:
       - name: Baixar código
         uses: actions/checkout@v4
+
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Compilar APK Android de teste
+
+      - name: Validar e preparar chave privada
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" || { echo "Falta ANDROID_KEYSTORE_BASE64"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "Falta ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Falta ANDROID_KEY_ALIAS"; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Falta ANDROID_KEY_PASSWORD"; exit 1; }
+          python - <<'PY'
+          import base64, os
+          raw = base64.b64decode(os.environ["KEYSTORE_B64"], validate=True)
+          if not raw:
+              raise SystemExit("Keystore vazio")
+          with open("nexora-release.p12", "wb") as f:
+              f.write(raw)
+          print("Keystore Base64 decodificado.")
+          PY
+          openssl pkcs12 -in nexora-release.p12 -info -noout -passin env:KEYSTORE_PASSWORD
+          echo "Chave PKCS12 validada."
+
+      - name: Compilar APK de teste
         run: gradle --no-daemon assembleDebug
-      - name: Compilar APK de produção sem assinatura
+
+      - name: Compilar APK de produção assinado
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle --no-daemon assembleRelease
+
+      - name: Verificar assinatura do APK de produção
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK" || { echo "APK release assinado não foi encontrado."; find app/build/outputs/apk/release -maxdepth 1 -type f; exit 1; }
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+
       - name: Publicar APK de teste
         uses: actions/upload-artifact@v4
         with:
@@ -41,10 +83,11 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Publicar APK de produção para assinatura local
+
+      - name: Publicar APK de produção assinado
         uses: actions/upload-artifact@v4
         with:
-          name: NEXORA-CORE-Android-APK-release-unsigned
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          name: NEXORA-CORE-Android-APK-release-signed
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
