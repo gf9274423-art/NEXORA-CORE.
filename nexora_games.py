@@ -320,10 +320,12 @@ func _process(delta: float) -> void:
 func _build_network_panel() -> void:
     network_http = HTTPRequest.new()
     network_http.timeout = 8.0
+    network_http.process_mode = Node.PROCESS_MODE_ALWAYS
     network_http.request_completed.connect(_on_network_request_completed)
     add_child(network_http)
     var layer := CanvasLayer.new()
     layer.layer = 30
+    layer.process_mode = Node.PROCESS_MODE_ALWAYS
     layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(layer)
     var center := CenterContainer.new()
@@ -331,37 +333,48 @@ func _build_network_panel() -> void:
     layer.add_child(center)
     var panel := PanelContainer.new()
     multiplayer_panel = panel
-    panel.custom_minimum_size = Vector2(520, 0)
+    panel.custom_minimum_size = Vector2(460, 0)
     panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     center.add_child(panel)
     panel.visible = false
+    var shade := ColorRect.new()
+    shade.color = Color(0.015, 0.025, 0.035, 0.82)
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(shade)
     var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 12)
     panel.add_child(column)
     var heading := Label.new()
-    heading.text = "MULTIPLAYER ONLINE • 2 JOGADORES"
+    heading.text = "SALA MULTIPLAYER"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    heading.add_theme_font_size_override("font_size", 25)
     column.add_child(heading)
+    var subheading := Label.new()
+    subheading.text = "Jogue online com seu amigo • até 2 jogadores"
+    subheading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subheading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(subheading)
     address_input = LineEdit.new()
-    address_input.placeholder_text = "Código da sala do seu primo"
+    address_input.placeholder_text = "Digite o código de 6 caracteres"
+    address_input.max_length = 6
+    address_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
     column.add_child(address_input)
-    var buttons := HBoxContainer.new()
-    column.add_child(buttons)
-    var host_button := Button.new()
-    host_button.text = "CRIAR SALA"
-    host_button.pressed.connect(_create_online_room)
-    buttons.add_child(host_button)
     var join_button := Button.new()
-    join_button.text = "ENTRAR"
+    join_button.text = "ENTRAR NA SALA"
+    join_button.custom_minimum_size.y = 48
     join_button.pressed.connect(_join_online_room)
-    buttons.add_child(join_button)
+    column.add_child(join_button)
     network_status = Label.new()
-    network_status.text = "Crie uma sala ou entre com o código do seu amigo."
+    network_status.text = "Crie uma sala ou digite o código do seu amigo."
+    network_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     network_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(network_status)
     room_code_display = Label.new()
-    room_code_display.text = "CÓDIGO DA SALA: —"
+    room_code_display.text = "SEU CÓDIGO VAI APARECER AQUI"
     room_code_display.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    room_code_display.add_theme_font_size_override("font_size", 34)
-    room_code_display.custom_minimum_size.y = 90
+    room_code_display.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    room_code_display.add_theme_font_size_override("font_size", 28)
+    room_code_display.custom_minimum_size.y = 76
     column.add_child(room_code_display)
     multiplayer_start_button = Button.new()
     multiplayer_start_button.text = "INICIAR PARTIDA"
@@ -371,6 +384,7 @@ func _build_network_panel() -> void:
     column.add_child(multiplayer_start_button)
     var back_button := Button.new()
     back_button.text = "VOLTAR AO LOBBY"
+    back_button.custom_minimum_size.y = 44
     back_button.pressed.connect(func():
         multiplayer_panel.hide()
         lobby_layer.show()
@@ -460,6 +474,7 @@ func _update_online_avatar(data: Dictionary) -> void:
 func _build_lobby() -> void:
     lobby_layer = CanvasLayer.new()
     lobby_layer.layer = 20
+    lobby_layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(lobby_layer)
     var shade := ColorRect.new()
     shade.color = Color(0.025, 0.04, 0.055, 0.94)
@@ -511,16 +526,20 @@ func _build_lobby() -> void:
     var solo := Button.new()
     solo.text = "JOGAR SOLO"
     solo.custom_minimum_size.y = 54
-    solo.pressed.connect(func(): lobby_layer.hide())
+    solo.pressed.connect(func():
+        multiplayer_panel.hide()
+        lobby_layer.hide()
+    )
     modes_page.add_child(solo)
     var create_room := Button.new()
     create_room.text = "CRIAR SALA"
     create_room.custom_minimum_size.y = 54
     create_room.pressed.connect(func():
-        lobby_layer.hide()
+        lobby_layer.show()
         multiplayer_panel.show()
-        network_status.text = "Criando sua sala..."
-        room_code_display.text = "CÓDIGO DA SALA: —"
+        network_status.text = "Conectando ao servidor e criando sua sala..."
+        room_code_display.text = "SEU CÓDIGO VAI APARECER AQUI"
+        multiplayer_start_button.disabled = true
         _create_online_room()
     )
     modes_page.add_child(create_room)
@@ -528,9 +547,12 @@ func _build_lobby() -> void:
     join_room.text = "ENTRAR EM SALA"
     join_room.custom_minimum_size.y = 54
     join_room.pressed.connect(func():
-        lobby_layer.hide()
+        lobby_layer.show()
         multiplayer_panel.show()
-        network_status.text = "Digite o código que seu amigo enviou."
+        network_status.text = "Digite o código de 6 caracteres para entrar na sala."
+        room_code_display.text = "AGUARDANDO CÓDIGO DA SALA"
+        address_input.text = ""
+        multiplayer_start_button.disabled = true
     )
     modes_page.add_child(join_room)
     var back := Button.new()
@@ -669,9 +691,16 @@ func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
     return m
 
 func _terrain_height(x: float, z: float) -> float:
-    var rolling := sin(x * 0.10) * cos(z * 0.08) * 0.55 + sin((x + z) * 0.045) * 0.30
-    var river_flatten: float = clampf(abs(z + 22.0) / 7.0, 0.0, 1.0)
-    return rolling * river_flatten + 0.08
+    var rolling := sin(x * 0.075) * cos(z * 0.068) * 1.05 + sin((x + z) * 0.038) * 0.62
+    var ridge := abs(sin(x * 0.052 + z * 0.031)) * 1.15
+    var mountains := 0.0
+    var peaks := [Vector3(-36.0, 0.0, -34.0), Vector3(35.0, 0.0, -36.0), Vector3(-37.0, 0.0, 34.0), Vector3(36.0, 0.0, 35.0), Vector3(0.0, 0.0, 41.0)]
+    for peak in peaks:
+        var dx := (x - peak.x) / 10.5
+        var dz := (z - peak.z) / 13.0
+        mountains += 12.0 * exp(-((dx * dx) + (dz * dz)) * 0.5)
+    var river_flatten: float = clampf(abs(z + 22.0) / 8.0, 0.0, 1.0)
+    return maxf(-0.25, (rolling + ridge * 0.28) * river_flatten + mountains + 0.08)
 
 func _build_world() -> void:
     var env := WorldEnvironment.new()
@@ -710,7 +739,7 @@ func _build_world() -> void:
     var mesh := MeshInstance3D.new()
     var terrain := SurfaceTool.new()
     terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var segments := 56
+    var segments := 72
     var step_size := size / float(segments)
     for x in range(segments):
         for z in range(segments):
@@ -784,7 +813,9 @@ func _build_world() -> void:
             box_shape.size = box.size
             collider.shape = box_shape
         block.add_child(collider)
-        block.position = Vector3(rng.randf_range(-size * 0.42, size * 0.42), sy / 2.0, rng.randf_range(-size * 0.42, size * 0.42))
+        var block_x := rng.randf_range(-size * 0.42, size * 0.42)
+        var block_z := rng.randf_range(-size * 0.42, size * 0.42)
+        block.position = Vector3(block_x, _terrain_height(block_x, block_z) + sy / 2.0, block_z)
         block.rotation.y = rng.randf_range(0.0, TAU)
         add_child(block)
 
@@ -796,7 +827,9 @@ func _build_world() -> void:
         if Vector2(px, pz).length() < 12.0:
             continue
         var prop := Node3D.new()
-        prop.position = Vector3(px, 0, pz)
+        prop.position = Vector3(px, _terrain_height(px, pz), pz)
+        var tree_size := rng.randf_range(0.72, 1.48)
+        prop.scale = Vector3(tree_size, tree_size, tree_size)
         if str(design.get("environment", "nature")) == "nature":
             var trunk := MeshInstance3D.new()
             var trunk_mesh := CylinderMesh.new()
@@ -869,7 +902,7 @@ func _build_world() -> void:
         var goal_z := rng.randf_range(-size * 0.38, size * 0.38)
         if Vector2(goal_x, goal_z).length() < 16.0:
             goal_z -= 20.0
-        pickup.position = Vector3(goal_x, 1.4, goal_z)
+        pickup.position = Vector3(goal_x, _terrain_height(goal_x, goal_z) + 1.4, goal_z)
         if goal_interaction == "touch":
             pickup.body_entered.connect(_on_pickup_body_entered.bind(pickup))
         add_child(pickup)
@@ -900,7 +933,7 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
             var prop := Node3D.new()
             var px: float = float(region["center"].x) + rng.randf_range(-size * 0.17, size * 0.17)
             var pz: float = rng.randf_range(-size * 0.42, size * 0.42)
-            prop.position = Vector3(px, 0.0, pz)
+            prop.position = Vector3(px, _terrain_height(px, pz), pz)
             if region["kind"] == "snow":
                 var trunk := MeshInstance3D.new()
                 var trunk_mesh := CylinderMesh.new()
@@ -1530,7 +1563,7 @@ func _spawn_player() -> void:
     else:
         player.set_script(PLAYER_SCRIPT)
         player.set("move_speed", float(design.get("player_speed", 7.0)))
-    player.position = Vector3(0, 2, 12)
+    player.position = Vector3(0, _terrain_height(0.0, 12.0) + 2.0, 12)
     add_child(player)
     for animal in get_tree().get_nodes_in_group("wildlife"):
         animal.set("target", player)
