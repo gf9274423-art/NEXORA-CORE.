@@ -140,7 +140,8 @@ def make_design(data):
             "Cenário 3D procedural", "Personagem com colisão e gravidade",
             "Câmera em terceira pessoa", "Controles básicos para celular",
             "Objetivos específicos por gênero com condição de vitória",
-            "Personagem articulado com animação procedural de caminhada",
+            "Personagem articulado com animação procedural de caminhada e inércia amortecida nos braços e pernas",
+            "Cabelo procedural no personagem e vestiário no lobby com quatro conjuntos selecionáveis",
             "Botão de salto para tela sensível ao toque",
             "Pausa e retomada da partida por botão na interface",
             "Inventário funcional para itens coletados",
@@ -1585,7 +1586,8 @@ def create_game(data: GameRequest):
 Projeto 3D criado pela NEXORA CORE com Godot 4.
 
 - Mundo 3D com iluminação, céu, sombras e cenário procedural.
-- Personagem 3D articulado com animação procedural de caminhada, colisão, gravidade e câmera em terceira pessoa.
+- Personagem 3D articulado com cabelo, caminhada procedural e movimento amortecido dos braços e pernas, além de colisão, gravidade e câmera em terceira pessoa.
+- Vestiário no lobby com quatro conjuntos de roupas selecionáveis.
 - Botão de salto na tela, além do joystick e controle de câmera por toque.
 - Botão de pausar e retomar a partida.
 - Inventário funcional, gerenciador de missão e salvamento local da sessão.
