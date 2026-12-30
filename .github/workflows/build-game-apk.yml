@@ -73,6 +73,16 @@ jobs:
           JAVA_PATH="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
           test -d "$SDK_PATH/platform-tools"
           test -d "$SDK_PATH/build-tools"
+          SDKMANAGER="$(find "$SDK_PATH" -type f -name sdkmanager -perm -u+x -print -quit)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager não encontrado no Android SDK."
+            find "$SDK_PATH" -maxdepth 4 -type d | sort | head -80
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --sdk_root="$SDK_PATH" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --sdk_root="$SDK_PATH" "platforms;android-33" "build-tools;33.0.2"
+          echo "Build-tools instalados:"
+          find "$SDK_PATH/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' | sort
           keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" 2>/dev/null || true
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -86,6 +96,9 @@ jobs:
           echo "Android SDK: $SDK_PATH"
           echo "Java SDK: $JAVA_PATH"
           godot --headless --version
+          echo "HOME=$HOME"
+          echo "SDK_PATH=$SDK_PATH"
+          ls -la "$HOME/.config/godot" "$HOME/.android" "$SDK_PATH/build-tools"
       - name: Validar caminho e projeto
         shell: bash
         env:
@@ -112,7 +125,7 @@ jobs:
         run: |
           mkdir -p "$PROJECT_PATH/build"
           cd "$PROJECT_PATH"
-          godot --headless --path . --export-debug "Android" "build/nexora-debug.apk"
+          godot --headless --verbose --path . --export-debug "Android" "build/nexora-debug.apk"
           test -s build/nexora-debug.apk
       - name: Empacotar projeto-fonte do jogo
         shell: bash
