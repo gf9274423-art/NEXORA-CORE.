@@ -423,11 +423,42 @@ func _build_lobby() -> void:
             lobby_layer.hide()
     )
     column.add_child(online)
+    var wardrobe := Button.new()
+    wardrobe.text = "VESTIÁRIO"
+    wardrobe.custom_minimum_size.y = 48
+    wardrobe.pressed.connect(_open_outfit_menu)
+    column.add_child(wardrobe)
     var tip := Label.new()
     tip.text = "Explore a floresta, encontre cavernas e animais."
     tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     column.add_child(tip)
+
+func _open_outfit_menu() -> void:
+    var menu := AcceptDialog.new()
+    menu.title = "VESTIÁRIO • ESCOLHA SUA ROUPA"
+    menu.dialog_text = "Escolha um conjunto para seu personagem:"
+    menu.ok_button_text = "FECHAR"
+    var list := VBoxContainer.new()
+    menu.add_child(list)
+    var outfits := [
+        {"name": "AVENTUREIRO", "top": Color(0.20, 0.34, 0.24), "legs": Color(0.12, 0.15, 0.18), "hair": Color(0.12, 0.075, 0.045)},
+        {"name": "EXPLORADOR", "top": Color(0.68, 0.48, 0.25), "legs": Color(0.25, 0.22, 0.17), "hair": Color(0.20, 0.12, 0.07)},
+        {"name": "SOBREVIVENTE", "top": Color(0.24, 0.30, 0.40), "legs": Color(0.08, 0.09, 0.12), "hair": Color(0.055, 0.045, 0.035)},
+        {"name": "TRILHEIRO", "top": Color(0.48, 0.18, 0.14), "legs": Color(0.18, 0.16, 0.14), "hair": Color(0.32, 0.20, 0.11)}
+    ]
+    for outfit in outfits:
+        var choice := Button.new()
+        choice.text = str(outfit["name"])
+        choice.custom_minimum_size.y = 44
+        choice.pressed.connect(func():
+            if is_instance_valid(player):
+                player.call("set_outfit", outfit["top"], outfit["legs"], outfit["hair"])
+            menu.hide()
+        )
+        list.add_child(choice)
+    add_child(menu)
+    menu.popup_centered(Vector2i(340, 320))
 
 func _build_inventory_ui() -> void:
     var layer := CanvasLayer.new()
@@ -1043,6 +1074,10 @@ var right_arm: Node3D
 var left_leg: Node3D
 var right_leg: Node3D
 var walk_phase := 0.0
+var limb_speeds := {"left_arm": 0.0, "right_arm": 0.0, "left_leg": 0.0, "right_leg": 0.0}
+var outfit_material: StandardMaterial3D
+var pants_material: StandardMaterial3D
+var hair_material: StandardMaterial3D
 var jump_button: Button
 var health := 100
 
@@ -1063,7 +1098,11 @@ func _add_capsule(parent: Node3D, radius: float, height: float, color: Color, lo
 func _build_character() -> void:
     var suit := Color(0.16, 0.22, 0.32)
     var accent := Color(0.82, 0.86, 0.92)
-    _add_capsule(self, 0.37, 0.88, suit, Vector3(0, 1.02, 0))
+    outfit_material = StandardMaterial3D.new()
+    outfit_material.albedo_color = suit
+    outfit_material.roughness = 0.78
+    var torso := _add_capsule(self, 0.37, 0.88, suit, Vector3(0, 1.02, 0))
+    torso.material_override = outfit_material
     var head := MeshInstance3D.new()
     var head_mesh := SphereMesh.new()
     head_mesh.radius = 0.27
@@ -1074,6 +1113,28 @@ func _build_character() -> void:
     head.material_override = skin
     head.position = Vector3(0, 1.72, 0)
     add_child(head)
+    hair_material = StandardMaterial3D.new()
+    hair_material.albedo_color = Color(0.12, 0.075, 0.045)
+    hair_material.roughness = 0.88
+    var hair := MeshInstance3D.new()
+    var hair_mesh := SphereMesh.new()
+    hair_mesh.radius = 0.285
+    hair_mesh.height = 0.30
+    hair.mesh = hair_mesh
+    hair.material_override = hair_material
+    hair.position = Vector3(0, 1.94, -0.015)
+    hair.scale = Vector3(1.0, 0.72, 1.0)
+    add_child(hair)
+    for lock_x in [-0.16, 0.0, 0.16]:
+        var lock := MeshInstance3D.new()
+        var lock_mesh := CapsuleMesh.new()
+        lock_mesh.radius = 0.075
+        lock_mesh.height = 0.25
+        lock.mesh = lock_mesh
+        lock.material_override = hair_material
+        lock.position = Vector3(lock_x, 1.82, -0.19)
+        lock.rotation.x = -0.35
+        add_child(lock)
 
     left_arm = Node3D.new()
     left_arm.position = Vector3(-0.43, 1.38, 0)
@@ -1087,11 +1148,21 @@ func _build_character() -> void:
     left_leg = Node3D.new()
     left_leg.position = Vector3(-0.2, 0.68, 0)
     add_child(left_leg)
-    _add_capsule(left_leg, 0.19, 0.82, Color(0.12, 0.15, 0.21), Vector3(0, -0.34, 0))
+    pants_material = StandardMaterial3D.new()
+    pants_material.albedo_color = Color(0.12, 0.15, 0.21)
+    _add_capsule(left_leg, 0.19, 0.82, Color(0.12, 0.15, 0.21), Vector3(0, -0.34, 0)).material_override = pants_material
     right_leg = Node3D.new()
     right_leg.position = Vector3(0.2, 0.68, 0)
     add_child(right_leg)
-    _add_capsule(right_leg, 0.19, 0.82, Color(0.12, 0.15, 0.21), Vector3(0, -0.34, 0))
+    _add_capsule(right_leg, 0.19, 0.82, Color(0.12, 0.15, 0.21), Vector3(0, -0.34, 0)).material_override = pants_material
+
+func set_outfit(top_color: Color, leg_color: Color, hair_color: Color) -> void:
+    if is_instance_valid(outfit_material):
+        outfit_material.albedo_color = top_color
+    if is_instance_valid(pants_material):
+        pants_material.albedo_color = leg_color
+    if is_instance_valid(hair_material):
+        hair_material.albedo_color = hair_color
 
 func _ready() -> void:
     var capsule := CollisionShape3D.new()
@@ -1177,15 +1248,19 @@ func _physics_process(delta: float) -> void:
     var horizontal_speed := Vector2(velocity.x, velocity.z).length()
     if horizontal_speed > 0.25:
         walk_phase += delta * min(horizontal_speed * 1.1, 12.0)
-        left_leg.rotation.x = sin(walk_phase) * 0.62
-        right_leg.rotation.x = -sin(walk_phase) * 0.62
-        left_arm.rotation.x = -sin(walk_phase) * 0.48
-        right_arm.rotation.x = sin(walk_phase) * 0.48
-    else:
-        left_leg.rotation.x = lerp_angle(left_leg.rotation.x, 0.0, delta * 8.0)
-        right_leg.rotation.x = lerp_angle(right_leg.rotation.x, 0.0, delta * 8.0)
-        left_arm.rotation.x = lerp_angle(left_arm.rotation.x, 0.0, delta * 8.0)
-        right_arm.rotation.x = lerp_angle(right_arm.rotation.x, 0.0, delta * 8.0)
+    var targets := {
+        "left_leg": sin(walk_phase) * 0.62 if horizontal_speed > 0.25 else 0.0,
+        "right_leg": -sin(walk_phase) * 0.62 if horizontal_speed > 0.25 else 0.0,
+        "left_arm": -sin(walk_phase) * 0.48 if horizontal_speed > 0.25 else 0.0,
+        "right_arm": sin(walk_phase) * 0.48 if horizontal_speed > 0.25 else 0.0
+    }
+    # Mola/amortecimento nos membros: aceleração, inércia e retorno suave.
+    for limb_name in targets:
+        var limb: Node3D = get(limb_name)
+        var angular_error: float = float(targets[limb_name]) - limb.rotation.x
+        limb_speeds[limb_name] = float(limb_speeds[limb_name]) + angular_error * 30.0 * delta
+        limb_speeds[limb_name] *= exp(-7.5 * delta)
+        limb.rotation.x += float(limb_speeds[limb_name]) * delta
     touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
 '''
 
