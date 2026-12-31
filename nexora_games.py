@@ -1622,8 +1622,8 @@ func _textured_material(color: Color, frequency: float, roughness := 0.92) -> St
     noise.frequency = frequency
     noise.fractal_octaves = 3
     var texture := NoiseTexture2D.new()
-    texture.width = 256
-    texture.height = 256
+    texture.width = 512
+    texture.height = 512
     texture.seamless = true
     texture.noise = noise
     var material := StandardMaterial3D.new()
@@ -1695,7 +1695,7 @@ func _build_world() -> void:
     var mesh := MeshInstance3D.new()
     var terrain := SurfaceTool.new()
     terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var segments := 160 if str(design.get("genre", "")) == "sobrevivência" else 72
+    var segments := 192 if str(design.get("genre", "")) == "sobrevivência" else 72
     var step_size := size / float(segments)
     for x in range(segments):
         for z in range(segments):
@@ -1789,7 +1789,7 @@ func _build_world() -> void:
         add_child(block)
 
     # Cenário com elementos reconhecíveis por bioma, além dos obstáculos básicos.
-    var scenery_count := int(clamp(size * 0.92, 72, 220)) if str(design.get("genre", "")) == "sobrevivência" else int(clamp(size * 0.78, 48, 96))
+    var scenery_count := int(clamp(size * 1.15, 110, 280)) if str(design.get("genre", "")) == "sobrevivência" else int(clamp(size * 0.78, 48, 96))
     for i in range(scenery_count):
         var px := rng.randf_range(-size * 0.46, size * 0.46)
         var pz := rng.randf_range(-size * 0.46, size * 0.46)
@@ -1820,26 +1820,26 @@ func _build_world() -> void:
             trunk.material_override = _asset_material("res://assets/bark.svg", Color(0.28, 0.19, 0.12), 0.98)
             prop.add_child(trunk)
             # Copa em vários volumes e galhos visíveis para quebrar a aparência de árvore geométrica.
-            for branch_index in range(4):
+            for branch_index in range(6):
                 var branch := MeshInstance3D.new()
                 var branch_mesh := CylinderMesh.new()
                 branch_mesh.top_radius = 0.035
                 branch_mesh.bottom_radius = 0.085
                 branch_mesh.height = rng.randf_range(0.85, 1.35)
                 branch.mesh = branch_mesh
-                var branch_angle := TAU * float(branch_index) / 4.0
+                var branch_angle := TAU * float(branch_index) / 6.0
                 branch.position = Vector3(cos(branch_angle) * 0.32, trunk_mesh.height * rng.randf_range(0.55, 0.82), sin(branch_angle) * 0.32)
                 branch.rotation.z = -0.85
                 branch.rotation.y = -branch_angle
                 branch.material_override = _asset_material("res://assets/bark.svg", Color(0.25, 0.16, 0.10), 0.98)
                 prop.add_child(branch)
-            for crown_index in range(6):
+            for crown_index in range(9):
                 var crown := MeshInstance3D.new()
                 var crown_mesh := SphereMesh.new()
                 crown_mesh.radius = rng.randf_range(0.62, 1.12)
                 crown_mesh.height = crown_mesh.radius * rng.randf_range(1.45, 2.0)
                 crown.mesh = crown_mesh
-                var crown_angle := TAU * float(crown_index) / 6.0
+                var crown_angle := TAU * float(crown_index) / 9.0
                 crown.position = Vector3(cos(crown_angle) * rng.randf_range(0.25, 0.72), trunk_mesh.height + rng.randf_range(0.25, 1.1), sin(crown_angle) * rng.randf_range(0.25, 0.72))
                 crown.scale = Vector3(rng.randf_range(0.86, 1.18), rng.randf_range(0.82, 1.22), rng.randf_range(0.86, 1.18))
                 crown.material_override = _asset_material("res://assets/leaves.svg", Color(rng.randf_range(0.055, 0.12), rng.randf_range(0.19, 0.34), rng.randf_range(0.055, 0.13)), 0.96)
@@ -1913,7 +1913,7 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
     grass_batch.transform_format = MultiMesh.TRANSFORM_3D
     grass_batch.use_colors = true
     grass_batch.mesh = blade
-    grass_batch.instance_count = 5200
+    grass_batch.instance_count = 7600
     for i in range(grass_batch.instance_count):
         var gx := rng.randf_range(-world_size * 0.46, world_size * 0.46)
         var gz := rng.randf_range(-world_size * 0.46, world_size * 0.46)
@@ -1938,7 +1938,7 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
     # Arbustos e pedras com formas e escalas variadas quebram a repetição do terreno.
     # Mantém o bloco-base de 170 detalhes e amplia a mata para 420 no modo sobrevivência.
     # for i in range(170):
-    for i in range(420 if str(design.get("genre", "")) == "sobrevivência" else 170):
+    for i in range(520 if str(design.get("genre", "")) == "sobrevivência" else 170):
         var px := rng.randf_range(-world_size * 0.44, world_size * 0.44)
         var pz := rng.randf_range(-world_size * 0.44, world_size * 0.44)
         if absf(pz + 22.0) < 9.0 or Vector2(px, pz).length() < 10.0:
@@ -2047,7 +2047,7 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
 func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     # Árvores tropicais altas e copas sobrepostas formam mata fechada nas duas margens.
     for side in [-1.0, 1.0]:
-        for i in range(42):
+        for i in range(54):
             var tree := Node3D.new()
             var px := rng.randf_range(-84.0, 84.0)
             var pz: float = -22.0 + float(side) * rng.randf_range(9.0, 18.0)
@@ -2064,26 +2064,26 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
             trunk.material_override = _asset_material("res://assets/bark.svg", Color(0.25, 0.16, 0.09), 0.98)
             tree.add_child(trunk)
             # Galhos inclinados saem do tronco em alturas diferentes, evitando a silhueta de cilindro simples.
-            for branch_index in range(5):
+            for branch_index in range(7):
                 var branch := MeshInstance3D.new()
                 var branch_mesh := CylinderMesh.new()
                 branch_mesh.top_radius = 0.045
                 branch_mesh.bottom_radius = 0.105
                 branch_mesh.height = rng.randf_range(1.35, 2.15)
                 branch.mesh = branch_mesh
-                var branch_angle := TAU * float(branch_index) / 5.0 + rng.randf_range(-0.22, 0.22)
+                var branch_angle := TAU * float(branch_index) / 7.0 + rng.randf_range(-0.22, 0.22)
                 branch.position = Vector3(cos(branch_angle) * 0.48, height * rng.randf_range(0.52, 0.78), sin(branch_angle) * 0.48)
                 branch.rotation.z = -0.92
                 branch.rotation.y = -branch_angle
                 branch.material_override = _asset_material("res://assets/bark.svg", Color(0.24, 0.15, 0.085), 0.98)
                 tree.add_child(branch)
-            for crown_index in range(7):
+            for crown_index in range(10):
                 var crown := MeshInstance3D.new()
                 var crown_mesh := SphereMesh.new()
                 crown_mesh.radius = rng.randf_range(1.05, 1.95)
                 crown_mesh.height = crown_mesh.radius * rng.randf_range(1.2, 1.8)
                 crown.mesh = crown_mesh
-                var crown_angle := TAU * float(crown_index) / 7.0
+                var crown_angle := TAU * float(crown_index) / 10.0
                 crown.position = Vector3(cos(crown_angle) * rng.randf_range(0.35, 1.0), height * 0.70 + rng.randf_range(-0.15, 1.15), sin(crown_angle) * rng.randf_range(0.35, 1.0))
                 crown.scale = Vector3(rng.randf_range(0.82, 1.22), rng.randf_range(0.78, 1.28), rng.randf_range(0.82, 1.22))
                 crown.material_override = _asset_material("res://assets/leaves.svg", Color(rng.randf_range(0.035, 0.10), rng.randf_range(0.22, 0.39), rng.randf_range(0.055, 0.15)), 0.96)
