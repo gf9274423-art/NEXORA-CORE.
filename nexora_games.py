@@ -1104,7 +1104,7 @@ func _build_world() -> void:
             trunk_mesh.height = rng.randf_range(2.2, 3.8)
             trunk.mesh = trunk_mesh
             trunk.position.y = trunk_mesh.height * 0.5
-            trunk.material_override = _material(Color(0.28, 0.19, 0.12))
+            trunk.material_override = _asset_material("res://assets/bark.svg", Color(0.28, 0.19, 0.12))
             prop.add_child(trunk)
             var crown := MeshInstance3D.new()
             var crown_mesh := SphereMesh.new()
@@ -1112,7 +1112,7 @@ func _build_world() -> void:
             crown_mesh.height = crown_mesh.radius * 1.8
             crown.mesh = crown_mesh
             crown.position.y = trunk_mesh.height + crown_mesh.radius * 0.45
-            crown.material_override = _material(Color(0.075, rng.randf_range(0.20, 0.32), 0.11))
+            crown.material_override = _asset_material("res://assets/leaves.svg", Color(0.075, rng.randf_range(0.20, 0.32), 0.11), 0.88)
             prop.add_child(crown)
             var upper_crown := MeshInstance3D.new()
             var upper_mesh := SphereMesh.new()
@@ -1120,7 +1120,7 @@ func _build_world() -> void:
             upper_mesh.height = upper_mesh.radius * 1.8
             upper_crown.mesh = upper_mesh
             upper_crown.position = Vector3(rng.randf_range(-0.35, 0.35), trunk_mesh.height + crown_mesh.radius * 0.95, rng.randf_range(-0.3, 0.3))
-            upper_crown.material_override = _material(Color(0.10, rng.randf_range(0.25, 0.37), 0.13))
+            upper_crown.material_override = _asset_material("res://assets/leaves.svg", Color(0.10, rng.randf_range(0.25, 0.37), 0.13), 0.88)
             prop.add_child(upper_crown)
         elif str(design.get("environment", "nature")) == "city":
             var building := MeshInstance3D.new()
@@ -1208,7 +1208,7 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
                 trunk_mesh.height = rng.randf_range(1.8, 3.0)
                 trunk.mesh = trunk_mesh
                 trunk.position.y = trunk_mesh.height * 0.5
-                trunk.material_override = _material(Color(0.25, 0.20, 0.16))
+                trunk.material_override = _asset_material("res://assets/bark.svg", Color(0.25, 0.20, 0.16))
                 prop.add_child(trunk)
                 for tier in range(3):
                     var pine := MeshInstance3D.new()
@@ -1218,7 +1218,7 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
                     cone.height = 1.35
                     pine.mesh = cone
                     pine.position.y = trunk_mesh.height * 0.55 + float(tier) * 0.72
-                    pine.material_override = _material(Color(0.82, 0.90, 0.94))
+                    pine.material_override = _asset_material("res://assets/leaves.svg", Color(0.70, 0.82, 0.88), 0.9)
                     prop.add_child(pine)
             else:
                 if i % 3 == 0:
@@ -2046,6 +2046,9 @@ func _build_character() -> void:
     head.mesh = head_mesh
     var skin := StandardMaterial3D.new()
     skin.albedo_color = Color(0.72, 0.58, 0.46)
+    skin.albedo_texture = load("res://assets/skin.svg")
+    skin.roughness = 0.82
+    skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     head.material_override = skin
     head.position = Vector3(0, 1.72, 0)
     add_child(head)
@@ -2528,6 +2531,8 @@ func _make_part(mesh: Mesh, color: Color, at: Vector3) -> MeshInstance3D:
     var material := StandardMaterial3D.new()
     material.albedo_color = color
     material.roughness = 0.95
+    material.albedo_texture = load("res://assets/zombie_skin.svg") if is_zombie else load("res://assets/skin.svg")
+    material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     part.material_override = material
     part.position = at
     add_child(part)
@@ -2562,6 +2567,8 @@ func _ready() -> void:
         arm_part.mesh = arm
         var arm_mat := StandardMaterial3D.new()
         arm_mat.albedo_color = skin
+        arm_mat.albedo_texture = load("res://assets/zombie_skin.svg") if is_zombie else load("res://assets/skin.svg")
+        arm_mat.roughness = 0.94
         arm_part.material_override = arm_mat
         arm_part.position = Vector3(0, -0.34, -0.16 if is_zombie else 0.0)
         arm_pivot.add_child(arm_part)
@@ -2635,7 +2642,10 @@ TEXTURE_FILES = {
     "assets/dirt.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#554332"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="4" seed="8"/><feColorMatrix values=".42 0 0 0 .12 .3 0 0 0 .08 .2 0 0 0 .04 0 0 0 .65 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g fill="#8a704d" opacity=".6"><circle cx="24" cy="46" r="3"/><circle cx="91" cy="122" r="2"/><circle cx="183" cy="51" r="4"/><circle cx="211" cy="197" r="3"/><circle cx="63" cy="221" r="2"/></g></svg>""",
     "assets/rock.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#555a54"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="4" seed="21"/><feColorMatrix values=".42 0 0 0 .16 .42 0 0 0 .17 .42 0 0 0 .16 0 0 0 .7 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g stroke="#858b82" opacity=".55" fill="none"><path d="M-10 70L85 24l40 38 90-28M20 170l64-42 52 30 90-54M80 270l40-78 60-22"/></g></svg>""",
     "assets/bark.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#49301e"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".035 .28" numOctaves="3" seed="17"/><feColorMatrix values=".5 0 0 0 .14 .3 0 0 0 .08 .18 0 0 0 .03 0 0 0 .7 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g stroke="#9a6a3e" stroke-width="3" opacity=".6"><path d="M28 0l-9 256M82 0l-5 256M146 0l-8 256M207 0l-4 256"/></g></svg>""",
-    "assets/leaves.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#29452b"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".11" numOctaves="3" seed="5"/><feColorMatrix values=".3 0 0 0 .1 .4 0 0 0 .18 .25 0 0 0 .08 0 0 0 .6 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g fill="#66834a" opacity=".75"><ellipse cx="35" cy="40" rx="18" ry="8" transform="rotate(-32 35 40)"/><ellipse cx="113" cy="87" rx="22" ry="9" transform="rotate(25 113 87)"/><ellipse cx="208" cy="43" rx="19" ry="8" transform="rotate(-20 208 43)"/><ellipse cx="62" cy="190" rx="22" ry="9" transform="rotate(34 62 190)"/><ellipse cx="185" cy="207" rx="24" ry="9" transform="rotate(-28 185 207)"/></g></svg>"""
+    "assets/leaves.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#29452b"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".11" numOctaves="3" seed="5"/><feColorMatrix values=".3 0 0 0 .1 .4 0 0 0 .18 .25 0 0 0 .08 0 0 0 .6 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g fill="#66834a" opacity=".75"><ellipse cx="35" cy="40" rx="18" ry="8" transform="rotate(-32 35 40)"/><ellipse cx="113" cy="87" rx="22" ry="9" transform="rotate(25 113 87)"/><ellipse cx="208" cy="43" rx="19" ry="8" transform="rotate(-20 208 43)"/><ellipse cx="62" cy="190" rx="22" ry="9" transform="rotate(34 62 190)"/><ellipse cx="185" cy="207" rx="24" ry="9" transform="rotate(-28 185 207)"/></g></svg>""",
+    "assets/skin.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#a97858"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".075" numOctaves="3" seed="23"/></filter><rect width="256" height="256" filter="url(#n)" opacity=".30"/></svg>""",
+    "assets/zombie_skin.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#526348"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="4" seed="31"/></filter><rect width="256" height="256" filter="url(#n)" opacity=".55"/></svg>""",
+    "assets/fish_scales.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#477d83"/><g fill="none" stroke="#b8d4c8" stroke-width="2" opacity=".7"><path d="M0 30q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0M0 78q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0M0 126q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0M0 174q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0M0 222q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0"/></g></svg>"""
 }
 
 
