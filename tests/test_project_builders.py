@@ -642,10 +642,13 @@ def test_survival_has_mobile_graphics_presets_animated_water_and_smooth_lighting
     assert "water_mesh.subdivide_width = 112" in script
     assert "world_sun.rotation_degrees.x = sun_angle" in script
     assert "smoothstep(0.0, 1.0, absf(day_clock - 600.0) / 600.0)" in script
-    assert 'leg.add_to_group("animal_leg")' in script
+    assert 'var animal_skeleton := Skeleton3D.new()' in script
+    assert 'BoneAttachment3D.new()' in script
+    assert 'var segments := 320 if str(design.get("genre", "")) == "sobrevivência" else 72' in script
+    assert 'var ground_normal := Vector3(-slope_x, 1.0, -slope_z).normalized()' in script
     animal_script = (tmp_path / result["game"] / "scripts" / "animal.gd").read_text(encoding="utf-8")
     assert "func _animate_body(delta: float, moving: bool)" in animal_script
-    assert "leg.rotation.z = lerpf" in animal_script
+    assert 'skeleton.set_bone_pose_rotation(bone_index' in animal_script
 
 
 
