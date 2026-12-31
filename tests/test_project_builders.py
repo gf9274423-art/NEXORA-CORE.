@@ -482,3 +482,24 @@ def test_survival_fishing_has_fifty_named_species_and_species_specific_cooking(t
     assert 'FISH_SPECIES.size() - 1' in script
     assert '"Peixe cru: " + species' in script
     assert '"Peixe assado: " + species' in script
+
+
+def test_survival_stage_three_has_craftable_vehicles_and_building_parts(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="NEXORA Construção",
+        description="Sobrevivência com construção, carro, barco e avião",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    for method in ("_craft_car", "_craft_boat", "_craft_plane", "_toggle_vehicle", "_create_vehicle_visual"):
+        assert f"func {method}" in script
+    for vehicle in ("Carro", "Barco", "Avião de madeira"):
+        assert f'"{vehicle}"' in script
+    for part in ("Piso", "Parede", "Telhado", "Porta"):
+        assert f'"{part}"' in script
+    assert 'player.set("move_speed", 12.0)' in script
+    assert 'player.set("move_speed", 8.0)' in script
+    assert 'player.set("move_speed", 14.0)' in script
+    assert "vehicle_durability := 100.0" in script
