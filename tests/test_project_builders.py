@@ -786,3 +786,28 @@ def test_survival_dust_only_appears_in_direct_light_with_soft_depth_fade_and_tur
     assert "if (LIGHT_IS_DIRECTIONAL)" in script
     assert "DIFFUSE_LIGHT += LIGHT_COLOR * direct_light * ATTENUATION" in script
     assert "BaseMaterial3D.SHADING_MODE_UNSHADED" not in script[script.index('dust_particles = GPUParticles3D.new()'):script.index("weather_timer = 0.0")]
+
+
+
+def test_survival_player_and_animals_emit_speed_scaled_surface_footstep_dust(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="NEXORA Surface Footsteps",
+        description="Sobrevivência com poeira ao caminhar em terra, areia e folhas secas",
+        genre="sobrevivência",
+    ))
+    scripts_dir = tmp_path / result["game"] / "scripts"
+    player_script = (scripts_dir / "player.gd").read_text(encoding="utf-8")
+    animal_script = (scripts_dir / "animal.gd").read_text(encoding="utf-8")
+    main_script = (scripts_dir / "main.gd").read_text(encoding="utf-8")
+    for script in (player_script, animal_script):
+        assert "func _detect_ground_surface() -> String:" in script
+        assert '"folha_seca"' in script and '"areia"' in script and '"terra"' in script
+        assert "func _update_footstep_dust(delta: float) -> void:" in script
+        assert "var speed_factor := clampf(movement_speed / 7.0" in script
+        assert "puff.amount = burst_amount" in script
+        assert "puff.one_shot = true" in script
+    assert "floor.set_meta(\"surface_type\", \"areia\" if str(design.get(\"environment\", \"\")) == \"desert\" else \"terra\")" in main_script
+    assert "_update_footstep_dust(delta)" in player_script
+    assert "_update_footstep_dust(delta)" in animal_script
