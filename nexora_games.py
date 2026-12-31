@@ -346,6 +346,13 @@ var prepared_ground: Array[Vector2i] = []
 var cleared_vegetation := 0
 var game_world_ready := false
 var pending_world_entry := false
+var excavation_sites: Array[Dictionary] = []
+var world_floor_body: StaticBody3D
+var world_terrain_mesh: MeshInstance3D
+var world_terrain_material: Material
+var world_terrain_size := 90.0
+var world_terrain_segments := 320
+var underground_csg: CSGCombiner3D
 
 func _ready() -> void:
     # O lobby sempre aparece ao abrir o aplicativo. O mundo é preparado
@@ -642,7 +649,8 @@ func _capture_multiplayer_world() -> Dictionary:
         "weather_index": weather_index,
         "buildings": [],
         "farms": [],
-        "prepared_ground": prepared_ground.map(func(cell): return [cell.x, cell.y])
+        "prepared_ground": prepared_ground.map(func(cell): return [cell.x, cell.y]),
+        "excavation_sites": excavation_sites.duplicate(true)
     }
     for plot_data in farm_plots:
         var farm_root: Node3D = plot_data.get("root")
@@ -832,6 +840,13 @@ func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool 
     for cell_data in snapshot.get("prepared_ground", []):
         if cell_data is Array and cell_data.size() >= 2:
             prepared_ground.append(Vector2i(int(cell_data[0]), int(cell_data[1])))
+    excavation_sites.clear()
+    for excavation_data in snapshot.get("excavation_sites", []):
+        if excavation_data is Dictionary:
+            excavation_sites.append(excavation_data.duplicate(true))
+    if not excavation_sites.is_empty():
+        _rebuild_terrain_surface()
+        _rebuild_underground_csg()
     day_clock = float(snapshot.get("day_clock", day_clock))
     weather_index = int(snapshot.get("weather_index", weather_index))
     for old_piece in get_tree().get_nodes_in_group("survival_buildings"):
@@ -1883,6 +1898,119 @@ func _terrain_height(x: float, z: float) -> float:
     edge_blend = edge_blend * edge_blend * (3.0 - 2.0 * edge_blend)
     return maxf(-0.25, terrain_height * (1.0 - edge_blend) + 0.08)
 
+func _rebuild_terrain_surface() -> void:
+    if not is_instance_valid(world_terrain_mesh):
+        return
+    var terrain := SurfaceTool.new()
+    terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var step_size := world_terrain_size / float(world_terrain_segments)
+    for x in range(world_terrain_segments):
+        for z in range(world_terrain_segments):
+            var x0 := -world_terrain_size * 0.5 + float(x) * step_size
+            var x1 := x0 + step_size
+            var z0 := -world_terrain_size * 0.5 + float(z) * step_size
+            var z1 := z0 + step_size
+            var center := Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5)
+            var carved := false
+            for site in excavation_sites:
+                if center.distance_to(Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))) < float(site.get("radius", 1.4)):
+                    carved = true
+                    break
+            if carved:
+                continue
+            var a := Vector3(x0, _terrain_height(x0, z0), z0)
+            var b := Vector3(x1, _terrain_height(x1, z0), z0)
+            var c := Vector3(x0, _terrain_height(x0, z1), z1)
+            var d := Vector3(x1, _terrain_height(x1, z1), z1)
+            terrain.set_uv(Vector2(float(x) / world_terrain_segments, float(z) / world_terrain_segments))
+            terrain.add_vertex(a)
+            terrain.set_uv(Vector2(float(x) / world_terrain_segments, float(z + 1) / world_terrain_segments))
+            terrain.add_vertex(c)
+            terrain.set_uv(Vector2(float(x + 1) / world_terrain_segments, float(z) / world_terrain_segments))
+            terrain.add_vertex(b)
+            terrain.set_uv(Vector2(float(x + 1) / world_terrain_segments, float(z) / world_terrain_segments))
+            terrain.add_vertex(b)
+            terrain.set_uv(Vector2(float(x) / world_terrain_segments, float(z + 1) / world_terrain_segments))
+            terrain.add_vertex(c)
+            terrain.set_uv(Vector2(float(x + 1) / world_terrain_segments, float(z + 1) / world_terrain_segments))
+            terrain.add_vertex(d)
+    terrain.generate_normals()
+    world_terrain_mesh.mesh = terrain.commit()
+    for old_collision in world_floor_body.get_children():
+        if old_collision is CollisionShape3D:
+            old_collision.queue_free()
+    var terrain_collision := CollisionShape3D.new()
+    terrain_collision.shape = world_terrain_mesh.mesh.create_trimesh_shape()
+    world_floor_body.add_child(terrain_collision)
+
+func _rebuild_underground_csg() -> void:
+    if is_instance_valid(underground_csg):
+        underground_csg.queue_free()
+    underground_csg = CSGCombiner3D.new()
+    underground_csg.name = "Escavacao_CSG"
+    underground_csg.use_collision = true
+    var earth := CSGBox3D.new()
+    earth.name = "Massa_Terrestre"
+    earth.size = Vector3(world_terrain_size, 145.0, world_terrain_size)
+    earth.position = Vector3(0.0, -52.5, 0.0)
+    underground_csg.add_child(earth)
+    for index in range(excavation_sites.size()):
+        var site: Dictionary = excavation_sites[index]
+        var hole := CSGBox3D.new()
+        hole.name = "Escavacao_%d" % index
+        hole.operation = CSGShape3D.OPERATION_SUBTRACTION
+        var depth := clampf(float(site.get("depth", 2.0)), 1.0, 40.0)
+        var radius := clampf(float(site.get("radius", 1.4)), 1.0, 1.6)
+        hole.size = Vector3(radius * 2.0, 20.0 + depth, radius * 2.0)
+        hole.position = Vector3(float(site.get("x", 0.0)), (20.0 - depth) * 0.5, float(site.get("z", 0.0)))
+        underground_csg.add_child(hole)
+    add_child(underground_csg)
+
+func _dig_ground() -> void:
+    if not survival_enabled:
+        return
+    if inventory.call("get_count", "Picareta") <= 0:
+        win_label.text = "Fabrique uma picareta na mesa de trabalho para escavar."
+        return
+    if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
+        win_label.text = "Somente o anfitrião pode escavar neste mundo."
+        return
+    if not room_code.is_empty() and not network_is_host:
+        win_label.text = "Somente o anfitrião pode escavar neste mundo."
+        return
+    var forward := -player.global_transform.basis.z
+    var target := player.global_position + forward * 2.6
+    var ground_x := snappedf(target.x, 2.8)
+    var ground_z := snappedf(target.z, 2.8)
+    if absf(ground_x) > world_terrain_size * 0.46 or absf(ground_z) > world_terrain_size * 0.46:
+        win_label.text = "Chegue mais para dentro da ilha para escavar."
+        return
+    var existing_depth := 0.0
+    var site_index := -1
+    for index in range(excavation_sites.size()):
+        var site: Dictionary = excavation_sites[index]
+        if Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0))).distance_to(Vector2(ground_x, ground_z)) < 1.2:
+            existing_depth = float(site.get("depth", 0.0))
+            site_index = index
+            break
+    if existing_depth >= 12.0:
+        win_label.text = "Esta escavação chegou a 12 m. Amplie a entrada antes de aprofundar."
+        return
+    var surface_y := _terrain_height(ground_x, ground_z)
+    if site_index < 0:
+        excavation_sites.append({"x": ground_x, "z": ground_z, "depth": 1.5, "radius": 1.4})
+    else:
+        excavation_sites[site_index]["depth"] = minf(existing_depth + 1.5, 12.0)
+    inventory.call("add_item", "Terra", 2)
+    var layer_depth := existing_depth + 1.5
+    var material_name := "Húmus" if layer_depth < 0.55 else ("Terra" if layer_depth < 4.0 else ("Argila" if layer_depth < 8.0 else "Cascalho"))
+    inventory.call("add_item", material_name, 1)
+    _rebuild_terrain_surface()
+    _rebuild_underground_csg()
+    win_label.text = "Escavação aberta: %.1f m • +2 terra e +1 %s." % [layer_depth, material_name]
+    _refresh_inventory_ui()
+    _save_multiplayer_world()
+
 func _build_world() -> void:
     var env := WorldEnvironment.new()
     var environment := Environment.new()
@@ -1923,13 +2051,17 @@ func _build_world() -> void:
     add_child(sun)
 
     var size := float(design.get("world_size", 90))
+    world_terrain_size = size
+    world_terrain_segments = 320 if str(design.get("genre", "")) == "sobrevivência" else 72
     var floor := StaticBody3D.new()
+    world_floor_body = floor
     floor.name = "WorldFloor"
     floor.set_meta("surface_type", "areia" if str(design.get("environment", "")) == "desert" else "terra")
     var mesh := MeshInstance3D.new()
+    world_terrain_mesh = mesh
     var terrain := SurfaceTool.new()
     terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var segments := 320 if str(design.get("genre", "")) == "sobrevivência" else 72
+    var segments := world_terrain_segments
     var step_size := size / float(segments)
     for x in range(segments):
         for z in range(segments):
@@ -1962,6 +2094,7 @@ func _build_world() -> void:
         "city": ground_color = Color(0.28, 0.30, 0.34)
     var ground_base := _textured_material(ground_color, 0.055, 0.98)
     mesh.material_override = _wet_surface_material(ground_base.albedo_texture, ground_color, 0.98)
+    world_terrain_material = mesh.material_override
     floor.add_child(mesh)
 
     # Estratos subterrâneos visíveis nas bordas e cortes do terreno:
@@ -2044,15 +2177,7 @@ func _build_world() -> void:
 
     # Base subterrânea sólida até 125 metros; as camadas visuais acima
     # descrevem a composição geológica de forma simplificada.
-    var underground_mass := StaticBody3D.new()
-    underground_mass.name = "Underground_Solid_Earth"
-    underground_mass.position = Vector3(0.0, -62.5, 0.0)
-    var underground_collision := CollisionShape3D.new()
-    var underground_shape := BoxShape3D.new()
-    underground_shape.size = Vector3(size, 125.0, size)
-    underground_collision.shape = underground_shape
-    underground_mass.add_child(underground_collision)
-    add_child(underground_mass)
+    _rebuild_underground_csg()
 
     var body := CollisionShape3D.new()
     body.shape = mesh.mesh.create_trimesh_shape()
@@ -3901,6 +4026,11 @@ func _build_hud() -> void:
         pickaxe_button.text = "FABRICAR PICARETA"
         pickaxe_button.pressed.connect(_craft_pickaxe)
         column.add_child(pickaxe_button)
+        var dig_button := Button.new()
+        dig_button.text = "ESCAVAR • ABRIR CAVERNA"
+        dig_button.custom_minimum_size.y = 44
+        dig_button.pressed.connect(_dig_ground)
+        column.add_child(dig_button)
         wall_button = Button.new()
         wall_button.text = "CONSTRUIR PAREDE"
         wall_button.pressed.connect(_build_wall)
