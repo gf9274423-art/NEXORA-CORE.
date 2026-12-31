@@ -660,3 +660,15 @@ def test_survival_mobile_controls_include_fixed_virtual_joystick_and_camera_drag
     assert 'func _update_joystick_visual()' in script
     assert 'event.position.x > split' in script
     assert 'touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)' in script
+
+
+
+def test_survival_local_saves_are_isolated_per_world():
+    save_script = nexora_games.SAVE_SCRIPT
+    main_script = nexora_games.MAIN_SCRIPT
+    assert 'user://nexora_world_%s_save.json' in save_script
+    assert 'static func save_session(game_title: String, inventory: Dictionary, progress: int, world_id: String = "main")' in save_script
+    assert 'static func load_session(world_id: String = "main")' in save_script
+    assert 'user://nexora_save.json' in save_script
+    assert 'SAVE_SCRIPT.load_session(active_world_id)' in main_script
+    assert main_script.count('inventory.call("to_dict"), collected, str(design.get("world_id", "main")))') == 4
