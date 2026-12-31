@@ -340,6 +340,8 @@ var rain_particles: GPUParticles3D
 var leaf_particles: GPUParticles3D
 var dust_particles: GPUParticles3D
 var weather_names := ["CÉU LIMPO", "NUBLADO", "CHUVA", "TEMPESTADE"]
+var prepared_ground: Array[Vector2i] = []
+var cleared_vegetation := 0
 
 func _ready() -> void:
     # O lobby sempre aparece ao abrir o aplicativo. O mundo é preparado
@@ -632,7 +634,8 @@ func _capture_multiplayer_world() -> Dictionary:
         "day_clock": day_clock,
         "weather_index": weather_index,
         "buildings": [],
-        "farms": []
+        "farms": [],
+        "prepared_ground": prepared_ground.map(func(cell): return [cell.x, cell.y])
     }
     for plot_data in farm_plots:
         var farm_root: Node3D = plot_data.get("root")
@@ -818,6 +821,10 @@ func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool 
         hunger = float(snapshot.get("hunger", hunger))
         thirst = float(snapshot.get("thirst", thirst))
         body_temperature = float(snapshot.get("body_temperature", body_temperature))
+    prepared_ground.clear()
+    for cell_data in snapshot.get("prepared_ground", []):
+        if cell_data is Array and cell_data.size() >= 2:
+            prepared_ground.append(Vector2i(int(cell_data[0]), int(cell_data[1])))
     day_clock = float(snapshot.get("day_clock", day_clock))
     weather_index = int(snapshot.get("weather_index", weather_index))
     for old_piece in get_tree().get_nodes_in_group("survival_buildings"):
@@ -1765,6 +1772,7 @@ func _build_world() -> void:
         var tree_size := rng.randf_range(0.72, 1.48)
         prop.scale = Vector3(tree_size, tree_size, tree_size)
         if str(design.get("environment", "nature")) == "nature":
+            prop.add_to_group("harvestable_trees")
             var trunk := MeshInstance3D.new()
             var trunk_mesh := CylinderMesh.new()
             trunk_mesh.top_radius = 0.22
@@ -1891,12 +1899,13 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
     add_child(grass_instance)
 
     # Arbustos e pedras com formas e escalas variadas quebram a repetição do terreno.
-    for i in range(170):
+    for i in range(420 if str(design.get("genre", "")) == "sobrevivência" else 170):
         var px := rng.randf_range(-world_size * 0.44, world_size * 0.44)
         var pz := rng.randf_range(-world_size * 0.44, world_size * 0.44)
         if absf(pz + 22.0) < 9.0 or Vector2(px, pz).length() < 10.0:
             continue
         var detail := Node3D.new()
+        detail.add_to_group("harvestable_brush")
         detail.position = Vector3(px, _terrain_height(px, pz), pz)
         detail.rotation.y = rng.randf_range(0.0, TAU)
         if i % 3 != 0:
@@ -2832,12 +2841,93 @@ func _craft_pickaxe() -> void:
     win_label.text = "Picareta fabricada."
     _refresh_inventory_ui()
 
+
+func _nearby_world_nodes(group_name: String, max_distance: float) -> Array:
+    var found: Array = []
+    for node in get_tree().get_nodes_in_group(group_name):
+        if is_instance_valid(node) and node.global_position.distance_to(player.global_position) <= max_distance:
+            found.append(node)
+    return found
+
+func _fell_nearby_tree() -> void:
+    if inventory.call("get_count", "Machado") <= 0:
+        win_label.text = "Você precisa fabricar um machado na mesa de trabalho."
+        return
+    var trees := _nearby_world_nodes("harvestable_trees", 4.5)
+    if trees.is_empty():
+        win_label.text = "Chegue perto de uma árvore para cortá-la."
+        return
+    var tree: Node3D = trees[0]
+    var tree_pos := tree.global_position
+    var stump := MeshInstance3D.new()
+    var stump_mesh := CylinderMesh.new()
+    stump_mesh.top_radius = 0.28
+    stump_mesh.bottom_radius = 0.36
+    stump_mesh.height = 0.34
+    stump.mesh = stump_mesh
+    stump.position = Vector3(tree_pos.x, _terrain_height(tree_pos.x, tree_pos.z) + 0.17, tree_pos.z)
+    stump.material_override = _asset_material("res://assets/bark.svg", Color(0.30, 0.19, 0.11))
+    add_child(stump)
+    tree.queue_free()
+    inventory.call("add_item", "Madeira", 5)
+    inventory.call("add_item", "Fibra", 2)
+    win_label.text = "Árvore derrubada! +5 madeiras, +2 fibras. O toco ficou no local."
+    _refresh_inventory_ui()
+
+func _clear_nearby_brush() -> void:
+    if inventory.call("get_count", "Foice") <= 0:
+        win_label.text = "Fabrique uma foice para cortar o mato."
+        return
+    var brush := _nearby_world_nodes("harvestable_brush", 4.5)
+    if brush.is_empty():
+        win_label.text = "Não há arbustos próximos para limpar."
+        return
+    var removed := 0
+    for node in brush:
+        if removed >= 5:
+            break
+        node.queue_free()
+        removed += 1
+    inventory.call("add_item", "Fibra", removed * 2)
+    cleared_vegetation += removed
+    win_label.text = "Mato limpo! +%d fibras." % (removed * 2)
+    _refresh_inventory_ui()
+
+func _prepare_ground() -> void:
+    if inventory.call("get_count", "Enxada") <= 0:
+        win_label.text = "Fabrique uma enxada para preparar o terreno."
+        return
+    var cell := Vector2i(roundi(player.global_position.x / 3.5), roundi(player.global_position.z / 3.5))
+    if prepared_ground.has(cell):
+        win_label.text = "Este pedaço de terreno já está preparado."
+        return
+    prepared_ground.append(cell)
+    var patch := MeshInstance3D.new()
+    var patch_mesh := PlaneMesh.new()
+    patch_mesh.size = Vector2(3.3, 3.3)
+    patch.mesh = patch_mesh
+    patch.position = Vector3(float(cell.x) * 3.5, _terrain_height(float(cell.x) * 3.5, float(cell.y) * 3.5) + 0.035, float(cell.y) * 3.5)
+    patch.material_override = _asset_material("res://assets/dirt.svg", Color(0.34, 0.24, 0.15))
+    patch.name = "TerraPreparada"
+    add_child(patch)
+    win_label.text = "Terra preparada! Agora construa sobre este pedaço."
+    
+func _is_ground_prepared(position: Vector3) -> bool:
+    var cell := Vector2i(roundi(position.x / 3.5), roundi(position.z / 3.5))
+    return prepared_ground.has(cell)
+
+
 func _place_building_piece(piece_name: String, size: Vector3, color: Color, cost: int) -> void:
     if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
         win_label.text = "Somente o anfitrião pode construir neste mundo."
         return
     if not room_code.is_empty() and not network_is_host:
         win_label.text = "Somente o anfitrião pode construir neste mundo."
+        return
+    var forward := -player.global_transform.basis.z
+    var base := player.global_position + forward * 4.0
+    if not _is_ground_prepared(base):
+        win_label.text = "Limpe as árvores e o mato e prepare o chão com a enxada antes de construir."
         return
     if inventory.call("get_count", "Madeira") < cost:
         win_label.text = "%s exige %d madeiras." % [piece_name, cost]
@@ -2856,9 +2946,7 @@ func _place_building_piece(piece_name: String, size: Vector3, color: Color, cost
     shape.size = size
     collision.shape = shape
     piece.add_child(collision)
-    var forward := -player.global_transform.basis.z
     var right := player.global_transform.basis.x
-    var base := player.global_position + forward * 4.0
     if piece_name == "Piso":
         piece.global_position = base + Vector3(0, size.y * 0.5, 0)
     elif piece_name == "Telhado":
@@ -3242,6 +3330,18 @@ func _build_hud() -> void:
         axe_button.text = "FABRICAR MACHADO"
         axe_button.pressed.connect(_craft_axe)
         column.add_child(axe_button)
+        var fell_button := Button.new()
+        fell_button.text = "USAR MACHADO • CORTAR ÁRVORE"
+        fell_button.pressed.connect(_fell_nearby_tree)
+        column.add_child(fell_button)
+        var sickle_button := Button.new()
+        sickle_button.text = "USAR FOICE • LIMPAR MATO"
+        sickle_button.pressed.connect(_clear_nearby_brush)
+        column.add_child(sickle_button)
+        var hoe_button := Button.new()
+        hoe_button.text = "USAR ENXADA • PREPARAR TERRENO"
+        hoe_button.pressed.connect(_prepare_ground)
+        column.add_child(hoe_button)
         pickaxe_button = Button.new()
         pickaxe_button.text = "FABRICAR PICARETA"
         pickaxe_button.pressed.connect(_craft_pickaxe)
