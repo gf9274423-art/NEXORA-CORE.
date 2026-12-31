@@ -352,7 +352,7 @@ var world_terrain_mesh: MeshInstance3D
 var world_terrain_material: Material
 var world_terrain_size := 90.0
 var world_terrain_segments := 320
-var underground_csg: CSGCombiner3D
+var underground_csg: Node3D
 
 func _ready() -> void:
     # O lobby sempre aparece ao abrir o aplicativo. O mundo é preparado
@@ -846,7 +846,7 @@ func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool 
             excavation_sites.append(excavation_data.duplicate(true))
     if not excavation_sites.is_empty():
         _rebuild_terrain_surface()
-        _rebuild_underground_csg()
+        _rebuild_underground_system()
     day_clock = float(snapshot.get("day_clock", day_clock))
     weather_index = int(snapshot.get("weather_index", weather_index))
     for old_piece in get_tree().get_nodes_in_group("survival_buildings"):
@@ -1945,30 +1945,158 @@ func _rebuild_terrain_surface() -> void:
     terrain_collision.shape = world_terrain_mesh.mesh.create_trimesh_shape()
     world_floor_body.add_child(terrain_collision)
 
-func _rebuild_underground_csg() -> void:
+func _add_underground_box(parent: Node3D, node_name: String, box_size: Vector3, box_position: Vector3, tint: Color) -> StaticBody3D:
+    var body := StaticBody3D.new()
+    body.name = node_name
+    body.position = box_position
+    var visual := MeshInstance3D.new()
+    var box_mesh := BoxMesh.new()
+    box_mesh.size = box_size
+    visual.mesh = box_mesh
+    visual.material_override = _material(tint)
+    body.add_child(visual)
+    var collision := CollisionShape3D.new()
+    var box_shape := BoxShape3D.new()
+    box_shape.size = box_size
+    collision.shape = box_shape
+    body.add_child(collision)
+    parent.add_child(body)
+    return body
+
+func _rebuild_underground_system() -> void:
     if is_instance_valid(underground_csg):
         underground_csg.queue_free()
-    underground_csg = CSGCombiner3D.new()
-    underground_csg.name = "Escavacao_CSG"
-    underground_csg.use_collision = true
-    var earth := CSGBox3D.new()
-    earth.name = "Massa_Terrestre"
-    earth.size = Vector3(world_terrain_size, 145.0, world_terrain_size)
-    earth.position = Vector3(0.0, -52.5, 0.0)
-    underground_csg.add_child(earth)
-    for index in range(excavation_sites.size()):
-        var site: Dictionary = excavation_sites[index]
-        var hole := CSGBox3D.new()
-        hole.name = "Escavacao_%d" % index
-        hole.operation = CSGShape3D.OPERATION_SUBTRACTION
-        var depth := clampf(float(site.get("depth", 1.5)), 1.0, 12.0)
-        var radius := clampf(float(site.get("radius", 1.4)), 1.0, 1.6)
-        var surface_y := float(site.get("surface_y", _terrain_height(float(site.get("x", 0.0)), float(site.get("z", 0.0)))))
-        var cut_above_surface := 1.2
-        hole.size = Vector3(radius * 2.0, depth + cut_above_surface, radius * 2.0)
-        hole.position = Vector3(float(site.get("x", 0.0)), surface_y + (cut_above_surface - depth) * 0.5, float(site.get("z", 0.0)))
-        underground_csg.add_child(hole)
+    underground_csg = Node3D.new()
+    underground_csg.name = "Underground_Caves"
     add_child(underground_csg)
+    var layer_depths := [0.0, 0.18, 0.55, 1.4, 4.0, 8.0, 13.0, 22.0, 34.0, 52.0, 72.0, 96.0, 125.0]
+    var layer_colors := [
+        Color(0.20, 0.30, 0.12), Color(0.16, 0.105, 0.055),
+        Color(0.34, 0.22, 0.12), Color(0.48, 0.30, 0.16),
+        Color(0.58, 0.39, 0.22), Color(0.62, 0.48, 0.31),
+        Color(0.76, 0.65, 0.46), Color(0.48, 0.39, 0.27),
+        Color(0.42, 0.31, 0.22), Color(0.48, 0.43, 0.36),
+        Color(0.36, 0.34, 0.31), Color(0.23, 0.25, 0.27)
+    ]
+    for site_index in range(excavation_sites.size()):
+        var site: Dictionary = excavation_sites[site_index]
+        var center_x := float(site.get("x", 0.0))
+        var center_z := float(site.get("z", 0.0))
+        var surface_y := float(site.get("surface_y", _terrain_height(center_x, center_z)))
+        var depth := clampf(float(site.get("depth", 1.5)), 1.0, 12.0)
+        var shaft_width := clampf(float(site.get("radius", 1.4)) * 2.0, 2.6, 3.2)
+        var half_shaft := shaft_width * 0.5
+        var floor_y := surface_y - depth
+        var segment_top := 0.0
+        for layer_index in range(layer_colors.size()):
+            if segment_top >= depth:
+                break
+            var segment_bottom := minf(depth, float(layer_depths[layer_index + 1]))
+            if segment_bottom <= segment_top:
+                continue
+            var segment_height := segment_bottom - segment_top
+            var segment_y := surface_y - (segment_top + segment_bottom) * 0.5
+            var layer_tint: Color = layer_colors[layer_index]
+            _add_underground_box(underground_csg, "Shaft_Wall_L_%d_%d" % [site_index, layer_index], Vector3(0.24, segment_height, shaft_width + 0.24), Vector3(center_x - half_shaft - 0.12, segment_y, center_z), layer_tint)
+            _add_underground_box(underground_csg, "Shaft_Wall_R_%d_%d" % [site_index, layer_index], Vector3(0.24, segment_height, shaft_width + 0.24), Vector3(center_x + half_shaft + 0.12, segment_y, center_z), layer_tint)
+            _add_underground_box(underground_csg, "Shaft_Wall_F_%d_%d" % [site_index, layer_index], Vector3(shaft_width, segment_height, 0.24), Vector3(center_x, segment_y, center_z - half_shaft - 0.12), layer_tint)
+            _add_underground_box(underground_csg, "Shaft_Wall_B_%d_%d" % [site_index, layer_index], Vector3(shaft_width, segment_height, 0.24), Vector3(center_x, segment_y, center_z + half_shaft + 0.12), layer_tint)
+            segment_top = segment_bottom
+
+        # Túnel de ligação entre o poço e a câmara subterrânea.
+        var chamber_x := center_x + 8.0
+        var chamber_width := 8.0
+        var chamber_depth := 8.0
+        var chamber_height := 4.2
+        var tunnel_length := 4.0
+        var tunnel_center_x := center_x + half_shaft + tunnel_length * 0.5
+        var tunnel_y := floor_y + 1.35
+        var rock_tint := Color(0.31, 0.29, 0.26)
+        _add_underground_box(underground_csg, "Tunnel_Floor_%d" % site_index, Vector3(tunnel_length + 0.4, 0.24, shaft_width), Vector3(tunnel_center_x, floor_y - 0.12, center_z), rock_tint)
+        _add_underground_box(underground_csg, "Tunnel_Roof_%d" % site_index, Vector3(tunnel_length + 0.4, 0.24, shaft_width), Vector3(tunnel_center_x, floor_y + 2.7, center_z), rock_tint)
+        _add_underground_box(underground_csg, "Tunnel_Wall_A_%d" % site_index, Vector3(tunnel_length, 2.7, 0.22), Vector3(tunnel_center_x, tunnel_y, center_z - half_shaft - 0.11), rock_tint)
+        _add_underground_box(underground_csg, "Tunnel_Wall_B_%d" % site_index, Vector3(tunnel_length, 2.7, 0.22), Vector3(tunnel_center_x, tunnel_y, center_z + half_shaft + 0.11), rock_tint)
+
+        # Câmara de caverna com entrada aberta para o túnel.
+        var chamber_center := Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z)
+        var chamber_tint := Color(0.27, 0.26, 0.24)
+        _add_underground_box(underground_csg, "Cave_Floor_%d" % site_index, Vector3(chamber_width, 0.30, chamber_depth), Vector3(chamber_x, floor_y - 0.15, center_z), Color(0.25, 0.22, 0.18))
+        _add_underground_box(underground_csg, "Cave_Ceiling_%d" % site_index, Vector3(chamber_width, 0.30, chamber_depth), Vector3(chamber_x, floor_y + chamber_height, center_z), chamber_tint)
+        _add_underground_box(underground_csg, "Cave_Wall_Right_%d" % site_index, Vector3(0.28, chamber_height, chamber_depth), Vector3(chamber_x + chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z), chamber_tint)
+        _add_underground_box(underground_csg, "Cave_Wall_Front_%d" % site_index, Vector3(chamber_width, chamber_height, 0.28), Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z - chamber_depth * 0.5), chamber_tint)
+        _add_underground_box(underground_csg, "Cave_Wall_Back_%d" % site_index, Vector3(chamber_width, chamber_height, 0.28), Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z + chamber_depth * 0.5), chamber_tint)
+        _add_underground_box(underground_csg, "Cave_Entry_Left_A_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x - chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z - 2.8), chamber_tint)
+        _add_underground_box(underground_csg, "Cave_Entry_Left_B_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x - chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z + 2.8), chamber_tint)
+
+        # Lago subterrâneo raso, apenas visual, no canto da câmara.
+        var lake := MeshInstance3D.new()
+        lake.name = "Underground_Lake_%d" % site_index
+        var lake_mesh := CylinderMesh.new()
+        lake_mesh.top_radius = 1.55
+        lake_mesh.bottom_radius = 1.55
+        lake_mesh.height = 0.06
+        lake.mesh = lake_mesh
+        lake.position = Vector3(chamber_x + 1.2, floor_y + 0.035, center_z + 2.0)
+        var lake_material := StandardMaterial3D.new()
+        lake_material.albedo_color = Color(0.035, 0.22, 0.30, 0.82)
+        lake_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        lake_material.metallic = 0.18
+        lake_material.roughness = 0.12
+        lake.material_override = lake_material
+        underground_csg.add_child(lake)
+
+        # Veios de minério coletáveis; o estado coletado acompanha o mundo salvo.
+        var mined: Array = site.get("mined_ores", [])
+        var ore_names := ["Carvão", "Ferro", "Cobre", "Ouro", "Cristal"]
+        var ore_colors := [Color(0.12, 0.12, 0.13), Color(0.62, 0.58, 0.52), Color(0.72, 0.34, 0.16), Color(0.92, 0.70, 0.18), Color(0.24, 0.72, 0.88)]
+        var ore_count := 5
+        for ore_index in range(ore_count):
+            var ore_id := "%d:%d" % [site_index, ore_index]
+            if mined.has(ore_id):
+                continue
+            var ore_name := ore_names[mini(ore_index, ore_names.size() - 1)]
+            var ore_area := Area3D.new()
+            ore_area.name = "Ore_%s_%s" % [site_index, ore_name]
+            ore_area.position = Vector3(chamber_x + (1.0 if ore_index % 2 == 0 else -1.0), floor_y + 1.0 + float(ore_index % 3) * 0.55, center_z + (3.1 if ore_index < 3 else -3.1))
+            var ore_visual := MeshInstance3D.new()
+            var ore_mesh := SphereMesh.new()
+            ore_mesh.radius = 0.34
+            ore_mesh.height = 0.68
+            ore_visual.mesh = ore_mesh
+            ore_visual.material_override = _material(ore_colors[ore_index])
+            ore_area.add_child(ore_visual)
+            var ore_collision := CollisionShape3D.new()
+            var ore_shape := SphereShape3D.new()
+            ore_shape.radius = 0.85
+            ore_collision.shape = ore_shape
+            ore_area.add_child(ore_collision)
+            ore_area.body_entered.connect(func(body: Node3D):
+                if body != player or not is_instance_valid(inventory):
+                    return
+                inventory.call("add_item", ore_name, 1)
+                var updated_mined: Array = excavation_sites[site_index].get("mined_ores", [])
+                updated_mined.append(ore_id)
+                excavation_sites[site_index]["mined_ores"] = updated_mined
+                ore_area.queue_free()
+                win_label.text = "Minério coletado: " + ore_name
+                _refresh_inventory_ui()
+                _save_multiplayer_world()
+            )
+            underground_csg.add_child(ore_area)
+
+        # Formações rochosas irregulares para quebrar a geometria retangular da câmara.
+        var cave_rng := RandomNumberGenerator.new()
+        cave_rng.seed = int(design.get("world_seed", 731)) + site_index * 7919
+        for rock_index in range(12):
+            var rock := MeshInstance3D.new()
+            rock.name = "Cave_Rock_%d_%d" % [site_index, rock_index]
+            var rock_mesh := SphereMesh.new()
+            rock_mesh.radius = cave_rng.randf_range(0.25, 0.72)
+            rock_mesh.height = rock_mesh.radius * 1.8
+            rock.mesh = rock_mesh
+            rock.position = Vector3(chamber_x + cave_rng.randf_range(-3.5, 3.5), floor_y + cave_rng.randf_range(0.3, 3.7), center_z + cave_rng.randf_range(-3.5, 3.5))
+            rock.material_override = _material(Color(0.30, 0.29, 0.27))
+            underground_csg.add_child(rock)
 
 func _dig_ground() -> void:
     if not survival_enabled:
@@ -2002,7 +2130,7 @@ func _dig_ground() -> void:
         return
     var surface_y := _terrain_height(ground_x, ground_z)
     if site_index < 0:
-        excavation_sites.append({"x": ground_x, "z": ground_z, "surface_y": surface_y, "depth": 1.5, "radius": 1.4})
+        excavation_sites.append({"x": ground_x, "z": ground_z, "surface_y": surface_y, "depth": 1.5, "radius": 1.4, "mined_ores": []})
     else:
         excavation_sites[site_index]["depth"] = minf(existing_depth + 1.5, 12.0)
     inventory.call("add_item", "Terra", 2)
@@ -2010,7 +2138,7 @@ func _dig_ground() -> void:
     var material_name := "Húmus" if layer_depth < 0.55 else ("Terra" if layer_depth < 4.0 else ("Argila" if layer_depth < 8.0 else "Cascalho"))
     inventory.call("add_item", material_name, 1)
     _rebuild_terrain_surface()
-    _rebuild_underground_csg()
+    _rebuild_underground_system()
     win_label.text = "Escavação aberta: %.1f m • +2 terra e +1 %s." % [layer_depth, material_name]
     _refresh_inventory_ui()
     _save_multiplayer_world()
@@ -2181,7 +2309,7 @@ func _build_world() -> void:
 
     # Base subterrânea sólida até 125 metros; as camadas visuais acima
     # descrevem a composição geológica de forma simplificada.
-    _rebuild_underground_csg()
+    _rebuild_underground_system()
 
     var body := CollisionShape3D.new()
     body.shape = mesh.mesh.create_trimesh_shape()
