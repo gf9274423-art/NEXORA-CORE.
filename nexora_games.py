@@ -1490,7 +1490,7 @@ func _textured_material(color: Color, frequency: float, roughness := 0.92) -> St
     return material
 
 func _terrain_height(x: float, z: float) -> float:
-    var rolling := sin(x * 0.075) * cos(z * 0.068) * 1.05 + sin((x + z) * 0.038) * 0.62
+    var rolling := sin(x * 0.075) * cos(z * 0.068) * 1.05 + sin((x + z) * 0.038) * 0.62 + sin(x * 0.31 + cos(z * 0.19)) * 0.11 + cos(z * 0.27 - sin(x * 0.16)) * 0.08
     var ridge: float = abs(sin(x * 0.052 + z * 0.031)) * 1.15
     var mountains := 0.0
     var peaks := [Vector3(-36.0, 0.0, -34.0), Vector3(35.0, 0.0, -36.0), Vector3(-37.0, 0.0, 34.0), Vector3(36.0, 0.0, 35.0), Vector3(0.0, 0.0, 41.0), Vector3(-88.0, 0.0, -82.0), Vector3(88.0, 0.0, -78.0), Vector3(-92.0, 0.0, 78.0), Vector3(90.0, 0.0, 88.0)]
@@ -1551,7 +1551,7 @@ func _build_world() -> void:
     var mesh := MeshInstance3D.new()
     var terrain := SurfaceTool.new()
     terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var segments := 128 if str(design.get("genre", "")) == "sobrevivência" else 72
+    var segments := 160 if str(design.get("genre", "")) == "sobrevivência" else 72
     var step_size := size / float(segments)
     for x in range(segments):
         for z in range(segments):
@@ -1582,7 +1582,7 @@ func _build_world() -> void:
         "desert": ground_color = Color(0.65, 0.48, 0.25)
         "sci_fi": ground_color = Color(0.12, 0.16, 0.22)
         "city": ground_color = Color(0.28, 0.30, 0.34)
-    mesh.material_override = _asset_material("res://assets/grass.svg", ground_color, 0.96)
+    mesh.material_override = _textured_material(ground_color, 0.055, 0.98)\n    mesh.material_override.uv1_triplanar = true
     floor.add_child(mesh)
     var body := CollisionShape3D.new()
     body.shape = mesh.mesh.create_trimesh_shape()
