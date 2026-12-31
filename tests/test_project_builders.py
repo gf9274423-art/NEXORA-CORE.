@@ -225,7 +225,9 @@ def test_survival_game_includes_river_lake_and_wildlife_visuals(tmp_path, monkey
     assert '_build_survival_environment()' in script
     assert 'water.name = "Rio"' in script
     assert 'pool.name' not in script  # lago visual separado do rio
-    assert 'Animal_Selvagem_' in script
+    assert 'add_to_group("wildlife")' in script
+    assert 'Raposa-do-ártico' in script
+    assert 'Urso-pardo' in script
     assert "rio 3d" in result["design"]["implemented_features"][0].lower() or any("rio 3d" in feature.lower() for feature in result["design"]["implemented_features"])
     assert "pesca" in " ".join(result["design"]["planned_features"]).lower() or result["design"]["genre"] == "sobrevivência"
     assert "_setup_survival_systems()" in script
