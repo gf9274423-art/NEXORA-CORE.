@@ -2205,9 +2205,10 @@ func _place_building_piece(piece_name: String, size: Vector3, color: Color, cost
             piece.global_position = base - right * 1.62 + Vector3(0, size.y * 0.5, 0)
         else:
             piece.global_position = base - forward * 1.62 + Vector3(0, size.y * 0.5, 0)
-            piece.rotation.y += PI * 0.5
+        piece.rotation.y = player.rotation.y + (PI * 0.5 if wall_count % 3 < 2 else 0.0)
         piece.add_to_group("survival_walls")
-    piece.rotation.y += player.rotation.y
+    if piece_name in ["Piso", "Telhado", "Porta"]:
+        piece.rotation.y = player.rotation.y
     piece.add_to_group("survival_buildings")
     add_child(piece)
     win_label.text = "%s construída." % piece_name
