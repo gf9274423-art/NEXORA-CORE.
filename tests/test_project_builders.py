@@ -520,3 +520,65 @@ def test_survival_stage_three_has_craftable_vehicles_and_building_parts(tmp_path
     assert "var lift: float = clamp(abs(vehicle_velocity) / top_speed" in player_script
     assert 'player.set("survival_vehicle_mode", active_vehicle_type)' in script
 
+
+
+def test_multiplayer_world_is_saved_paused_and_resumed_by_original_host(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "multiplayer-world-save.db")
+    main.init_multiplayer_db()
+    host = main.multiplayer_create_room()
+    code = host["room_code"]
+    assert len(host["host_token"]) >= 24
+
+    snapshot = {"inventory": {"items": {"Madeira": 12}}, "day_clock": 420.0}
+    saved = main.multiplayer_save_world(code, main.MultiplayerWorldState(
+        player_id=host["player_id"], world_data=snapshot
+    ))
+    assert saved["saved"] is True
+
+    guest = main.multiplayer_join_room(code)
+    with pytest.raises(main.HTTPException) as guest_save:
+        main.multiplayer_save_world(code, main.MultiplayerWorldState(
+            player_id=guest["player_id"], world_data={"hacked": True}
+        ))
+    assert guest_save.value.status_code == 403
+
+    paused = main.multiplayer_close_room(code, main.MultiplayerHostAction(
+        host_player_id=host["player_id"], host_token=host["host_token"]
+    ))
+    assert paused["paused"] is True and paused["saved"] is True
+
+    with pytest.raises(main.HTTPException) as paused_join:
+        main.multiplayer_join_room(code)
+    assert paused_join.value.status_code == 409
+
+    stored = main.multiplayer_load_world(code, host["player_id"])
+    assert stored["host_online"] is False
+    assert stored["world_data"] == snapshot
+
+    resumed = main.multiplayer_resume_room(code, main.MultiplayerResumeRequest(
+        host_token=host["host_token"]
+    ))
+    assert resumed["resumed"] is True
+    assert resumed["room_code"] == code
+    loaded_again = main.multiplayer_load_world(code, resumed["player_id"])
+    assert loaded_again["host_online"] is True
+    assert loaded_again["world_data"] == snapshot
+
+
+def test_survival_multiplayer_saves_shared_world_and_restores_buildings(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="NEXORA Mundo Compartilhado",
+        description="Sobrevivência multiplayer com mundo persistente para oito jogadores",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "func _save_multiplayer_world" in script
+    assert "func _apply_multiplayer_world" in script
+    assert "user://nexora_multiplayer.cfg" in script
+    assert '"/multiplayer/rooms/%s/world"' in script
+    assert '"inventory": inventory.call("to_dict")' in script
+    assert '"buildings": []' in script
+    assert "RETOMAR MEU MUNDO SALVO" in script
+    assert "world_save_timer >= 5.0" in script
