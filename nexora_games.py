@@ -1217,9 +1217,13 @@ func _build_inventory_ui() -> void:
     toggle.custom_minimum_size = Vector2(126, 46)
     layer.add_child(toggle)
     inventory_panel = PanelContainer.new()
-    inventory_panel.position = Vector2(18, 258)
-    inventory_panel.custom_minimum_size = Vector2(350, 420)
-    inventory_panel.size = Vector2(350, 420)
+    # Painel dimensionado pelo viewport para não sair da tela em celulares estreitos.
+    var screen_size := get_viewport().get_visible_rect().size
+    var panel_width := minf(350.0, maxf(260.0, screen_size.x - 24.0))
+    var panel_height := minf(420.0, maxf(300.0, screen_size.y - 96.0))
+    inventory_panel.position = Vector2(12.0, minf(258.0, maxf(54.0, screen_size.y - panel_height - 16.0)))
+    inventory_panel.custom_minimum_size = Vector2(panel_width, panel_height)
+    inventory_panel.size = Vector2(panel_width, panel_height)
     inventory_panel.visible = false
     layer.add_child(inventory_panel)
     var column := VBoxContainer.new()
@@ -1238,7 +1242,7 @@ func _build_inventory_ui() -> void:
     column.add_child(armor_grid)
     for slot in ["Capacete", "Peitoral", "Calças", "Botas"]:
         var armor_button := Button.new()
-        armor_button.custom_minimum_size = Vector2(155, 38)
+        armor_button.custom_minimum_size = Vector2((panel_width - 30.0) / 2.0, 38)
         armor_button.text = slot + ": vazio"
         armor_grid.add_child(armor_button)
         armor_slot_buttons[slot] = armor_button
@@ -1246,13 +1250,13 @@ func _build_inventory_ui() -> void:
     items_title.text = "ITENS"
     column.add_child(items_title)
     inventory_grid = GridContainer.new()
-    inventory_grid.columns = 9
+    inventory_grid.columns = 6
     inventory_grid.add_theme_constant_override("h_separation", 3)
     inventory_grid.add_theme_constant_override("v_separation", 3)
     column.add_child(inventory_grid)
     for i in range(27):
         var item_button := Button.new()
-        item_button.custom_minimum_size = Vector2(34, 38)
+        item_button.custom_minimum_size = Vector2(40, 38)
         item_button.text = "—"
         item_button.disabled = true
         inventory_grid.add_child(item_button)
