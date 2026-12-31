@@ -204,7 +204,7 @@ def test_generated_game_includes_two_player_multiplayer_prototype(tmp_path, monk
     assert 'func _create_online_room()' in script
     assert 'func _join_online_room()' in script
     assert 'MULTIPLAYER ONLINE' in script
-    assert "sala privada por código" in readme or "sala privada" in readme
+    assert "salas privadas por código" in readme or "sala privada" in readme
 
 
 
