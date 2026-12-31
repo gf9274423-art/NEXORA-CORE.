@@ -1966,16 +1966,29 @@ func _build_world() -> void:
 
     # Estratos subterrâneos visíveis nas bordas e cortes do terreno:
     # camada vegetal, húmus, terra, argila, rocha e base profunda.
-    var strata_depths := [0.0, -0.22, -0.85, -2.4, -6.5, -15.0, -28.0]
+    # Perfil geológico de referência: profundidades e materiais variados,
+    # em vez de uma única camada de rocha. As espessuras são aproximadas
+    # e representam um perfil de solo genérico, não um mapa geológico local.
+    var strata_depths := [0.0, -0.18, -0.55, -1.4, -4.0, -8.0, -13.0, -22.0, -34.0, -52.0, -72.0, -96.0, -125.0]
     var strata_colors := [
-        Color(0.20, 0.34, 0.13),
-        Color(0.16, 0.105, 0.055),
-        Color(0.30, 0.17, 0.085),
-        Color(0.43, 0.25, 0.12),
-        Color(0.34, 0.30, 0.24),
-        Color(0.22, 0.23, 0.24)
+        Color(0.24, 0.36, 0.15), # cobertura vegetal
+        Color(0.16, 0.105, 0.055), # matéria orgânica / húmus
+        Color(0.34, 0.22, 0.12), # solo superficial
+        Color(0.48, 0.30, 0.16), # subsolo
+        Color(0.58, 0.39, 0.22), # argila
+        Color(0.62, 0.48, 0.31), # silte
+        Color(0.76, 0.65, 0.46), # areia
+        Color(0.48, 0.39, 0.27), # cascalho
+        Color(0.42, 0.31, 0.22), # laterita / solo ferruginoso
+        Color(0.48, 0.43, 0.36), # rocha alterada
+        Color(0.36, 0.34, 0.31), # rocha sedimentar
+        Color(0.23, 0.25, 0.27)  # rocha cristalina profunda
     ]
-    var strata_names := ["Vegetacao", "Humus", "Terra", "Argila", "Rocha", "Rocha_Profunda"]
+    var strata_names := [
+        "Cobertura_Vegetal", "Humus", "Solo_Superficial", "Subsolo",
+        "Argila", "Silte", "Areia", "Cascalho", "Laterita",
+        "Rocha_Alterada", "Rocha_Sedimentar", "Rocha_Cristalina"
+    ]
     for layer_index in range(strata_colors.size()):
         var strata_surface := SurfaceTool.new()
         strata_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2029,13 +2042,14 @@ func _build_world() -> void:
         strata_mesh_instance.material_override = strata_material
         floor.add_child(strata_mesh_instance)
 
-    # Massa subterrânea sólida sob a superfície, até 28 metros de profundidade.
+    # Base subterrânea sólida até 125 metros; as camadas visuais acima
+    # descrevem a composição geológica de forma simplificada.
     var underground_mass := StaticBody3D.new()
     underground_mass.name = "Underground_Solid_Earth"
-    underground_mass.position = Vector3(0.0, -14.0, 0.0)
+    underground_mass.position = Vector3(0.0, -62.5, 0.0)
     var underground_collision := CollisionShape3D.new()
     var underground_shape := BoxShape3D.new()
-    underground_shape.size = Vector3(size, 28.0, size)
+    underground_shape.size = Vector3(size, 125.0, size)
     underground_collision.shape = underground_shape
     underground_mass.add_child(underground_collision)
     add_child(underground_mass)
