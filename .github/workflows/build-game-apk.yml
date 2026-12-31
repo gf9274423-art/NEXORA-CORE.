@@ -127,6 +127,11 @@ jobs:
         shell: bash
         run: |
           godot --headless --editor --path "$PROJECT_PATH" --quit
+      - name: Executar teste de inicialização 3D em modo headless
+        shell: bash
+        run: |
+          godot --headless --verbose --path "$PROJECT_PATH" --quit-after 5
+
       - name: Compilar APK Android do projeto
         shell: bash
         run: |
