@@ -1780,6 +1780,15 @@ func _build_world() -> void:
             trunk_mesh.height = rng.randf_range(2.2, 3.8)
             trunk.mesh = trunk_mesh
             trunk.position.y = trunk_mesh.height * 0.5
+            var tree_collision := StaticBody3D.new()
+            var tree_shape := CollisionShape3D.new()
+            var tree_collider := CylinderShape3D.new()
+            tree_collider.radius = 0.38
+            tree_collider.height = trunk_mesh.height
+            tree_shape.shape = tree_collider
+            tree_shape.position.y = trunk_mesh.height * 0.5
+            tree_collision.add_child(tree_shape)
+            prop.add_child(tree_collision)
             trunk.material_override = _asset_material("res://assets/bark.svg", Color(0.28, 0.19, 0.12), 0.98)
             prop.add_child(trunk)
             # Copa em vários volumes e galhos visíveis para quebrar a aparência de árvore geométrica.
@@ -2930,7 +2939,8 @@ func _prepare_ground() -> void:
     if inventory.call("get_count", "Enxada") <= 0:
         win_label.text = "Fabrique uma enxada para preparar o terreno."
         return
-    var cell := Vector2i(roundi(player.global_position.x / 3.5), roundi(player.global_position.z / 3.5))
+    var target := player.global_position + -player.global_transform.basis.z * 4.0
+    var cell := Vector2i(roundi(target.x / 3.5), roundi(target.z / 3.5))
     if prepared_ground.has(cell):
         win_label.text = "Este pedaço de terreno já está preparado."
         return
