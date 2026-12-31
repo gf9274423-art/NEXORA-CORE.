@@ -87,6 +87,7 @@ jobs:
           echo "Build-tools instalados:"
           find "$SDK_PATH/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' | sort
           keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" 2>/dev/null || true
+          test -s "$HOME/.android/debug.keystore"
           cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
           [resource]
@@ -143,20 +144,29 @@ jobs:
       - name: Preparar assinatura do APK final
         shell: bash
         run: |
+          test -s "$HOME/.android/debug.keystore"
           python3 - <<'PY'
           from pathlib import Path
           import os
           preset = Path(os.environ["PROJECT_PATH"]) / "export_presets.cfg"
-          content = preset.read_text(encoding="utf-8")
-          release_signing = (
-              '\\nkeystore/release="' + str(Path.home() / ".android/debug.keystore") + '"'
-              '\\nkeystore/release_user="androiddebugkey"'
-              '\\nkeystore/release_password="android"\\n'
-          )
-          if "keystore/release=" not in content:
-              preset.write_text(content.rstrip() + release_signing, encoding="utf-8")
+          lines = preset.read_text(encoding="utf-8").splitlines()
+          settings = [
+              'keystore/release="' + str(Path.home() / ".android/debug.keystore") + '"',
+              'keystore/release_user="androiddebugkey"',
+              'keystore/release_password="android"',
+          ]
+          keys = ("keystore/release=", "keystore/release_user=", "keystore/release_password=")
+          lines = [line for line in lines if not line.startswith(keys)]
+          try:
+              section = lines.index("[preset.0.options]")
+          except ValueError:
+              raise SystemExit("Seção [preset.0.options] não encontrada no export_presets.cfg")
+          insert_at = section + 1
+          lines[insert_at:insert_at] = settings
+          preset.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          print("Assinatura release configurada:", Path.home() / ".android/debug.keystore")
           PY
-          grep -q 'keystore/release=' "$PROJECT_PATH/export_presets.cfg"
+          grep -q '^keystore/release=' "$PROJECT_PATH/export_presets.cfg"
       - name: Compilar APK final Android assinado
         shell: bash
         run: |
