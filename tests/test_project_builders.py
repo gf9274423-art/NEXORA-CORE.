@@ -297,8 +297,8 @@ def test_multiplayer_room_supports_eight_players_and_syncs_identity(tmp_path, mo
     result = main.multiplayer_update_state(host["room_code"], main.MultiplayerPlayerState(
         player_id=guests[0]["player_id"], x=3, y=0, z=4, yaw=1
     ))
-    assert len(result["players"]) == 1
-    assert result["players"][0]["player_id"] == host["player_id"]
+    assert len(result["players"]) == 7
+    assert any(player["player_id"] == host["player_id"] for player in result["players"])
 
 
 def test_multiplayer_close_requires_host_capability(tmp_path, monkeypatch):
