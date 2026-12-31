@@ -1596,6 +1596,80 @@ func _build_world() -> void:
         add_child(pickup)
 
 
+
+func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
+    # Cobertura vegetal instanciada em GPU: capim em grande quantidade sem
+    # criar milhares de nós individuais no Android.
+    var blade := CylinderMesh.new()
+    blade.top_radius = 0.006
+    blade.bottom_radius = 0.035
+    blade.height = 0.48
+    blade.radial_segments = 4
+    var grass_material := StandardMaterial3D.new()
+    grass_material.albedo_color = Color(0.27, 0.43, 0.16)
+    grass_material.roughness = 1.0
+    grass_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    var grass_batch := MultiMesh.new()
+    grass_batch.transform_format = MultiMesh.TRANSFORM_3D
+    grass_batch.use_colors = true
+    grass_batch.mesh = blade
+    grass_batch.instance_count = 1800
+    for i in range(grass_batch.instance_count):
+        var gx := rng.randf_range(-world_size * 0.46, world_size * 0.46)
+        var gz := rng.randf_range(-world_size * 0.46, world_size * 0.46)
+        if absf(gz + 22.0) < 8.0 or Vector2(gx, gz).length() < 11.0:
+            gz += 13.0
+        var height_scale := rng.randf_range(0.55, 1.45)
+        var blade_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * height_scale)
+        var ground_position := Vector3(gx, _terrain_height(gx, gz) + 0.20 * height_scale, gz)
+        grass_batch.set_instance_transform(i, Transform3D(blade_basis, ground_position))
+        grass_batch.set_instance_color(i, Color(
+            rng.randf_range(0.72, 1.12),
+            rng.randf_range(0.78, 1.12),
+            rng.randf_range(0.62, 0.92),
+            1.0
+        ))
+    var grass_instance := MultiMeshInstance3D.new()
+    grass_instance.name = "Capim_Detalhado_GPU"
+    grass_instance.multimesh = grass_batch
+    grass_instance.material_override = grass_material
+    add_child(grass_instance)
+
+    # Arbustos e pedras com formas e escalas variadas quebram a repetição do terreno.
+    for i in range(110):
+        var px := rng.randf_range(-world_size * 0.44, world_size * 0.44)
+        var pz := rng.randf_range(-world_size * 0.44, world_size * 0.44)
+        if absf(pz + 22.0) < 9.0 or Vector2(px, pz).length() < 10.0:
+            continue
+        var detail := Node3D.new()
+        detail.position = Vector3(px, _terrain_height(px, pz), pz)
+        detail.rotation.y = rng.randf_range(0.0, TAU)
+        if i % 3 != 0:
+            for clump in range(3):
+                var shrub := MeshInstance3D.new()
+                var shrub_mesh := SphereMesh.new()
+                shrub_mesh.radius = rng.randf_range(0.28, 0.62)
+                shrub_mesh.height = shrub_mesh.radius * rng.randf_range(1.0, 1.8)
+                shrub.mesh = shrub_mesh
+                shrub.position = Vector3(rng.randf_range(-0.38, 0.38), shrub_mesh.radius * 0.55, rng.randf_range(-0.38, 0.38))
+                shrub.material_override = _asset_material("res://assets/leaves.svg", Color(
+                    rng.randf_range(0.07, 0.16),
+                    rng.randf_range(0.20, 0.38),
+                    rng.randf_range(0.06, 0.13)
+                ), 0.94)
+                detail.add_child(shrub)
+        else:
+            var stone := MeshInstance3D.new()
+            var stone_mesh := SphereMesh.new()
+            stone_mesh.radius = rng.randf_range(0.35, 0.95)
+            stone_mesh.height = stone_mesh.radius * rng.randf_range(0.65, 1.15)
+            stone.mesh = stone_mesh
+            stone.scale = Vector3(rng.randf_range(1.0, 1.8), rng.randf_range(0.55, 0.9), rng.randf_range(0.8, 1.4))
+            stone.position.y = stone_mesh.radius * 0.35
+            stone.material_override = _asset_material("res://assets/rock.svg", Color(0.38, 0.40, 0.37), 0.98)
+            detail.add_child(stone)
+        add_child(detail)
+
 func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
     # Três grandes regiões conectadas: floresta central, inverno ao norte e deserto ao sul.
     var regions := [
@@ -1829,6 +1903,7 @@ func _build_survival_environment() -> void:
 
     # Mata amazônica densa acompanhando as duas margens do rio.
     _build_amazon_river_forest(rng)
+    _build_ground_cover(rng, float(design.get("world_size", 240.0)))
 
     # Fauna por bioma: espécies reais, com tamanhos e pelagens diferentes.
     var wildlife := [
