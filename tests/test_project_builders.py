@@ -257,6 +257,24 @@ def test_survival_game_generates_expanded_open_world_map(tmp_path, monkeypatch):
     assert "Vector3(-88.0, 0.0, -82.0)" in script
 
 
+def test_survival_game_generates_ocean_beaches_lake_and_islands(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Continente e Ilhas",
+        description="Explore praias, oceano, lago e pequenas ilhas",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "func _build_survival_landmarks(size: float, rng: RandomNumberGenerator)" in script
+    assert 'ocean.name = "Oceano_Exterior"' in script
+    assert 'lake.name = "Lago_Principal"' in script
+    assert 'island.name = "Ilha_do_Lago"' in script
+    assert 'rock_island.name = "Ilhota_%02d" % i' in script
+    assert "var edge_blend: float" in script
+    assert "north_south.position" in script
+
+
 def test_survival_game_has_dynamic_weather_and_rain(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "")
