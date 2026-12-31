@@ -1337,6 +1337,29 @@ func _build_survival_environment() -> void:
                 animal.add_child(leg)
         add_child(animal)
 
+    # Peixes visíveis no rio, com textura de escamas.
+    for i in range(7):
+        var fish := Node3D.new()
+        fish.name = "Peixe_Rio_%d" % i
+        fish.position = Vector3(-27.0 + float(i) * 8.5, 0.34 + float(i % 2) * 0.08, -22.0 + float(i % 3) * 1.8)
+        fish.rotation.y = float(i % 2) * PI
+        var fish_body := MeshInstance3D.new()
+        var fish_mesh := SphereMesh.new()
+        fish_mesh.radius = 0.34
+        fish_mesh.height = 0.42
+        fish_body.mesh = fish_mesh
+        fish_body.scale = Vector3(1.7, 0.72, 0.72)
+        fish_body.material_override = _asset_material("res://assets/fish_scales.svg", Color(0.55, 0.78, 0.80), 0.38)
+        fish.add_child(fish_body)
+        var fish_tail := MeshInstance3D.new()
+        var tail_mesh := PrismMesh.new()
+        tail_mesh.size = Vector3(0.38, 0.34, 0.10)
+        fish_tail.mesh = tail_mesh
+        fish_tail.position.x = -0.58
+        fish_tail.material_override = _asset_material("res://assets/fish_scales.svg", Color(0.38, 0.62, 0.66), 0.42)
+        fish.add_child(fish_tail)
+        add_child(fish)
+
     # Fogueira de acampamento próxima ao ponto inicial, com toras, pedras, chama e luz.
     var campfire := Node3D.new()
     campfire.name = "Fogueira"
