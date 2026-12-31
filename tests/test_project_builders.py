@@ -274,6 +274,7 @@ def test_survival_game_generates_ocean_beaches_lake_and_islands(tmp_path, monkey
     assert "var edge_blend: float" in script
     assert "rpc_unreliable(" not in script
     assert "custom_maximum_size" not in script
+    assert "res://assets/sand.svg" not in script
     assert 'rpc("_receive_lan_state"' in script
     assert "var pz: float = -22.0 + float(side)" in script
     assert "north_south.position" in script
