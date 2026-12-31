@@ -255,7 +255,11 @@ var hunger := 100.0
 var thirst := 100.0
 var survival_tick := 0.0
 var survival_damage_tick := 0.0
+var body_temperature := 37.0
+var temperature_tick := 0.0
+var temperature_damage_tick := 0.0
 var survival_label: Label
+var temperature_label: Label
 var eat_button: Button
 var drink_button: Button
 var fish_button: Button
@@ -331,6 +335,7 @@ func _initialize_game_world() -> void:
 func _process(delta: float) -> void:
     if survival_enabled:
         _update_survival(delta)
+        _update_temperature(delta)
         _update_farms(delta)
         _update_day_night(delta)
         _update_weather(delta)
@@ -986,14 +991,15 @@ func _update_weather(delta: float) -> void:
         rain_particles.global_position = player.global_position + Vector3(0.0, 12.0, 0.0)
 
 func _update_day_night(delta: float) -> void:
-    day_clock = fmod(day_clock + delta, 180.0)
-    var should_be_night := day_clock >= 120.0
+    # Ciclo pedido para o mundo: 20 minutos de dia e 10 minutos de noite.
+    day_clock = fmod(day_clock + delta, 1800.0)
+    var should_be_night := day_clock >= 1200.0
     if should_be_night != night_state:
         night_state = should_be_night
         for zombie in zombie_nodes:
             if is_instance_valid(zombie) and zombie.has_method("set_night_active"):
                 zombie.call("set_night_active", night_state)
-    var night_progress := clampf((day_clock - 120.0) / 60.0, 0.0, 1.0) if night_state else 0.0
+    var night_progress := clampf((day_clock - 1200.0) / 600.0, 0.0, 1.0) if night_state else 0.0
     if is_instance_valid(world_sun):
         world_sun.light_energy = 1.05 if not night_state else 0.10
         world_sun.light_color = Color(1.0, 0.91, 0.76) if not night_state else Color(0.30, 0.38, 0.58)
@@ -1825,6 +1831,52 @@ func _update_survival(delta: float) -> void:
             if is_instance_valid(player):
                 player.call("take_damage", 5)
 
+func _update_temperature(delta: float) -> void:
+    if not is_instance_valid(player):
+        return
+    temperature_tick += delta
+    if temperature_tick < 5.0:
+        return
+    var elapsed := temperature_tick
+    temperature_tick = 0.0
+    var x := player.global_position.x
+    var target_temperature := 37.0
+    if x > 14.0:
+        target_temperature = 39.0
+    elif x < -14.0:
+        target_temperature = 35.5
+    if night_state:
+        target_temperature -= 0.8
+    if weather_index >= 2:
+        target_temperature -= 1.0
+    elif weather_index == 1:
+        target_temperature -= 0.25
+    var near_fire := player.global_position.distance_to(Vector3(5.0, 0.0, 10.0)) <= 7.0
+    var near_village := is_instance_valid(settlement_root) and player.global_position.distance_to(settlement_root.global_position) <= 13.0
+    if near_fire:
+        target_temperature += 1.0
+    elif near_village:
+        target_temperature += 0.35
+    body_temperature = move_toward(body_temperature, target_temperature, elapsed * 0.035)
+    body_temperature = clampf(body_temperature, 33.0, 41.0)
+    if is_instance_valid(temperature_label):
+        var condition := "NORMAL"
+        if body_temperature < 35.5:
+            condition = "FRIO"
+        elif body_temperature > 38.5:
+            condition = "CALOR"
+        temperature_label.text = "Temperatura: %.1f °C • %s" % [body_temperature, condition]
+    if body_temperature > 38.5:
+        thirst = maxf(0.0, thirst - elapsed * 0.08)
+    if body_temperature < 35.0 or body_temperature > 40.0:
+        temperature_damage_tick += elapsed
+        if temperature_damage_tick >= 15.0:
+            temperature_damage_tick = 0.0
+            player.call("take_damage", 3)
+    else:
+        temperature_damage_tick = 0.0
+    _refresh_survival_hud()
+
 func _refresh_survival_hud() -> void:
     if is_instance_valid(survival_label):
         survival_label.text = "Fome: %d%%  |  Sede: %d%%" % [int(hunger), int(thirst)]
@@ -2209,6 +2261,9 @@ func _build_hud() -> void:
         survival_label = Label.new()
         survival_label.text = "Fome: 100%  |  Sede: 100%"
         column.add_child(survival_label)
+        temperature_label = Label.new()
+        temperature_label.text = "Temperatura: 37.0 °C • NORMAL"
+        column.add_child(temperature_label)
         eat_button = Button.new()
         eat_button.text = "COMER FRUTAS"
         eat_button.pressed.connect(_eat_food)
