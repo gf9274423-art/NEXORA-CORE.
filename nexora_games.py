@@ -402,7 +402,7 @@ func _build_network_panel() -> void:
     lan_join_button.pressed.connect(_join_lan_game)
     column.add_child(lan_join_button)
     lan_status = Label.new()
-    lan_status.text = "Os dois celulares precisam estar no mesmo Wi-Fi."
+    lan_status.text = "Até 8 celulares na mesma rede Wi-Fi."
     lan_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     lan_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(lan_status)
@@ -471,7 +471,7 @@ func _network_request(path: String, method: int, payload: Dictionary, action: St
 
 func _start_lan_host() -> void:
     var peer := ENetMultiplayerPeer.new()
-    var error := peer.create_server(24567, 1)
+    var error := peer.create_server(24567, 7)
     if error != OK:
         lan_status.text = "Não foi possível abrir a rede local neste celular."
         return
