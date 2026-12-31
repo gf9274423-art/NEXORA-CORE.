@@ -1244,11 +1244,44 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
             add_child(prop)
 
 
+func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
+    # Árvores tropicais altas e copas sobrepostas formam mata fechada nas duas margens.
+    for side in [-1.0, 1.0]:
+        for i in range(26):
+            var tree := Node3D.new()
+            var px := rng.randf_range(-33.0, 33.0)
+            var pz := -22.0 + side * rng.randf_range(9.0, 18.0)
+            tree.position = Vector3(px, _terrain_height(px, pz), pz)
+            tree.rotation.y = rng.randf_range(0.0, TAU)
+            var height := rng.randf_range(5.0, 8.5)
+            var trunk := MeshInstance3D.new()
+            var trunk_mesh := CylinderMesh.new()
+            trunk_mesh.top_radius = 0.16
+            trunk_mesh.bottom_radius = 0.30
+            trunk_mesh.height = height
+            trunk.mesh = trunk_mesh
+            trunk.position.y = height * 0.5
+            trunk.material_override = _asset_material("res://assets/bark.svg", Color(0.25, 0.16, 0.09), 0.96)
+            tree.add_child(trunk)
+            for crown_index in range(3):
+                var crown := MeshInstance3D.new()
+                var crown_mesh := SphereMesh.new()
+                crown_mesh.radius = rng.randf_range(1.35, 2.25)
+                crown_mesh.height = crown_mesh.radius * rng.randf_range(1.25, 1.65)
+                crown.mesh = crown_mesh
+                crown.position = Vector3(rng.randf_range(-0.65, 0.65), height * 0.72 + float(crown_index) * 0.55, rng.randf_range(-0.65, 0.65))
+                crown.material_override = _asset_material("res://assets/leaves.svg", Color(rng.randf_range(0.035, 0.09), rng.randf_range(0.24, 0.38), rng.randf_range(0.07, 0.14)), 0.9)
+                tree.add_child(crown)
+            add_child(tree)
+
 func _update_biome_hud() -> void:
     if not is_instance_valid(player) or not is_instance_valid(biome_label):
         return
     var x := player.global_position.x
-    if x < -14.0:
+    var z := player.global_position.z
+    if absf(z + 22.0) < 17.0 and absf(x) < 35.0:
+        biome_label.text = "Bioma: Mata Amazônica • Rio"
+    elif x < -14.0:
         biome_label.text = "Bioma: Tundra gelada • Inverno"
     elif x > 14.0:
         biome_label.text = "Bioma: Deserto das dunas"
@@ -1295,6 +1328,9 @@ func _build_survival_environment() -> void:
         rock.position = Vector3(rng.randf_range(-32.0, 32.0), 0.16, -22.0 + side * rng.randf_range(5.0, 7.0))
         rock.material_override = _asset_material("res://assets/rock.svg", Color(0.36, 0.38, 0.35), 0.98)
         add_child(rock)
+
+    # Mata amazônica densa acompanhando as duas margens do rio.
+    _build_amazon_river_forest(rng)
 
     # Fauna por bioma: espécies reais, com tamanhos e pelagens diferentes.
     var wildlife := [
