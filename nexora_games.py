@@ -340,6 +340,14 @@ var rain_particles: GPUParticles3D
 var weather_names := ["CÉU LIMPO", "NUBLADO", "CHUVA", "TEMPESTADE"]
 
 func _ready() -> void:
+    var enter_game_on_start := false
+    if FileAccess.file_exists("user://nexora_enter_game.json"):
+        var enter_file := FileAccess.open("user://nexora_enter_game.json", FileAccess.READ)
+        if enter_file:
+            enter_game_on_start = enter_file.get_as_text() == "1"
+        var reset_enter_file := FileAccess.open("user://nexora_enter_game.json", FileAccess.WRITE)
+        if reset_enter_file:
+            reset_enter_file.store_string("0")
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
     if file:
         design = JSON.parse_string(file.get_as_text()) as Dictionary
@@ -352,10 +360,11 @@ func _ready() -> void:
                 design["world_seed"] = int(selected_world.get("world_seed", 0))
     goal_label = str(design.get("goal_label", "Cristais"))
     goal_interaction = str(design.get("goal_interaction", "touch"))
-    # Mostra o lobby antes de construir o mundo 3D pesado.
-    # A inicialização do cenário fica para depois do primeiro frame.
+    # Mostra o lobby no início; após escolher um mundo, entra direto no jogo.
     _build_network_panel()
     _build_lobby()
+    if enter_game_on_start:
+        lobby_layer.hide()
     call_deferred("_initialize_game_world")
 
 func _initialize_game_world() -> void:
@@ -1099,6 +1108,9 @@ func _select_survival_world(world_id: String, seed_value: int) -> void:
     var file := FileAccess.open("user://nexora_selected_world.json", FileAccess.WRITE)
     if file:
         file.store_string(JSON.stringify({"world_id": world_id, "world_seed": seed_value}))
+    var enter_file := FileAccess.open("user://nexora_enter_game.json", FileAccess.WRITE)
+    if enter_file:
+        enter_file.store_string("1")
     get_tree().reload_current_scene()
 
 
