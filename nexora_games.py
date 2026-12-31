@@ -2193,6 +2193,7 @@ func _build_world() -> void:
     var safety_shape := BoxShape3D.new()
     safety_shape.size = Vector3(size + 8.0, 1.0, size + 8.0)
     safety_collision.shape = safety_shape
+    safety_collision.disabled = str(design.get("genre", "")) == "sobrevivência"
     safety_floor.add_child(safety_collision)
     add_child(safety_floor)
 
