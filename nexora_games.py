@@ -2351,8 +2351,8 @@ func _build_survival_environment() -> void:
     fur_noise.fractal_octaves = 4
     fur_noise.fractal_gain = 0.58
     var fur_texture := NoiseTexture2D.new()
-    fur_texture.width = 512
-    fur_texture.height = 512
+    fur_texture.width = 1024
+    fur_texture.height = 1024
     fur_texture.seamless = true
     fur_texture.noise = fur_noise
     for i in range(wildlife.size()):
