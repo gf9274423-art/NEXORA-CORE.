@@ -476,8 +476,9 @@ def test_survival_fishing_has_fifty_named_species_and_species_specific_cooking(t
     ))
     script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
     assert "const FISH_SPECIES := [" in script
-    assert '"Pirarucu"' in script and '"Tucunaré"' in script and '"Tilápia"' in script
-    assert script.count('"Peixe') >= 2
+    fish_block = script.split("const FISH_SPECIES := [", 1)[1].split("]", 1)[0]
+    assert fish_block.count('"') // 2 == 50
+    assert '"Pirarucu"' in fish_block and '"Tucunaré"' in fish_block and '"Tilápia"' in fish_block
     assert 'FISH_SPECIES.size() - 1' in script
     assert '"Peixe cru: " + species' in script
     assert '"Peixe assado: " + species' in script
