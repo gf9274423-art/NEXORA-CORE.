@@ -289,6 +289,11 @@ var lan_ip_input: LineEdit
 var lan_status: Label
 var lan_start_button: Button
 var lan_sync_timer := 0.0
+var weather_timer := 0.0
+var weather_index := 0
+var weather_label: Label
+var rain_particles: GPUParticles3D
+var weather_names := ["CÉU LIMPO", "NUBLADO", "CHUVA", "TEMPESTADE"]
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -307,6 +312,7 @@ func _initialize_game_world() -> void:
     survival_enabled = str(design.get("genre", "")) == "sobrevivência"
     if survival_enabled:
         _build_survival_environment()
+        _setup_weather()
         _build_settlement()
     _spawn_player()
     _setup_gameplay_systems()
@@ -321,6 +327,7 @@ func _process(delta: float) -> void:
         _update_survival(delta)
         _update_farms(delta)
         _update_day_night(delta)
+        _update_weather(delta)
         biome_refresh += delta
         if biome_refresh >= 0.5:
             biome_refresh = 0.0
@@ -923,6 +930,54 @@ func _spawn_enemies() -> void:
         add_child(enemy)
         if zombie_mode:
             enemy.call_deferred("set_night_active", night_state)
+
+func _setup_weather() -> void:
+    # Chuva local com partículas leves; o clima muda durante a partida.
+    rain_particles = GPUParticles3D.new()
+    rain_particles.name = "Chuva"
+    rain_particles.amount = 420
+    rain_particles.lifetime = 1.35
+    rain_particles.emitting = false
+    rain_particles.visibility_aabb = AABB(Vector3(-28, -18, -28), Vector3(56, 36, 56))
+    var process_material := ParticleProcessMaterial.new()
+    process_material.direction = Vector3(0.0, -1.0, 0.0)
+    process_material.gravity = Vector3(0.0, -24.0, 0.0)
+    process_material.initial_velocity_min = 17.0
+    process_material.initial_velocity_max = 23.0
+    process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+    process_material.emission_box_extents = Vector3(24.0, 0.0, 24.0)
+    rain_particles.process_material = process_material
+    var rain_mesh := QuadMesh.new()
+    rain_mesh.size = Vector2(0.025, 0.42)
+    var rain_material := StandardMaterial3D.new()
+    rain_material.albedo_color = Color(0.62, 0.76, 0.88, 0.62)
+    rain_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    rain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    rain_mesh.material = rain_material
+    rain_particles.draw_pass_1 = rain_mesh
+    add_child(rain_particles)
+    weather_timer = 0.0
+    weather_index = 0
+
+func _update_weather(delta: float) -> void:
+    weather_timer += delta
+    if weather_timer >= 150.0:
+        weather_timer = 0.0
+        weather_index = (weather_index + 1) % weather_names.size()
+        if is_instance_valid(weather_label):
+            weather_label.text = "CLIMA: " + weather_names[weather_index]
+        if is_instance_valid(rain_particles):
+            rain_particles.emitting = weather_index >= 2
+            rain_particles.amount = 420 if weather_index == 2 else 760
+        if is_instance_valid(world_environment):
+            var env := world_environment.environment
+            env.fog_density = 0.008 if weather_index == 0 else (0.012 if weather_index == 1 else 0.022)
+            env.fog_light_color = Color(0.48, 0.57, 0.52) if weather_index < 2 else Color(0.28, 0.34, 0.40)
+            env.ambient_light_energy = 1.0 if weather_index == 0 else (0.78 if weather_index == 1 else 0.58)
+        if is_instance_valid(world_sun):
+            world_sun.light_energy = 1.05 if weather_index == 0 else (0.78 if weather_index == 1 else 0.48)
+    if is_instance_valid(rain_particles) and is_instance_valid(player) and rain_particles.emitting:
+        rain_particles.global_position = player.global_position + Vector3(0.0, 12.0, 0.0)
 
 func _update_day_night(delta: float) -> void:
     day_clock = fmod(day_clock + delta, 180.0)
@@ -2048,6 +2103,9 @@ func _build_hud() -> void:
         column.add_child(biome_label)
         day_night_label = Label.new()
         day_night_label.text = "DIA • SEM ZUMBIS"
+        weather_label = Label.new()
+        weather_label.text = "CLIMA: CÉU LIMPO"
+        column.add_child(weather_label)
         column.add_child(day_night_label)
     if survival_enabled:
         survival_label = Label.new()
