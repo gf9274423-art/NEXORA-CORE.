@@ -854,6 +854,8 @@ def test_survival_world_builds_deep_visible_soil_and_rock_strata():
     assert "earth.size = Vector3(world_terrain_size, 145.0, world_terrain_size)" in source
     assert "func _dig_ground() -> void:" in source
     assert "CSGShape3D.OPERATION_SUBTRACTION" in source
+    assert "cut_above_surface := 1.2" in source
+    assert "surface_y + (cut_above_surface - depth) * 0.5" in source
     assert "world_terrain_mesh.mesh.create_trimesh_shape()" in source
     assert "excavation_sites" in source
     assert "safety_collision.disabled = str(design.get(\"genre\", \"\")) == \"sobrevivência\"" in source
