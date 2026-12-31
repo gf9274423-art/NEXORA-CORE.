@@ -2170,7 +2170,11 @@ void fragment() {
             var rock_center_x := chamber_x if not in_side_room else side_x
             var rock_span_x := 3.5 if not in_side_room else side_width * 0.42
             var rock_span_z := 3.5 if not in_side_room else side_depth * 0.42
-            rock_body.position = Vector3(rock_center_x + cave_rng.randf_range(-rock_span_x, rock_span_x), floor_y + cave_rng.randf_range(0.28, minf(3.6, side_height - 0.2)), center_z + cave_rng.randf_range(-rock_span_z, rock_span_z))
+            # Mantém o corredor central livre para a passagem do jogador.
+            var edge_side := rock_index % 4
+            var edge_x := -rock_span_x if edge_side == 0 else (rock_span_x if edge_side == 1 else cave_rng.randf_range(-rock_span_x, rock_span_x))
+            var edge_z := -rock_span_z if edge_side == 2 else (rock_span_z if edge_side == 3 else cave_rng.randf_range(-rock_span_z, rock_span_z))
+            rock_body.position = Vector3(rock_center_x + edge_x, floor_y + cave_rng.randf_range(0.28, minf(3.6, side_height - 0.2)), center_z + edge_z)
             rock.scale = Vector3(cave_rng.randf_range(0.7, 1.6), cave_rng.randf_range(0.65, 1.35), cave_rng.randf_range(0.7, 1.5))
             rock.rotation = Vector3(cave_rng.randf_range(-0.45, 0.45), cave_rng.randf_range(0.0, TAU), cave_rng.randf_range(-0.45, 0.45))
             rock.material_override = _material(Color(0.30, 0.29, 0.27))
@@ -2181,6 +2185,26 @@ void fragment() {
             rock_collision.shape = rock_shape
             rock_body.add_child(rock_collision)
             underground_root.add_child(rock_body)
+
+        # Estalactites e estalagmites nas bordas das câmaras, sem fechar a rota.
+        for formation_index in range(12):
+            var in_side_room := formation_index % 2 == 1
+            var formation_x := chamber_x if not in_side_room else side_x
+            var formation_width := chamber_width if not in_side_room else side_width
+            var formation_depth := chamber_depth if not in_side_room else side_depth
+            var formation_z := center_z + (-formation_depth * 0.5 + 0.7 if formation_index % 4 < 2 else formation_depth * 0.5 - 0.7)
+            var formation := MeshInstance3D.new()
+            formation.name = "Cave_Stalactite_%d_%d" % [site_index, formation_index]
+            var formation_mesh := CylinderMesh.new()
+            formation_mesh.top_radius = 0.025
+            formation_mesh.bottom_radius = cave_rng.randf_range(0.16, 0.32)
+            formation_mesh.height = cave_rng.randf_range(0.65, 1.35)
+            formation_mesh.radial_segments = 7
+            formation.mesh = formation_mesh
+            formation.position = Vector3(formation_x + cave_rng.randf_range(-formation_width * 0.32, formation_width * 0.32), floor_y + side_height - formation_mesh.height * 0.5 - 0.18, formation_z)
+            formation.rotation.x = PI
+            formation.material_override = _material(Color(0.38, 0.36, 0.32))
+            underground_root.add_child(formation)
 
 func _dig_ground() -> void:
     if not survival_enabled:
