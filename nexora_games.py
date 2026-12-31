@@ -193,6 +193,12 @@ Não altere o gênero nem invente sistemas já implementados."""
         final_design["world_size"] = 240
         final_design["obstacles"] = 18
         final_design["map_profile"] = "open_world_survival"
+        final_design["implemented_features"].extend([
+            "Escavação com poços em camadas de solo e rocha, túneis e câmaras subterrâneas conectadas",
+            "Galeria lateral com segunda câmara de dimensões variáveis e formações rochosas distribuídas por semente do mundo",
+            "Minérios coletáveis com persistência no estado compartilhado do mundo",
+            "Lago subterrâneo visual e iluminação ambiente econômica nas galerias"
+        ])
     return final_design
 
 PROJECT_GODOT = '''config_version=5
@@ -2057,6 +2063,24 @@ func _rebuild_underground_system() -> void:
         _add_underground_box(underground_root, "Side_Cave_Wall_Back_%d" % site_index, Vector3(side_width, side_height, 0.28), Vector3(side_x, side_center_y, center_z + side_depth * 0.5), side_tint)
         _add_underground_box(underground_root, "Side_Cave_Entry_A_%d" % site_index, Vector3(0.28, side_height, 2.1), Vector3(side_x - side_width * 0.5, side_center_y, center_z - 2.45), side_tint)
         _add_underground_box(underground_root, "Side_Cave_Entry_B_%d" % site_index, Vector3(0.28, side_height, 2.1), Vector3(side_x - side_width * 0.5, side_center_y, center_z + 2.45), side_tint)
+
+        # Luzes ambientais discretas para tornar as galerias legíveis sem sombras caras.
+        var main_cave_light := OmniLight3D.new()
+        main_cave_light.name = "Cave_Light_Main_%d" % site_index
+        main_cave_light.position = Vector3(chamber_x, floor_y + 2.6, center_z)
+        main_cave_light.light_color = Color(0.78, 0.70, 0.53)
+        main_cave_light.light_energy = 0.85
+        main_cave_light.omni_range = 10.0
+        main_cave_light.shadow_enabled = false
+        underground_root.add_child(main_cave_light)
+        var side_cave_light := OmniLight3D.new()
+        side_cave_light.name = "Cave_Light_Side_%d" % site_index
+        side_cave_light.position = Vector3(side_x, floor_y + 2.5, center_z)
+        side_cave_light.light_color = Color(0.52, 0.68, 0.78)
+        side_cave_light.light_energy = 0.72
+        side_cave_light.omni_range = 10.0
+        side_cave_light.shadow_enabled = false
+        underground_root.add_child(side_cave_light)
 
         # Lago subterrâneo raso, em depressão visual no canto da galeria.
         var lake := MeshInstance3D.new()
