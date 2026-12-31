@@ -307,8 +307,8 @@ def test_survival_game_has_fishing_campfire_and_cooking_loop(tmp_path, monkeypat
     script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
     assert 'fish_button.pressed.connect(_fish)' in script
     assert 'cook_button.pressed.connect(_cook_fish)' in script
-    assert 'inventory.call("add_item", "Peixe cru", 1)' in script
-    assert 'inventory.call("add_item", "Peixe assado", 1)' in script
+    assert 'inventory.call("add_item", "Peixe cru: " + species, 1)' in script
+    assert 'inventory.call("add_item", "Peixe assado: " + species, 1)' in script
     assert 'campfire.name = "Fogueira"' in script
     assert "func _fish()" in script and "func _cook_fish()" in script
     assert any("Pesca funcional" in feature for feature in result["design"]["implemented_features"])
@@ -464,3 +464,20 @@ def test_survival_farming_responds_to_weather_and_soil_moisture(tmp_path, monkey
     assert "if weather_index >= 2:" in script
     assert "growth_rate = 0.2" in script
     assert "plot_data[\"moisture\"] = moisture" in script
+
+
+def test_survival_fishing_has_fifty_named_species_and_species_specific_cooking(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Fauna Aquática",
+        description="Sobrevivência com cinquenta espécies de peixes pescáveis",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "const FISH_SPECIES := [" in script
+    assert '"Pirarucu"' in script and '"Tucunaré"' in script and '"Tilápia"' in script
+    assert script.count('"Peixe') >= 2
+    assert 'FISH_SPECIES.size() - 1' in script
+    assert '"Peixe cru: " + species' in script
+    assert '"Peixe assado: " + species' in script
