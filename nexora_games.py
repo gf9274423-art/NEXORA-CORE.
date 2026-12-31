@@ -237,7 +237,7 @@ const FISH_SPECIES := [
     "Dourado", "Pintado", "Cachara", "Jaú", "Traíra",
     "Lambari", "Piau", "Piapara", "Barbado", "Cascudo",
     "Acará", "Apaiari", "Aracu", "Bicuda", "Branquinha",
-    "Jatuarana", "Mandi", " mapará", "Pescada", "Robalo",
+    "Jatuarana", "Mandi", "Mapará", "Pescada", "Robalo",
     "Tainha", "Sardinha", "Anchova", "Corvina", "Garoupa",
     "Badejo", "Cioba", "Carapau", "Agulhinha", "Peixe-galo",
     "Linguado", "Pargo", "Cavala", "Bonito", "Atum",
