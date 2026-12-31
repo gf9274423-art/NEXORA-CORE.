@@ -1878,6 +1878,7 @@ func _build_world() -> void:
     sun.shadow_blur = 1.2
     sun.light_size = 0.08
     world_sun = sun
+    world_sun.add_to_group("world_sun")
     add_child(sun)
 
     var size := float(design.get("world_size", 90))
@@ -2622,13 +2623,74 @@ func _build_survival_environment() -> void:
         animal.add_child(muzzle)
         for eye_side in [-1.0, 1.0]:
             var eye := MeshInstance3D.new()
+            eye.name = "AnimalEye"
             var eye_mesh := SphereMesh.new()
-            eye_mesh.radius = 0.045 * animal_size
-            eye_mesh.height = 0.07 * animal_size
+            eye_mesh.radius = 0.052 * animal_size
+            eye_mesh.height = 0.074 * animal_size
             eye.mesh = eye_mesh
             eye.position = Vector3(0.79 * animal_size, 1.27 * animal_size, eye_side * 0.245 * animal_size)
-            eye.material_override = _material(Color(0.025, 0.022, 0.018), 0.32)
+            var eye_base := StandardMaterial3D.new()
+            eye_base.albedo_color = Color(0.88, 0.82, 0.68)
+            eye_base.roughness = 0.22
+            eye_base.metallic = 0.0
+            eye_base.clearcoat_enabled = true
+            eye_base.clearcoat = 1.0
+            eye_base.clearcoat_roughness = 0.045
+            eye.material_override = eye_base
             animal.add_child(eye)
+
+            var iris := MeshInstance3D.new()
+            iris.name = "Iris"
+            var iris_mesh := SphereMesh.new()
+            iris_mesh.radius = 0.031 * animal_size
+            iris_mesh.height = 0.045 * animal_size
+            iris.mesh = iris_mesh
+            iris.position = Vector3(0.018 * animal_size, 0.0, eye_side * 0.30 * animal_size)
+            var iris_mat := StandardMaterial3D.new()
+            iris_mat.albedo_color = Color(0.36, 0.20, 0.075)
+            iris_mat.roughness = 0.28
+            iris_mat.clearcoat_enabled = true
+            iris_mat.clearcoat = 0.72
+            iris_mat.clearcoat_roughness = 0.08
+            iris.material_override = iris_mat
+            eye.add_child(iris)
+
+            var pupil := MeshInstance3D.new()
+            pupil.name = "Pupil"
+            var pupil_mesh := SphereMesh.new()
+            pupil_mesh.radius = 0.014 * animal_size
+            pupil_mesh.height = 0.025 * animal_size
+            pupil.mesh = pupil_mesh
+            pupil.position = Vector3(0.028 * animal_size, 0.0, eye_side * 0.34 * animal_size)
+            var pupil_mat := StandardMaterial3D.new()
+            pupil_mat.albedo_color = Color(0.008, 0.006, 0.004)
+            pupil_mat.roughness = 0.12
+            pupil_mat.clearcoat_enabled = true
+            pupil_mat.clearcoat = 1.0
+            pupil_mat.clearcoat_roughness = 0.025
+            pupil.material_override = pupil_mat
+            eye.add_child(pupil)
+
+            var cornea := MeshInstance3D.new()
+            cornea.name = "Cornea"
+            var cornea_mesh := SphereMesh.new()
+            cornea_mesh.radius = 0.054 * animal_size
+            cornea_mesh.height = 0.076 * animal_size
+            cornea.mesh = cornea_mesh
+            cornea.position = Vector3(0.0, 0.0, eye_side * 0.006 * animal_size)
+            var cornea_mat := StandardMaterial3D.new()
+            cornea_mat.albedo_color = Color(0.78, 0.90, 1.0, 0.16)
+            cornea_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+            cornea_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+            cornea_mat.roughness = 0.025
+            cornea_mat.metallic = 0.0
+            cornea_mat.clearcoat_enabled = true
+            cornea_mat.clearcoat = 1.0
+            cornea_mat.clearcoat_roughness = 0.015
+            cornea_mat.refraction_enabled = true
+            cornea_mat.refraction_scale = 0.035
+            cornea.material_override = cornea_mat
+            eye.add_child(cornea)
         var tail := MeshInstance3D.new()
         var tail_mesh := CapsuleMesh.new()
         tail_mesh.radius = 0.075 * animal_size
@@ -4441,6 +4503,11 @@ var rng := RandomNumberGenerator.new()
 var skeleton: Skeleton3D
 var leg_bone_indices: Array[int] = []
 var gait_time := 0.0
+var animal_eyes: Array[MeshInstance3D] = []
+var animal_pupils: Array[MeshInstance3D] = []
+var eye_blink_timer := 0.0
+var blink_remaining := 0.0
+var blink_cooldown := 0.0
 
 func _ready() -> void:
     rng.randomize()
@@ -4449,7 +4516,40 @@ func _ready() -> void:
     if skeleton:
         for bone_name in ["leg_front_left", "leg_front_right", "leg_rear_left", "leg_rear_right"]:
             leg_bone_indices.append(skeleton.find_bone(bone_name))
+    for eye_node in find_children("AnimalEye", "MeshInstance3D", true, false):
+        if eye_node is MeshInstance3D:
+            animal_eyes.append(eye_node as MeshInstance3D)
+            var pupil_node := eye_node.get_node_or_null("Pupil") as MeshInstance3D
+            if is_instance_valid(pupil_node):
+                animal_pupils.append(pupil_node)
+    eye_blink_timer = rng.randf_range(2.0, 5.5)
+    blink_cooldown = 0.0
     _choose_roam_target()
+
+func _update_eye_behavior(delta: float) -> void:
+    # Luz do sol controla a pupila: ela abre no escuro e contrai sob luz forte.
+    var light_level := 1.0
+    var sun := get_tree().get_first_node_in_group("world_sun") as DirectionalLight3D
+    if is_instance_valid(sun):
+        light_level = clampf(sun.light_energy, 0.0, 1.2)
+    var dilation := lerpf(1.75, 0.72, clampf(light_level / 1.0, 0.0, 1.0))
+    for pupil in animal_pupils:
+        if is_instance_valid(pupil):
+            var target_scale := Vector3(dilation, dilation, 1.0)
+            pupil.scale = pupil.scale.lerp(target_scale, minf(1.0, delta * 4.0))
+
+    eye_blink_timer -= delta
+    if blink_remaining > 0.0:
+        blink_remaining = maxf(0.0, blink_remaining - delta)
+        for eye_node in animal_eyes:
+            if is_instance_valid(eye_node):
+                eye_node.scale.y = 0.08 if blink_remaining > 0.035 else 1.0
+    elif eye_blink_timer <= 0.0:
+        blink_remaining = 0.14
+        eye_blink_timer = rng.randf_range(2.0, 6.0)
+        for eye_node in animal_eyes:
+            if is_instance_valid(eye_node):
+                eye_node.scale.y = 0.08
 
 func _animate_body(delta: float, moving: bool) -> void:
     gait_time += delta * (9.0 if moving else 2.0)
@@ -4466,6 +4566,7 @@ func _animate_body(delta: float, moving: bool) -> void:
         skeleton.set_bone_pose_rotation(bone_index, current_pose.slerp(target_pose, minf(1.0, delta * 8.0)))
 
 func _process(delta: float) -> void:
+    _update_eye_behavior(delta)
     if not is_instance_valid(target):
         return
     think_timer -= delta
