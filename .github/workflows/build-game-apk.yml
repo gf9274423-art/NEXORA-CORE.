@@ -163,7 +163,7 @@ jobs:
               raise SystemExit("Seção [preset.0.options] não encontrada no export_presets.cfg")
           insert_at = section + 1
           lines[insert_at:insert_at] = settings
-          preset.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+          preset.write_text("\n".join(lines) + "\n", encoding="utf-8")
           print("Assinatura release configurada:", Path.home() / ".android/debug.keystore")
           PY
           grep -q '^keystore/release=' "$PROJECT_PATH/export_presets.cfg"
