@@ -609,8 +609,18 @@ func _capture_multiplayer_world() -> Dictionary:
         "body_temperature": body_temperature,
         "day_clock": day_clock,
         "weather_index": weather_index,
-        "buildings": []
+        "buildings": [],
+        "farms": []
     }
+    for plot_data in farm_plots:
+        var farm_root: Node3D = plot_data.get("root")
+        if is_instance_valid(farm_root):
+            snapshot["farms"].append({
+                "position": [farm_root.global_position.x, farm_root.global_position.y, farm_root.global_position.z],
+                "timer": float(plot_data.get("timer", 0.0)),
+                "moisture": float(plot_data.get("moisture", 60.0)),
+                "grown": bool(plot_data.get("grown", false))
+            })
     for piece in get_tree().get_nodes_in_group("survival_buildings"):
         if not is_instance_valid(piece):
             continue
@@ -811,6 +821,44 @@ func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool 
         if piece.name == "Parede":
             piece.add_to_group("survival_walls")
         add_child(piece)
+    for old_farm in farm_plots:
+        var old_root: Node3D = old_farm.get("root")
+        if is_instance_valid(old_root):
+            old_root.queue_free()
+    farm_plots.clear()
+    for farm_data in snapshot.get("farms", []):
+        var farm_position: Array = farm_data.get("position", [0.0, 0.0, 0.0])
+        if farm_position.size() < 3:
+            continue
+        var farm_root := Node3D.new()
+        farm_root.name = "Canteiro"
+        var soil := MeshInstance3D.new()
+        var soil_mesh := BoxMesh.new()
+        soil_mesh.size = Vector3(2.2, 0.18, 2.2)
+        soil.mesh = soil_mesh
+        soil.position.y = 0.09
+        soil.material_override = _material(Color(0.25, 0.16, 0.09))
+        farm_root.add_child(soil)
+        var crop := MeshInstance3D.new()
+        var crop_mesh := SphereMesh.new()
+        crop_mesh.radius = 0.22
+        crop_mesh.height = 0.5
+        crop.mesh = crop_mesh
+        crop.material_override = _material(Color(0.72, 0.68, 0.20) if bool(farm_data.get("grown", false)) else Color(0.25, 0.55, 0.18))
+        farm_root.add_child(crop)
+        farm_root.global_position = Vector3(float(farm_position[0]), float(farm_position[1]), float(farm_position[2]))
+        add_child(farm_root)
+        var timer := float(farm_data.get("timer", 0.0))
+        var progress := clampf(timer / 30.0, 0.0, 1.0)
+        crop.scale = Vector3.ONE * (0.35 + progress * 1.4)
+        crop.position.y = 0.25 + progress * 0.75
+        farm_plots.append({
+            "root": farm_root,
+            "crop": crop,
+            "timer": timer,
+            "moisture": float(farm_data.get("moisture", 60.0)),
+            "grown": bool(farm_data.get("grown", false))
+        })
 
 func _update_online_avatar(data: Dictionary) -> void:
     var remote_id := str(data.get("player_id", ""))
