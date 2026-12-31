@@ -2960,7 +2960,7 @@ func _physics_process_survival_vehicle(input: Vector2, delta: float) -> void:
     velocity.x = forward.x * vehicle_velocity
     velocity.z = forward.z * vehicle_velocity
     if survival_vehicle_mode == "Avião de madeira":
-        var lift := clamp(abs(vehicle_velocity) / top_speed, 0.0, 1.0) * 3.2
+        var lift: float = clamp(abs(vehicle_velocity) / top_speed, 0.0, 1.0) * 3.2
         velocity.y += (lift - gravity * 0.48) * delta
         velocity.y = clamp(velocity.y, -5.5, 4.5)
     elif not is_on_floor():
