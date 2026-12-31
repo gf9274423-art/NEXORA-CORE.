@@ -1411,7 +1411,7 @@ func _build_survival_landmarks(size: float, rng: RandomNumberGenerator) -> void:
     ocean.material_override = ocean_material
     add_child(ocean)
 
-    var beach_material := _asset_material("res://assets/sand.svg", Color(0.76, 0.67, 0.48), 0.98)
+    var beach_material := _asset_material("res://assets/dirt.svg", Color(0.76, 0.67, 0.48), 0.98)
     var half_size := size * 0.5
     for edge in [-1.0, 1.0]:
         var north_south := MeshInstance3D.new()
