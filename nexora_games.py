@@ -1734,6 +1734,18 @@ func _build_world() -> void:
     floor.add_child(body)
     add_child(floor)
 
+    # Piso de segurança invisível: mantém o jogador no mapa caso a malha
+    # triangular apresente falha de colisão em algum dispositivo Android.
+    var safety_floor := StaticBody3D.new()
+    safety_floor.name = "WorldSafetyFloor"
+    safety_floor.position = Vector3(0.0, -0.65, 0.0)
+    var safety_collision := CollisionShape3D.new()
+    var safety_shape := BoxShape3D.new()
+    safety_shape.size = Vector3(size + 8.0, 1.0, size + 8.0)
+    safety_collision.shape = safety_shape
+    safety_floor.add_child(safety_collision)
+    add_child(safety_floor)
+
     var rng := RandomNumberGenerator.new()
     rng.seed = hash(str(design.get("title", "NEXORA")) + str(design.get("world_seed", 0)))
     var count := int(design.get("obstacles", 12))
