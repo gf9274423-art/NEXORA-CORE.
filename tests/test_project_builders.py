@@ -1,4 +1,5 @@
 import zipfile
+from fastapi.testclient import TestClient
 import pytest
 from pydantic import ValidationError
 
