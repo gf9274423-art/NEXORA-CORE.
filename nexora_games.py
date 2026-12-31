@@ -1497,29 +1497,70 @@ func _setup_weather() -> void:
     leaf_particles.draw_pass_1 = leaf_mesh
     add_child(leaf_particles)
 
-    # Poeira e pequenos grãos iluminados próximos ao chão.
+    # Poeira volumétrica: só recebe luz direta; as sombras da copa/estruturas
+    # recortam as partículas e simulam feixes de sol e luz entrando por aberturas.
     dust_particles = GPUParticles3D.new()
-    dust_particles.name = "Poeira_Ambiente"
-    dust_particles.amount = 55
-    dust_particles.lifetime = 5.5
+    dust_particles.name = "Poeira_em_Feixes_de_Luz"
+    dust_particles.amount = 180
+    dust_particles.lifetime = 12.0
+    dust_particles.explosiveness = 0.0
+    dust_particles.randomness = 0.72
     dust_particles.emitting = true
-    dust_particles.visibility_aabb = AABB(Vector3(-22, -5, -22), Vector3(44, 10, 44))
+    dust_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    dust_particles.visibility_aabb = AABB(Vector3(-24, -7, -24), Vector3(48, 16, 48))
     var dust_process := ParticleProcessMaterial.new()
-    dust_process.direction = Vector3(0.35, 0.18, 0.0)
-    dust_process.spread = 55.0
-    dust_process.gravity = Vector3(0.0, 0.04, 0.0)
-    dust_process.initial_velocity_min = 0.08
-    dust_process.initial_velocity_max = 0.32
+    dust_process.direction = Vector3(0.18, 0.12, 0.08)
+    dust_process.spread = 32.0
+    dust_process.gravity = Vector3(0.0, -0.012, 0.0)
+    dust_process.initial_velocity_min = 0.012
+    dust_process.initial_velocity_max = 0.055
+    dust_process.angular_velocity_min = -0.08
+    dust_process.angular_velocity_max = 0.08
     dust_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-    dust_process.emission_box_extents = Vector3(18.0, 2.5, 18.0)
+    dust_process.emission_box_extents = Vector3(20.0, 5.0, 20.0)
+    # O campo de turbulência do ParticleProcessMaterial gera deriva orgânica
+    # em 3D, com influência baixa para manter a poeira lenta e suspensa.
+    dust_process.turbulence_enabled = true
+    dust_process.turbulence_noise_strength = 0.42
+    dust_process.turbulence_noise_scale = 0.34
+    dust_process.turbulence_noise_speed = Vector3(0.025, 0.018, 0.021)
+    dust_process.turbulence_influence_min = 0.18
+    dust_process.turbulence_influence_max = 0.42
     dust_particles.process_material = dust_process
     var dust_mesh := SphereMesh.new()
-    dust_mesh.radius = 0.018
-    dust_mesh.height = 0.036
-    var dust_material := StandardMaterial3D.new()
-    dust_material.albedo_color = Color(0.86, 0.80, 0.61, 0.35)
-    dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    dust_mesh.radius = 0.012
+    dust_mesh.height = 0.024
+    var dust_shader := Shader.new()
+    dust_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled;
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float soft_distance = 0.72;
+uniform float dust_opacity = 0.22;
+
+void fragment() {
+    float scene_depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+    vec4 scene_view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene_depth, 1.0);
+    scene_view.xyz /= max(scene_view.w, 0.0001);
+    float scene_linear_depth = -scene_view.z;
+    float particle_linear_depth = -VERTEX.z;
+    float soft_fade = clamp((scene_linear_depth - particle_linear_depth) / soft_distance, 0.0, 1.0);
+    ALBEDO = vec3(0.0);
+    ALPHA = dust_opacity * soft_fade;
+    ROUGHNESS = 1.0;
+}
+
+void light() {
+    if (LIGHT_IS_DIRECTIONAL) {
+        float direct_light = max(dot(normalize(NORMAL), normalize(LIGHT)), 0.0);
+        DIFFUSE_LIGHT += LIGHT_COLOR * direct_light * ATTENUATION;
+    }
+}
+"""
+    var dust_material := ShaderMaterial.new()
+    dust_material.shader = dust_shader
+    dust_material.set_shader_parameter("soft_distance", 0.72)
+    dust_material.set_shader_parameter("dust_opacity", 0.22)
     dust_mesh.material = dust_material
     dust_particles.draw_pass_1 = dust_mesh
     add_child(dust_particles)
