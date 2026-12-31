@@ -586,6 +586,9 @@ def test_survival_multiplayer_saves_shared_world_and_restores_buildings(tmp_path
     assert "var apply_owner_state := network_is_host or (multiplayer.multiplayer_peer != null and multiplayer.is_server())" in script
     assert "RETOMAR MEU MUNDO SALVO" in script
     assert "world_save_timer >= 5.0" in script
+    assert "world_load_timer >= 5.0" in script
+    assert '"sync_world"' in script
+    assert "apply_player_position and apply_owner_state" in script
     assert "func _save_lan_world" in script
     assert "func _load_lan_world" in script
     assert 'user://nexora_lan_world.json' in script
