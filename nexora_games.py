@@ -185,7 +185,13 @@ Não altere o gênero nem invente sistemas já implementados."""
             design["world_size"] = max(60, min(140, int(proposed.get("world_size", design["world_size"]))))
         except Exception:
             pass
-    return apply_safe_profile(data.description, design)
+    final_design = apply_safe_profile(data.description, design)
+    if data.genre.strip().lower() in ("sobrevivência", "sobrevivencia"):
+        # Mapa de sobrevivência maior que os mapas rápidos dos outros gêneros.
+        final_design["world_size"] = 240
+        final_design["obstacles"] = 18
+        final_design["map_profile"] = "open_world_survival"
+    return final_design
 
 PROJECT_GODOT = '''config_version=5
 
@@ -1053,7 +1059,7 @@ func _terrain_height(x: float, z: float) -> float:
     var rolling := sin(x * 0.075) * cos(z * 0.068) * 1.05 + sin((x + z) * 0.038) * 0.62
     var ridge: float = abs(sin(x * 0.052 + z * 0.031)) * 1.15
     var mountains := 0.0
-    var peaks := [Vector3(-36.0, 0.0, -34.0), Vector3(35.0, 0.0, -36.0), Vector3(-37.0, 0.0, 34.0), Vector3(36.0, 0.0, 35.0), Vector3(0.0, 0.0, 41.0)]
+    var peaks := [Vector3(-36.0, 0.0, -34.0), Vector3(35.0, 0.0, -36.0), Vector3(-37.0, 0.0, 34.0), Vector3(36.0, 0.0, 35.0), Vector3(0.0, 0.0, 41.0), Vector3(-88.0, 0.0, -82.0), Vector3(88.0, 0.0, -78.0), Vector3(-92.0, 0.0, 78.0), Vector3(90.0, 0.0, 88.0)]
     for peak in peaks:
         var dx: float = (x - peak.x) / 10.5
         var dz: float = (z - peak.z) / 13.0
@@ -1100,7 +1106,7 @@ func _build_world() -> void:
     var mesh := MeshInstance3D.new()
     var terrain := SurfaceTool.new()
     terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var segments := 72
+    var segments := 128 if str(design.get("genre", "")) == "sobrevivência" else 72
     var step_size := size / float(segments)
     for x in range(segments):
         for z in range(segments):
@@ -1181,7 +1187,7 @@ func _build_world() -> void:
         add_child(block)
 
     # Cenário com elementos reconhecíveis por bioma, além dos obstáculos básicos.
-    var scenery_count := int(clamp(size * 0.78, 48, 96))
+    var scenery_count := int(clamp(size * 0.92, 72, 220)) if str(design.get("genre", "")) == "sobrevivência" else int(clamp(size * 0.78, 48, 96))
     for i in range(scenery_count):
         var px := rng.randf_range(-size * 0.46, size * 0.46)
         var pz := rng.randf_range(-size * 0.46, size * 0.46)
@@ -1278,7 +1284,7 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
     for region in regions:
         var ground := MeshInstance3D.new()
         var patch := PlaneMesh.new()
-        patch.size = Vector2(size * 0.08, size * 0.92)
+        patch.size = Vector2(size * 0.24, size * 0.92)
         ground.mesh = patch
         ground.position = region["center"]
         ground.material_override = _material(region["color"])
@@ -1290,7 +1296,7 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
         sign.position = Vector3(region["center"].x, _terrain_height(region["center"].x, -size * 0.36) + 2.8, -size * 0.36)
         sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
         add_child(sign)
-        for i in range(22):
+        for i in range(36):
             var prop := Node3D.new()
             var px: float = float(region["center"].x) + rng.randf_range(-size * 0.17, size * 0.17)
             var pz: float = rng.randf_range(-size * 0.42, size * 0.42)
@@ -1342,9 +1348,9 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
 func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     # Árvores tropicais altas e copas sobrepostas formam mata fechada nas duas margens.
     for side in [-1.0, 1.0]:
-        for i in range(26):
+        for i in range(42):
             var tree := Node3D.new()
-            var px := rng.randf_range(-33.0, 33.0)
+            var px := rng.randf_range(-84.0, 84.0)
             var pz := -22.0 + side * rng.randf_range(9.0, 18.0)
             tree.position = Vector3(px, _terrain_height(px, pz), pz)
             tree.rotation.y = rng.randf_range(0.0, TAU)
@@ -1389,7 +1395,7 @@ func _build_survival_environment() -> void:
     var water := MeshInstance3D.new()
     water.name = "Rio"
     var water_mesh := PlaneMesh.new()
-    water_mesh.size = Vector2(68.0, 9.0)
+    water_mesh.size = Vector2(176.0, 12.0)
     water.mesh = water_mesh
     var water_material := StandardMaterial3D.new()
     water_material.albedo_color = Color(0.10, 0.39, 0.55, 0.78)
@@ -1404,7 +1410,7 @@ func _build_survival_environment() -> void:
     for bank_z in [-27.2, -16.8]:
         var bank := MeshInstance3D.new()
         var bank_mesh := BoxMesh.new()
-        bank_mesh.size = Vector3(70.0, 0.34, 1.8)
+        bank_mesh.size = Vector3(178.0, 0.34, 2.2)
         bank.mesh = bank_mesh
         bank.position = Vector3(0, 0.12, bank_z)
         bank.material_override = _asset_material("res://assets/dirt.svg", Color(0.34, 0.29, 0.20), 0.98)
@@ -1420,7 +1426,7 @@ func _build_survival_environment() -> void:
         rock.mesh = rock_mesh
         rock.scale = Vector3(rng.randf_range(1.0, 1.8), 0.7, rng.randf_range(0.8, 1.4))
         var side := -1.0 if i % 2 == 0 else 1.0
-        rock.position = Vector3(rng.randf_range(-32.0, 32.0), 0.16, -22.0 + side * rng.randf_range(5.0, 7.0))
+        rock.position = Vector3(rng.randf_range(-82.0, 82.0), 0.16, -22.0 + side * rng.randf_range(6.0, 8.0))
         rock.material_override = _asset_material("res://assets/rock.svg", Color(0.36, 0.38, 0.35), 0.98)
         add_child(rock)
 
