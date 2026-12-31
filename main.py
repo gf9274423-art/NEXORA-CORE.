@@ -204,6 +204,7 @@ def multiplayer_create_room():
     with DB_LOCK:
         with db_connect() as db:
             _clean_multiplayer_rooms(db, now)
+            db.commit()  # Persiste a pausa mesmo quando a requisição seguinte responde com erro.
             code = secrets.token_hex(5).upper()
             while db.execute("SELECT 1 FROM multiplayer_rooms WHERE code = ?", (code,)).fetchone():
                 code = secrets.token_hex(5).upper()
@@ -221,6 +222,7 @@ def multiplayer_join_room(code: str):
     with DB_LOCK:
         with db_connect() as db:
             _clean_multiplayer_rooms(db, now)
+            db.commit()  # Persiste a pausa mesmo quando a requisição seguinte responde com erro.
             room = db.execute("SELECT code, host_online FROM multiplayer_rooms WHERE code = ?", (code,)).fetchone()
             if room is None:
                 raise HTTPException(status_code=404, detail="Sala não encontrada ou expirada.")
@@ -248,6 +250,7 @@ def multiplayer_resume_room(code: str, data: MultiplayerResumeRequest):
     with DB_LOCK:
         with db_connect() as db:
             _clean_multiplayer_rooms(db, now)
+            db.commit()  # Persiste a pausa mesmo quando a requisição seguinte responde com erro.
             room = db.execute("SELECT host_token FROM multiplayer_rooms WHERE code = ?", (code,)).fetchone()
             if room is None:
                 raise HTTPException(status_code=404, detail="Mundo salvo não encontrado ou expirado.")
@@ -267,6 +270,7 @@ def multiplayer_update_state(code: str, data: MultiplayerPlayerState):
     with DB_LOCK:
         with db_connect() as db:
             _clean_multiplayer_rooms(db, now)
+            db.commit()  # Persiste a pausa mesmo quando a requisição seguinte responde com erro.
             cursor = db.execute(
                 """UPDATE multiplayer_players SET x=?, y=?, z=?, yaw=?, updated_at=?
                    WHERE room_code=? AND player_id=?""",
@@ -292,6 +296,7 @@ def multiplayer_get_state(code: str, player_id: str):
     with DB_LOCK:
         with db_connect() as db:
             _clean_multiplayer_rooms(db, now)
+            db.commit()  # Persiste a pausa mesmo quando a requisição seguinte responde com erro.
             player = db.execute(
                 "SELECT 1 FROM multiplayer_players WHERE room_code=? AND player_id=?",
                 (code, player_id)
