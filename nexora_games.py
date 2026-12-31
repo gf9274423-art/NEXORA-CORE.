@@ -337,6 +337,8 @@ var weather_timer := 0.0
 var weather_index := 0
 var weather_label: Label
 var rain_particles: GPUParticles3D
+var leaf_particles: GPUParticles3D
+var dust_particles: GPUParticles3D
 var weather_names := ["CÉU LIMPO", "NUBLADO", "CHUVA", "TEMPESTADE"]
 
 func _ready() -> void:
@@ -1380,6 +1382,63 @@ func _setup_weather() -> void:
     rain_mesh.material = rain_material
     rain_particles.draw_pass_1 = rain_mesh
     add_child(rain_particles)
+
+    # Folhas leves carregadas pelo vento para dar vida às florestas.
+    leaf_particles = GPUParticles3D.new()
+    leaf_particles.name = "Folhas_ao_Vento"
+    leaf_particles.amount = 42
+    leaf_particles.lifetime = 7.0
+    leaf_particles.emitting = true
+    leaf_particles.visibility_aabb = AABB(Vector3(-30, -12, -30), Vector3(60, 24, 60))
+    var leaf_process := ParticleProcessMaterial.new()
+    leaf_process.direction = Vector3(1.0, -0.12, 0.25)
+    leaf_process.spread = 38.0
+    leaf_process.gravity = Vector3(0.8, -0.5, 0.0)
+    leaf_process.initial_velocity_min = 0.35
+    leaf_process.initial_velocity_max = 1.25
+    leaf_process.angular_velocity_min = -1.2
+    leaf_process.angular_velocity_max = 1.2
+    leaf_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+    leaf_process.emission_box_extents = Vector3(25.0, 7.0, 25.0)
+    leaf_particles.process_material = leaf_process
+    var leaf_mesh := QuadMesh.new()
+    leaf_mesh.size = Vector2(0.12, 0.075)
+    var leaf_material := StandardMaterial3D.new()
+    leaf_material.albedo_color = Color(0.42, 0.62, 0.22, 0.88)
+    leaf_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    leaf_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+    leaf_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    leaf_mesh.material = leaf_material
+    leaf_particles.draw_pass_1 = leaf_mesh
+    add_child(leaf_particles)
+
+    # Poeira e pequenos grãos iluminados próximos ao chão.
+    dust_particles = GPUParticles3D.new()
+    dust_particles.name = "Poeira_Ambiente"
+    dust_particles.amount = 55
+    dust_particles.lifetime = 5.5
+    dust_particles.emitting = true
+    dust_particles.visibility_aabb = AABB(Vector3(-22, -5, -22), Vector3(44, 10, 44))
+    var dust_process := ParticleProcessMaterial.new()
+    dust_process.direction = Vector3(0.35, 0.18, 0.0)
+    dust_process.spread = 55.0
+    dust_process.gravity = Vector3(0.0, 0.04, 0.0)
+    dust_process.initial_velocity_min = 0.08
+    dust_process.initial_velocity_max = 0.32
+    dust_process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+    dust_process.emission_box_extents = Vector3(18.0, 2.5, 18.0)
+    dust_particles.process_material = dust_process
+    var dust_mesh := SphereMesh.new()
+    dust_mesh.radius = 0.018
+    dust_mesh.height = 0.036
+    var dust_material := StandardMaterial3D.new()
+    dust_material.albedo_color = Color(0.86, 0.80, 0.61, 0.35)
+    dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    dust_mesh.material = dust_material
+    dust_particles.draw_pass_1 = dust_mesh
+    add_child(dust_particles)
+
     weather_timer = 0.0
     weather_index = 0
 
@@ -1400,8 +1459,13 @@ func _update_weather(delta: float) -> void:
             env.ambient_light_energy = 1.0 if weather_index == 0 else (0.78 if weather_index == 1 else 0.58)
         if is_instance_valid(world_sun):
             world_sun.light_energy = 1.05 if weather_index == 0 else (0.78 if weather_index == 1 else 0.48)
-    if is_instance_valid(rain_particles) and is_instance_valid(player) and rain_particles.emitting:
-        rain_particles.global_position = player.global_position + Vector3(0.0, 12.0, 0.0)
+    if is_instance_valid(player):
+        if is_instance_valid(rain_particles) and rain_particles.emitting:
+            rain_particles.global_position = player.global_position + Vector3(0.0, 12.0, 0.0)
+        if is_instance_valid(leaf_particles):
+            leaf_particles.global_position = player.global_position + Vector3(0.0, 5.0, 0.0)
+        if is_instance_valid(dust_particles):
+            dust_particles.global_position = player.global_position + Vector3(0.0, 0.8, 0.0)
 
 func _update_day_night(delta: float) -> void:
     # Ciclo pedido para o mundo: 20 minutos de dia e 10 minutos de noite.
@@ -1489,18 +1553,22 @@ func _apply_graphics_quality() -> void:
     if is_instance_valid(graphics_button):
         graphics_button.text = "GRÁFICOS: " + labels[graphics_quality]
     if is_instance_valid(world_sun):
-        world_sun.directional_shadow_max_distance = [65.0, 110.0, 150.0][graphics_quality]
-        world_sun.shadow_blur = [0.6, 1.2, 2.0][graphics_quality]
-        world_sun.light_size = [0.03, 0.08, 0.12][graphics_quality]
+        world_sun.directional_shadow_max_distance = [75.0, 135.0, 180.0][graphics_quality]
+        world_sun.shadow_blur = [0.8, 1.5, 2.4][graphics_quality]
+        world_sun.light_size = [0.04, 0.10, 0.16][graphics_quality]
     if is_instance_valid(world_environment):
         var env := world_environment.environment
-        env.fog_density = [0.006, 0.008, 0.010][graphics_quality]
-        env.adjustment_contrast = [1.02, 1.08, 1.12][graphics_quality]
-        env.adjustment_saturation = [1.04, 1.12, 1.16][graphics_quality]
-        env.glow_enabled = graphics_quality >= 2
-        env.glow_intensity = 0.35 if graphics_quality >= 2 else 0.0
+        env.fog_density = [0.006, 0.009, 0.011][graphics_quality]
+        env.adjustment_contrast = [1.04, 1.10, 1.15][graphics_quality]
+        env.adjustment_saturation = [1.06, 1.14, 1.19][graphics_quality]
+        env.glow_enabled = graphics_quality >= 1
+        env.glow_intensity = [0.0, 0.28, 0.48][graphics_quality]
     if is_instance_valid(rain_particles):
-        rain_particles.amount = [220, 420, 760][graphics_quality]
+        rain_particles.amount = [260, 520, 900][graphics_quality]
+    if is_instance_valid(leaf_particles):
+        leaf_particles.amount = [18, 42, 76][graphics_quality]
+    if is_instance_valid(dust_particles):
+        dust_particles.amount = [24, 55, 100][graphics_quality]
 
 
 func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
