@@ -263,6 +263,9 @@ var network_action := ""
 var room_code := ""
 var network_player_id := ""
 var network_is_host := false
+var network_host_token := ""
+var world_save_timer := 0.0
+var resume_world_button: Button
 var close_room_button: Button
 var survival_enabled := false
 var hunger := 100.0
@@ -389,6 +392,11 @@ func _process(delta: float) -> void:
             "yaw": player.rotation.y
         }
         _network_request("/multiplayer/rooms/%s/state" % room_code, HTTPClient.METHOD_POST, state, "sync")
+    if network_is_host:
+        world_save_timer += delta
+        if world_save_timer >= 5.0 and not network_http.is_requesting():
+            world_save_timer = 0.0
+            _save_multiplayer_world()
 
 func _build_network_panel() -> void:
     network_http = HTTPRequest.new()
@@ -471,6 +479,11 @@ func _build_network_panel() -> void:
     join_button.custom_minimum_size.y = 38
     join_button.pressed.connect(_join_online_room)
     column.add_child(join_button)
+    resume_world_button = Button.new()
+    resume_world_button.text = "RETOMAR MEU MUNDO SALVO"
+    resume_world_button.custom_minimum_size.y = 38
+    resume_world_button.pressed.connect(_resume_saved_world)
+    column.add_child(resume_world_button)
     network_status = Label.new()
     network_status.text = "Crie uma sala ou digite o código do seu amigo."
     network_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -611,11 +624,18 @@ func _on_network_request_completed(result: int, response_code: int, _headers: Pa
         network_status.text = detail
         room_code_display.text = "CÓDIGO DA SALA:\nERRO AO CRIAR"
         return
-    if network_action == "create" or network_action == "join":
+    if network_action == "create" or network_action == "join" or network_action == "resume":
         room_code = str(parsed.get("room_code", ""))
         network_player_id = str(parsed.get("player_id", ""))
-        network_is_host = network_action == "create"
+        network_is_host = bool(parsed.get("is_host", network_action == "create" or network_action == "resume"))
+        if network_is_host and parsed.has("host_token"):
+            network_host_token = str(parsed.get("host_token", ""))
+            var host_config := ConfigFile.new()
+            host_config.set_value("multiplayer", "room_code", room_code)
+            host_config.set_value("multiplayer", "host_token", network_host_token)
+            host_config.save("user://nexora_multiplayer.cfg")
         close_room_button.visible = network_is_host
+        resume_world_button.visible = not network_is_host or network_action == "resume"
         address_input.text = room_code
         if room_code.is_empty():
             room_code_display.text = "CÓDIGO DA SALA:\nNÃO RECEBIDO"
@@ -623,6 +643,19 @@ func _on_network_request_completed(result: int, response_code: int, _headers: Pa
             return
         room_code_display.text = "SEU CÓDIGO DA SALA:\n%s" % room_code
         network_status.text = "Compartilhe o código com seus amigos. Até 8 jogadores."
+        _network_request("/multiplayer/rooms/%s/world?player_id=%s" % [room_code, network_player_id], HTTPClient.METHOD_GET, {}, "load_world")
+        return
+    if network_action == "load_world":
+        var saved_world: Dictionary = parsed.get("world_data", {})
+        _apply_multiplayer_world(saved_world)
+        network_status.text = "Mundo compartilhado carregado e sincronizado."
+        return
+    if network_action == "save_world":
+        network_status.text = "Mundo salvo na nuvem."
+        return
+    if network_action == "save_before_pause":
+        _network_request("/multiplayer/rooms/%s/close" % room_code, HTTPClient.METHOD_POST,
+            {"host_player_id": network_player_id, "host_token": network_host_token}, "close")
         return
     if network_action == "sync":
         var players: Array = parsed.get("players", [])
@@ -655,10 +688,95 @@ func _on_network_request_completed(result: int, response_code: int, _headers: Pa
 
 func _close_online_room() -> void:
     if not network_is_host or room_code.is_empty() or network_player_id.is_empty():
-        network_status.text = "Somente o anfitrião pode encerrar o mundo."
+        network_status.text = "Somente o anfitrião pode pausar o mundo."
         return
-    _network_request("/multiplayer/rooms/%s/close" % room_code, HTTPClient.METHOD_POST,
-        {"host_player_id": network_player_id}, "close")
+    _save_multiplayer_world("save_before_pause")
+
+func _resume_saved_world() -> void:
+    var host_config := ConfigFile.new()
+    var load_error := host_config.load("user://nexora_multiplayer.cfg")
+    if load_error != OK:
+        network_status.text = "Nenhum mundo salvo neste aparelho."
+        return
+    var saved_code := str(host_config.get_value("multiplayer", "room_code", ""))
+    network_host_token = str(host_config.get_value("multiplayer", "host_token", ""))
+    if saved_code.is_empty() or network_host_token.is_empty():
+        network_status.text = "Dados do mundo salvo não encontrados."
+        return
+    room_code = saved_code
+    _network_request("/multiplayer/rooms/%s/resume" % room_code, HTTPClient.METHOD_POST,
+        {"host_token": network_host_token}, "resume")
+
+func _save_multiplayer_world(next_action: String = "save_world") -> void:
+    if not network_is_host or room_code.is_empty() or network_player_id.is_empty():
+        return
+    var snapshot: Dictionary = {
+        "player_position": [player.global_position.x, player.global_position.y, player.global_position.z] if is_instance_valid(player) else [0.0, 0.0, 0.0],
+        "player_yaw": player.rotation.y if is_instance_valid(player) else 0.0,
+        "inventory": inventory.call("to_dict") if is_instance_valid(inventory) else {},
+        "hunger": hunger,
+        "thirst": thirst,
+        "body_temperature": body_temperature,
+        "day_clock": day_clock,
+        "weather_index": weather_index,
+        "buildings": []
+    }
+    for piece in get_tree().get_nodes_in_group("survival_buildings"):
+        if not is_instance_valid(piece):
+            continue
+        var visual := piece.get_node_or_null("MeshInstance3D") as MeshInstance3D
+        var box := visual.mesh as BoxMesh if is_instance_valid(visual) else null
+        if box:
+            snapshot["buildings"].append({
+                "name": piece.name,
+                "position": [piece.global_position.x, piece.global_position.y, piece.global_position.z],
+                "rotation": piece.rotation.y,
+                "size": [box.size.x, box.size.y, box.size.z]
+            })
+    _network_request("/multiplayer/rooms/%s/world" % room_code, HTTPClient.METHOD_POST,
+        {"player_id": network_player_id, "world_data": snapshot}, next_action)
+
+func _apply_multiplayer_world(snapshot: Dictionary) -> void:
+    if snapshot.is_empty():
+        return
+    var position_data: Array = snapshot.get("player_position", [])
+    if is_instance_valid(player) and position_data.size() >= 3:
+        player.global_position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
+        player.rotation.y = float(snapshot.get("player_yaw", 0.0))
+    if is_instance_valid(inventory):
+        inventory.call("load_items", snapshot.get("inventory", {}))
+        _refresh_inventory_ui()
+    hunger = float(snapshot.get("hunger", hunger))
+    thirst = float(snapshot.get("thirst", thirst))
+    body_temperature = float(snapshot.get("body_temperature", body_temperature))
+    day_clock = float(snapshot.get("day_clock", day_clock))
+    weather_index = int(snapshot.get("weather_index", weather_index))
+    for old_piece in get_tree().get_nodes_in_group("survival_buildings"):
+        old_piece.queue_free()
+    for building in snapshot.get("buildings", []):
+        var size_data: Array = building.get("size", [3.0, 2.0, 0.2])
+        var pos_data: Array = building.get("position", [0.0, 0.0, 0.0])
+        if size_data.size() < 3 or pos_data.size() < 3:
+            continue
+        var piece := StaticBody3D.new()
+        piece.name = str(building.get("name", "Construção"))
+        var visual := MeshInstance3D.new()
+        var box := BoxMesh.new()
+        box.size = Vector3(float(size_data[0]), float(size_data[1]), float(size_data[2]))
+        visual.mesh = box
+        visual.material_override = _material(Color(0.40, 0.25, 0.14))
+        piece.add_child(visual)
+        var collision := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = box.size
+        collision.shape = shape
+        piece.add_child(collision)
+        piece.global_position = Vector3(float(pos_data[0]), float(pos_data[1]), float(pos_data[2]))
+        piece.rotation.y = float(building.get("rotation", 0.0))
+        piece.add_to_group("survival_buildings")
+        if piece.name == "Parede":
+            piece.add_to_group("survival_walls")
+        add_child(piece)
 
 func _update_online_avatar(data: Dictionary) -> void:
     var remote_id := str(data.get("player_id", ""))
