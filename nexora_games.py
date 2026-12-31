@@ -812,16 +812,26 @@ func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
     m.roughness = roughness
     return m
 
+func _asset_material(texture_path: String, color: Color, roughness := 0.92) -> StandardMaterial3D:
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    var texture := load(texture_path) as Texture2D
+    if texture:
+        material.albedo_texture = texture
+    material.roughness = roughness
+    material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    material.uv1_triplanar = true
+    return material
+
 func _textured_material(color: Color, frequency: float, roughness := 0.92) -> StandardMaterial3D:
-    # Ruído procedural cria detalhes de superfície sem arquivos externos pesados.
+    # Reserva o ruído procedural para biomas sem uma textura de arquivo específica.
     var noise := FastNoiseLite.new()
     noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
     noise.frequency = frequency
-    noise.fractal_octaves = 4
-    noise.fractal_gain = 0.52
+    noise.fractal_octaves = 3
     var texture := NoiseTexture2D.new()
-    texture.width = 512
-    texture.height = 512
+    texture.width = 256
+    texture.height = 256
     texture.seamless = true
     texture.noise = noise
     var material := StandardMaterial3D.new()
@@ -913,7 +923,7 @@ func _build_world() -> void:
         "desert": ground_color = Color(0.65, 0.48, 0.25)
         "sci_fi": ground_color = Color(0.12, 0.16, 0.22)
         "city": ground_color = Color(0.28, 0.30, 0.34)
-    mesh.material_override = _textured_material(ground_color, 0.035, 0.96)
+    mesh.material_override = _asset_material("res://assets/grass.svg", ground_color, 0.96)
     floor.add_child(mesh)
     var body := CollisionShape3D.new()
     body.shape = mesh.mesh.create_trimesh_shape()
@@ -1156,7 +1166,7 @@ func _build_survival_environment() -> void:
         bank_mesh.size = Vector3(70.0, 0.34, 1.8)
         bank.mesh = bank_mesh
         bank.position = Vector3(0, 0.12, bank_z)
-        bank.material_override = _textured_material(Color(0.34, 0.29, 0.20), 0.12, 0.98)
+        bank.material_override = _asset_material("res://assets/dirt.svg", Color(0.34, 0.29, 0.20), 0.98)
         add_child(bank)
 
     var rng := RandomNumberGenerator.new()
@@ -1170,7 +1180,7 @@ func _build_survival_environment() -> void:
         rock.scale = Vector3(rng.randf_range(1.0, 1.8), 0.7, rng.randf_range(0.8, 1.4))
         var side := -1.0 if i % 2 == 0 else 1.0
         rock.position = Vector3(rng.randf_range(-32.0, 32.0), 0.16, -22.0 + side * rng.randf_range(5.0, 7.0))
-        rock.material_override = _textured_material(Color(0.36, 0.38, 0.35), 0.22, 0.98)
+        rock.material_override = _asset_material("res://assets/rock.svg", Color(0.36, 0.38, 0.35), 0.98)
         add_child(rock)
 
     # Animais de cenário com silhuetas distintas; comportamento de caça será uma etapa própria.
@@ -1181,7 +1191,7 @@ func _build_survival_environment() -> void:
         animal.name = "Animal_Selvagem_%d" % i
         animal.add_to_group("wildlife")
         animal.position = Vector3(rng.randf_range(-28.0, 28.0), 0.0, rng.randf_range(-8.0, 32.0))
-        var coat := _material(Color(0.42, 0.25, 0.13) if i % 2 == 0 else Color(0.72, 0.68, 0.56))
+        var coat := _asset_material("res://assets/bark.svg", Color(0.42, 0.25, 0.13) if i % 2 == 0 else Color(0.72, 0.68, 0.56))
         var torso := MeshInstance3D.new()
         var torso_mesh := CapsuleMesh.new()
         torso_mesh.radius = 0.48
@@ -1228,7 +1238,7 @@ func _build_survival_environment() -> void:
         log.rotation.z = PI / 2.0
         log.rotation.y = float(i) * PI / 2.0
         log.position.y = 0.18
-        log.material_override = _material(Color(0.25, 0.13, 0.07))
+        log.material_override = _asset_material("res://assets/bark.svg", Color(0.25, 0.13, 0.07))
         campfire.add_child(log)
     var flame := MeshInstance3D.new()
     var flame_mesh := SphereMesh.new()
@@ -1250,7 +1260,7 @@ func _build_survival_environment() -> void:
     var cave := Node3D.new()
     cave.name = "Caverna"
     cave.position = Vector3(-25.0, 0.0, 18.0)
-    var cave_material := _material(Color(0.19, 0.20, 0.19), 0.98)
+    var cave_material := _asset_material("res://assets/rock.svg", Color(0.19, 0.20, 0.19), 0.98)
     for side in [-1.0, 1.0]:
         for j in range(5):
             var boulder := MeshInstance3D.new()
@@ -2507,6 +2517,15 @@ let last=performance.now();function frame(now){requestAnimationFrame(frame);cons
     return html
 
 
+TEXTURE_FILES = {
+    "assets/grass.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#334b2d"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="3" seed="12"/><feColorMatrix values=".35 0 0 0 .12 .35 0 0 0 .18 .35 0 0 0 .08 0 0 0 .42 0"/></filter><rect width="256" height="256" filter="url(#n)" opacity=".72"/><g stroke="#71844a" stroke-width="2" opacity=".65"><path d="M18 34l-4-13m4 13l7-10M62 84l-2-15m2 15l8-12M112 32l-5-14m5 14l8-10M181 76l-2-16m2 16l8-12M224 34l-5-12m5 12l8-9M35 188l-3-15m3 15l8-11M92 218l-2-14m2 14l7-10M151 170l-4-16m4 16l8-12M218 211l-3-15m3 15l8-10"/></g></svg>""",
+    "assets/dirt.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#554332"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="4" seed="8"/><feColorMatrix values=".42 0 0 0 .12 .3 0 0 0 .08 .2 0 0 0 .04 0 0 0 .65 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g fill="#8a704d" opacity=".6"><circle cx="24" cy="46" r="3"/><circle cx="91" cy="122" r="2"/><circle cx="183" cy="51" r="4"/><circle cx="211" cy="197" r="3"/><circle cx="63" cy="221" r="2"/></g></svg>""",
+    "assets/rock.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#555a54"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="4" seed="21"/><feColorMatrix values=".42 0 0 0 .16 .42 0 0 0 .17 .42 0 0 0 .16 0 0 0 .7 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g stroke="#858b82" opacity=".55" fill="none"><path d="M-10 70L85 24l40 38 90-28M20 170l64-42 52 30 90-54M80 270l40-78 60-22"/></g></svg>""",
+    "assets/bark.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#49301e"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".035 .28" numOctaves="3" seed="17"/><feColorMatrix values=".5 0 0 0 .14 .3 0 0 0 .08 .18 0 0 0 .03 0 0 0 .7 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g stroke="#9a6a3e" stroke-width="3" opacity=".6"><path d="M28 0l-9 256M82 0l-5 256M146 0l-8 256M207 0l-4 256"/></g></svg>""",
+    "assets/leaves.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#29452b"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".11" numOctaves="3" seed="5"/><feColorMatrix values=".3 0 0 0 .1 .4 0 0 0 .18 .25 0 0 0 .08 0 0 0 .6 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g fill="#66834a" opacity=".75"><ellipse cx="35" cy="40" rx="18" ry="8" transform="rotate(-32 35 40)"/><ellipse cx="113" cy="87" rx="22" ry="9" transform="rotate(25 113 87)"/><ellipse cx="208" cy="43" rx="19" ry="8" transform="rotate(-20 208 43)"/><ellipse cx="62" cy="190" rx="22" ry="9" transform="rotate(34 62 190)"/><ellipse cx="185" cy="207" rx="24" ry="9" transform="rotate(-28 185 207)"/></g></svg>"""
+}
+
+
 def create_game(data: GameRequest):
     GAMES_DIR.mkdir(parents=True, exist_ok=True)
     slug = safe_slug(data.title)
@@ -2516,6 +2535,7 @@ def create_game(data: GameRequest):
     design["title"] = data.title
     design["request"] = data.description
     (project / "scripts").mkdir(exist_ok=True)
+    (project / "assets").mkdir(exist_ok=True)
     files = {
         "project.godot": PROJECT_GODOT.replace("NEXORA Game", data.title.replace('"', "")),
         "Main.tscn": MAIN_SCENE,
@@ -2554,6 +2574,7 @@ Use Godot 4.3 ou superior e importe esta pasta pelo arquivo project.godot.
 Este ZIP contém o projeto-fonte Godot. O APK Android é gerado separadamente pelo fluxo de compilação Android da NEXORA e publicado junto dos artefatos da versão.
 """,
     }
+    files.update(TEXTURE_FILES)
     for name, content in files.items():
         (project / name).write_text(content, encoding="utf-8")
     (project / "preview.html").write_text(make_browser_preview(data, design), encoding="utf-8")
