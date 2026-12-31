@@ -2292,7 +2292,20 @@ func _update_vehicle_condition(delta: float) -> void:
         if is_instance_valid(vehicle_status_label):
             vehicle_status_label.text = "Veículo: nenhum"
         return
-    if is_instance_valid(player) and Vector2(player.velocity.x, player.velocity.z).length() > 0.5:
+    var vehicle_speed := 0.0
+    if is_instance_valid(player):
+        vehicle_speed = Vector2(player.velocity.x, player.velocity.z).length()
+    if active_vehicle_type == "Carro":
+        for wheel in active_vehicle.get_children():
+            if wheel.is_in_group("survival_vehicle_wheels"):
+                wheel.rotation.x += delta * vehicle_speed * 1.8
+    elif active_vehicle_type == "Barco":
+        active_vehicle.position.y = sin(Time.get_ticks_msec() * 0.002) * 0.045
+    elif active_vehicle_type == "Avião de madeira":
+        for propeller in active_vehicle.get_children():
+            if propeller.is_in_group("survival_vehicle_propellers"):
+                propeller.rotation.z += delta * 12.0
+    if vehicle_speed > 0.5:
         vehicle_wear_timer += delta
         if vehicle_wear_timer >= 45.0:
             vehicle_wear_timer = 0.0
@@ -2360,6 +2373,14 @@ func _create_vehicle_visual(vehicle_type: String) -> Node3D:
         tail.position = Vector3(0, 1.45, 1.1)
         tail.material_override = _material(Color(0.58, 0.42, 0.24))
         root.add_child(tail)
+        var propeller := MeshInstance3D.new()
+        var propeller_mesh := BoxMesh.new()
+        propeller_mesh.size = Vector3(0.12, 1.15, 0.12)
+        propeller.mesh = propeller_mesh
+        propeller.position = Vector3(0, 1.0, -1.48)
+        propeller.material_override = _material(Color(0.30, 0.22, 0.14))
+        propeller.add_to_group("survival_vehicle_propellers")
+        root.add_child(propeller)
     else:
         var body := MeshInstance3D.new()
         var chassis := BoxMesh.new()
@@ -2386,6 +2407,7 @@ func _create_vehicle_visual(vehicle_type: String) -> Node3D:
                 wheel.rotation.z = PI * 0.5
                 wheel.position = Vector3(x, 0.35, z)
                 wheel.material_override = _material(Color(0.06, 0.06, 0.06))
+                wheel.add_to_group("survival_vehicle_wheels")
                 root.add_child(wheel)
     return root
 
