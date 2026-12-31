@@ -860,12 +860,13 @@ func _setup_gameplay_systems() -> void:
         inventory.call("load_items", previous.get("inventory", {}))
 
 func _spawn_enemies() -> void:
-    if not ["rpg", "aventura", "sobrevivência", "terror"].has(str(design.get("genre", ""))):
+    # Sobrevivência usa fauna natural; não deve gerar zumbis ou inimigos artificiais.
+    if not ["rpg", "aventura", "terror"].has(str(design.get("genre", ""))):
         return
     var rng := RandomNumberGenerator.new()
     rng.randomize()
-    var zombie_mode := str(design.get("genre", "")) == "sobrevivência" or str(design.get("genre", "")) == "terror"
-    var enemy_count := 8 if str(design.get("genre", "")) == "sobrevivência" else 4
+    var zombie_mode := str(design.get("genre", "")) == "terror"
+    var enemy_count := 4
     for i in range(enemy_count):
         var enemy := CharacterBody3D.new()
         enemy.name = "Zumbi_%d" % i if zombie_mode else "Enemy_%d" % i
@@ -900,7 +901,7 @@ func _update_day_night(delta: float) -> void:
         world_environment.environment.ambient_light_energy = 1.0 if not night_state else 0.28
         world_environment.environment.fog_light_color = Color(0.48, 0.57, 0.52) if not night_state else Color(0.10, 0.14, 0.22)
     if is_instance_valid(day_night_label):
-        day_night_label.text = "NOITE • ZUMBIS ATIVOS" if night_state else "DIA • SEM ZUMBIS"
+        day_night_label.text = "NOITE" if night_state else "DIA"
 
 func _toggle_pause() -> void:
     get_tree().paused = not get_tree().paused
