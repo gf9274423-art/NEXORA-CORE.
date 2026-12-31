@@ -832,3 +832,16 @@ def test_player_and_animal_footstep_dust_use_depth_fade_soft_particle_shaders(tm
         assert "float soft_edge = smoothstep(0.0, edge_softness, depth_gap)" in script
         assert "ALPHA = dust_color.a * depth_fade * soft_edge" in script
         assert "particle_material.set_shader_parameter(\"soft_distance\", 0.48)" in script
+
+
+
+def test_survival_world_builds_deep_visible_soil_and_rock_strata():
+    source = Path(nexora_games.__file__).read_text(encoding="utf-8")
+    assert "strata_depths := [0.0, -0.22, -0.85, -2.4, -6.5, -15.0, -28.0]" in source
+    assert "SoilLayer_" in source
+    assert "Vegetacao" in source
+    assert "Humus" in source
+    assert "Argila" in source
+    assert "Rocha_Profunda" in source
+    assert "Underground_Solid_Earth" in source
+    assert "underground_shape.size = Vector3(size, 28.0, size)" in source
