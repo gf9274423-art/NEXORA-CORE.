@@ -281,6 +281,43 @@ def test_survival_game_includes_crafting_building_and_civilization_systems(tmp_p
     assert any("Sistema de construção" in feature for feature in result["design"]["implemented_features"])
 
 
+def test_multiplayer_room_supports_eight_players_and_syncs_identity(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "multiplayer-eight-test.db")
+    main.init_multiplayer_db()
+    host = main.multiplayer_create_room()
+    guests = [main.multiplayer_join_room(host["room_code"]) for _ in range(7)]
+    assert len(guests) == 7
+    with pytest.raises(main.HTTPException) as full:
+        main.multiplayer_join_room(host["room_code"])
+    assert full.value.status_code == 409
+    assert "8 jogadores" in full.value.detail
+    host_state = main.MultiplayerPlayerState(player_id=host["player_id"], x=1, y=0, z=2, yaw=0)
+    main.multiplayer_update_state(host["room_code"], host_state)
+    result = main.multiplayer_update_state(host["room_code"], main.MultiplayerPlayerState(
+        player_id=guests[0]["player_id"], x=3, y=0, z=4, yaw=1
+    ))
+    assert len(result["players"]) == 1
+    assert result["players"][0]["player_id"] == host["player_id"]
+
+
+def test_multiplayer_close_requires_host_capability(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "multiplayer-close-test.db")
+    main.init_multiplayer_db()
+    host = main.multiplayer_create_room()
+    guest = main.multiplayer_join_room(host["room_code"])
+    client = TestClient(main.app)
+    denied = client.post(
+        f'/multiplayer/rooms/{host["room_code"]}/close',
+        json={"host_player_id": guest["player_id"]},
+    )
+    assert denied.status_code == 403
+    closed = client.post(
+        f'/multiplayer/rooms/{host["room_code"]}/close',
+        json={"host_player_id": host["player_id"]},
+    )
+    assert closed.status_code == 200
+    assert closed.json()["closed"] is True
+
 def test_multiplayer_room_supports_two_players_and_syncs_positions(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "multiplayer-test.db")
     main.init_multiplayer_db()
@@ -292,7 +329,7 @@ def test_multiplayer_room_supports_two_players_and_syncs_positions(tmp_path, mon
     with pytest.raises(main.HTTPException) as full:
         main.multiplayer_join_room(host["room_code"])
     assert full.value.status_code == 409
-    assert "2 jogadores" in full.value.detail
+    assert "8 jogadores" in full.value.detail
 
     host_state = main.MultiplayerPlayerState(
         player_id=host["player_id"], x=4, y=0, z=8, yaw=1.2
