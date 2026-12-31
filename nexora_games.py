@@ -4143,6 +4143,9 @@ func _physics_process_survival_vehicle(input: Vector2, delta: float) -> void:
     _move_with_swept_collision(delta)
 
 func _move_with_swept_collision(delta: float) -> void:
+    # Um pequeno impulso para baixo mantém o contato com o chão ao caminhar em plano.
+    if grounded and velocity.y <= 0.0:
+        velocity.y = -0.08
     # move_and_collide varre a cápsula pelo deslocamento inteiro, evitando atravessar
     # paredes mesmo quando a velocidade aumenta entre dois frames de física.
     var remaining_motion := velocity * delta
