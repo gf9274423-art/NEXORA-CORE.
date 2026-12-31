@@ -850,5 +850,21 @@ def test_survival_world_builds_deep_visible_soil_and_rock_strata():
     assert "Cascalho" in source
     assert "Laterita" in source
     assert "Rocha_Sedimentar" in source
-    assert "Underground_Solid_Earth" in source
-    assert "underground_shape.size = Vector3(size, 125.0, size)" in source
+    assert "Escavacao_CSG" in source
+    assert "earth.size = Vector3(world_terrain_size, 145.0, world_terrain_size)" in source
+    assert "func _dig_ground() -> void:" in source
+    assert "CSGShape3D.OPERATION_SUBTRACTION" in source
+    assert "world_terrain_mesh.mesh.create_trimesh_shape()" in source
+    assert "excavation_sites" in source
+    assert "safety_collision.disabled = str(design.get(\"genre\", \"\")) == \"sobrevivência\"" in source
+
+
+def test_survival_excavation_persists_and_rebuilds_surface_and_underground_collision():
+    source = Path(nexora_games.__file__).read_text(encoding="utf-8")
+    assert '"excavation_sites": excavation_sites.duplicate(true)' in source
+    assert 'snapshot.get("excavation_sites", [])' in source
+    assert "_rebuild_terrain_surface()" in source
+    assert "_rebuild_underground_csg()" in source
+    assert 'dig_button.pressed.connect(_dig_ground)' in source
+    assert 'inventory.call("add_item", material_name, 1)' in source
+    assert 'if not room_code.is_empty() and not network_is_host:' in source
