@@ -682,7 +682,7 @@ def test_survival_local_saves_are_isolated_per_world():
 
 def test_survival_realism_upgrade_adds_dense_detailed_environment_and_animal_anatomy():
     script = nexora_games.MAIN_SCRIPT
-    assert "grass_batch.instance_count = 5200" in script
+    assert "grass_batch.instance_count = 7600" in script
     assert "for i in range(170):" in script
     assert "for clump in range(5):" in script
     assert "for crown_index in range(7):" in script
@@ -690,3 +690,6 @@ def test_survival_realism_upgrade_adds_dense_detailed_environment_and_animal_ana
     assert "var muzzle := MeshInstance3D.new()" in script
     assert "var hoof := MeshInstance3D.new()" in script
     assert "var eye := MeshInstance3D.new()" in script
+    assert "var fur_texture := NoiseTexture2D.new()" in script
+    assert "fur_multi.instance_count = 72" in script
+    assert "fur_multi.set_instance_color" in script
