@@ -517,6 +517,6 @@ def test_survival_stage_three_has_craftable_vehicles_and_building_parts(tmp_path
     assert 'survival_vehicle_mode == "Avião de madeira"' in player_script
     assert "vehicle_velocity = move_toward(vehicle_velocity, forward_input * top_speed, acceleration * delta)" in player_script
     assert "rotation.y -= steering_input * turn_rate * delta" in player_script
-    assert "var lift := clamp(abs(vehicle_velocity) / top_speed" in player_script
+    assert "var lift: float = clamp(abs(vehicle_velocity) / top_speed" in player_script
     assert 'player.set("survival_vehicle_mode", active_vehicle_type)' in script
 
