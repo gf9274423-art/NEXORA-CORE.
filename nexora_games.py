@@ -283,6 +283,10 @@ var biome_label: Label
 var biome_refresh := 0.0
 var multiplayer_start_button: Button
 var room_code_display: Label
+var lan_ip_input: LineEdit
+var lan_status: Label
+var lan_start_button: Button
+var lan_sync_timer := 0.0
 
 func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
@@ -319,6 +323,11 @@ func _process(delta: float) -> void:
         if biome_refresh >= 0.5:
             biome_refresh = 0.0
             _update_biome_hud()
+    if multiplayer.multiplayer_peer != null and multiplayer.get_peers().size() > 0 and is_instance_valid(player):
+        lan_sync_timer += delta
+        if lan_sync_timer >= 0.10:
+            lan_sync_timer = 0.0
+            rpc_unreliable("_receive_lan_state", multiplayer.get_unique_id(), player.global_position.x, player.global_position.y, player.global_position.z, player.rotation.y)
     if room_code.is_empty() or network_player_id.is_empty() or not is_instance_valid(player):
         return
     network_sync_timer += delta
@@ -370,6 +379,40 @@ func _build_network_panel() -> void:
     subheading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     subheading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(subheading)
+    var lan_heading := Label.new()
+    lan_heading.text = "MESMO WI-FI"
+    lan_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    lan_heading.add_theme_font_size_override("font_size", 18)
+    column.add_child(lan_heading)
+    var lan_host_button := Button.new()
+    lan_host_button.text = "CRIAR MUNDO NA REDE LOCAL"
+    lan_host_button.custom_minimum_size.y = 42
+    lan_host_button.pressed.connect(_start_lan_host)
+    column.add_child(lan_host_button)
+    lan_ip_input = LineEdit.new()
+    lan_ip_input.placeholder_text = "IP do celular que criou o mundo"
+    lan_ip_input.max_length = 45
+    lan_ip_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(lan_ip_input)
+    var lan_join_button := Button.new()
+    lan_join_button.text = "ENTRAR PELO WI-FI"
+    lan_join_button.custom_minimum_size.y = 40
+    lan_join_button.pressed.connect(_join_lan_game)
+    column.add_child(lan_join_button)
+    lan_status = Label.new()
+    lan_status.text = "Os dois celulares precisam estar no mesmo Wi-Fi."
+    lan_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    lan_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(lan_status)
+    lan_start_button = Button.new()
+    lan_start_button.text = "INICIAR MUNDO LOCAL"
+    lan_start_button.disabled = true
+    lan_start_button.pressed.connect(_start_lan_game)
+    column.add_child(lan_start_button)
+    var online_heading := Label.new()
+    online_heading.text = "AMIGOS ONLINE • CONVITE POR CÓDIGO"
+    online_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(online_heading)
     address_input = LineEdit.new()
     address_input.placeholder_text = "Digite o código de 6 caracteres"
     address_input.max_length = 6
@@ -417,6 +460,73 @@ func _network_request(path: String, method: int, payload: Dictionary, action: St
     var error := network_http.request(NEXORA_SERVER_URL + path, headers, method, body)
     if error != OK:
         network_status.text = "Falha ao iniciar conexão. Tente novamente."
+
+func _start_lan_host() -> void:
+    var peer := ENetMultiplayerPeer.new()
+    var error := peer.create_server(24567, 1)
+    if error != OK:
+        lan_status.text = "Não foi possível abrir a rede local neste celular."
+        return
+    multiplayer.multiplayer_peer = peer
+    var addresses := IP.get_local_addresses()
+    var local_ip := ""
+    for address in addresses:
+        if address.begins_with("192.168.") or address.begins_with("10.") or address.begins_with("172."):
+            local_ip = address
+            break
+    lan_status.text = "Mundo aberto! IP para seu amigo: %s • porta 24567" % (local_ip if not local_ip.is_empty() else "veja o IP do Wi-Fi nas configurações")
+    lan_start_button.disabled = true
+
+func _join_lan_game() -> void:
+    var host_ip := lan_ip_input.text.strip_edges()
+    if host_ip.is_empty():
+        lan_status.text = "Digite o IP do celular que criou o mundo."
+        return
+    var peer := ENetMultiplayerPeer.new()
+    var error := peer.create_client(host_ip, 24567)
+    if error != OK:
+        lan_status.text = "Não foi possível conectar. Confira o IP e o mesmo Wi-Fi."
+        return
+    multiplayer.multiplayer_peer = peer
+    lan_status.text = "Conectando ao mundo local..."
+    multiplayer.connected_to_server.connect(func():
+        lan_status.text = "Conectado! O mundo local está pronto."
+        lan_start_button.disabled = false
+    , CONNECT_ONE_SHOT)
+    multiplayer.connection_failed.connect(func():
+        lan_status.text = "Conexão falhou. Confira o IP e a rede Wi-Fi."
+    , CONNECT_ONE_SHOT)
+
+func _start_lan_game() -> void:
+    if multiplayer.multiplayer_peer == null or multiplayer.get_peers().is_empty():
+        lan_status.text = "Espere o outro celular se conectar."
+        return
+    multiplayer_panel.hide()
+    multiplayer_shade.hide()
+    lobby_layer.hide()
+
+@rpc("any_peer", "call_remote", "unreliable")
+func _receive_lan_state(peer_id: int, x: float, y: float, z: float, yaw: float) -> void:
+    if peer_id == multiplayer.get_unique_id():
+        return
+    var avatar: Node3D = remote_players.get(peer_id)
+    if not is_instance_valid(avatar):
+        avatar = Node3D.new()
+        avatar.name = "JogadorLocal_%d" % peer_id
+        var body := MeshInstance3D.new()
+        var capsule := CapsuleMesh.new()
+        capsule.radius = 0.42
+        capsule.height = 1.8
+        body.mesh = capsule
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color(0.72, 0.72, 0.72)
+        body.material_override = material
+        body.position.y = 0.9
+        avatar.add_child(body)
+        add_child(avatar)
+        remote_players[peer_id] = avatar
+    avatar.global_position = avatar.global_position.lerp(Vector3(x, y, z), 0.65)
+    avatar.rotation.y = yaw
 
 func _start_multiplayer_game() -> void:
     if room_code.is_empty() or remote_players.is_empty():
@@ -551,20 +661,23 @@ func _build_lobby() -> void:
     )
     modes_page.add_child(solo)
     var create_room := Button.new()
-    create_room.text = "CRIAR SALA"
+    create_room.text = "JOGAR COM AMIGOS"
     create_room.custom_minimum_size.y = 54
     create_room.pressed.connect(func():
         lobby_layer.show()
         multiplayer_shade.show()
         multiplayer_panel.show()
-        network_status.text = "Conectando ao servidor e criando sua sala..."
+        network_status.text = "Escolha Wi-Fi local ou convite online."
         room_code_display.text = "SEU CÓDIGO VAI APARECER AQUI"
         multiplayer_start_button.disabled = true
-        _create_online_room()
+        lan_start_button.disabled = true
+        network_status.text = "Use a seção de convite online para criar um código."
+        room_code_display.text = "SEU CÓDIGO VAI APARECER AQUI"
+        # O código online é criado pelo botão abaixo para evitar criar salas sem escolha.
     )
     modes_page.add_child(create_room)
     var join_room := Button.new()
-    join_room.text = "ENTRAR EM SALA"
+    join_room.text = "ENTRAR COM CÓDIGO"
     join_room.custom_minimum_size.y = 54
     join_room.pressed.connect(func():
         lobby_layer.show()
