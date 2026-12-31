@@ -1963,6 +1963,83 @@ func _build_world() -> void:
     var ground_base := _textured_material(ground_color, 0.055, 0.98)
     mesh.material_override = _wet_surface_material(ground_base.albedo_texture, ground_color, 0.98)
     floor.add_child(mesh)
+
+    # Estratos subterrâneos visíveis nas bordas e cortes do terreno:
+    # camada vegetal, húmus, terra, argila, rocha e base profunda.
+    var strata_depths := [0.0, -0.22, -0.85, -2.4, -6.5, -15.0, -28.0]
+    var strata_colors := [
+        Color(0.20, 0.34, 0.13),
+        Color(0.16, 0.105, 0.055),
+        Color(0.30, 0.17, 0.085),
+        Color(0.43, 0.25, 0.12),
+        Color(0.34, 0.30, 0.24),
+        Color(0.22, 0.23, 0.24)
+    ]
+    var strata_names := ["Vegetacao", "Humus", "Terra", "Argila", "Rocha", "Rocha_Profunda"]
+    for layer_index in range(strata_colors.size()):
+        var strata_surface := SurfaceTool.new()
+        strata_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+        var upper_depth: float = strata_depths[layer_index]
+        var lower_depth: float = strata_depths[layer_index + 1]
+        for edge_index in range(segments * 4):
+            var p0: Vector2
+            var p1: Vector2
+            var edge_t := float(edge_index % segments) * step_size
+            match int(edge_index / segments):
+                0:
+                    p0 = Vector2(-size * 0.5 + edge_t, -size * 0.5)
+                    p1 = Vector2(-size * 0.5 + edge_t + step_size, -size * 0.5)
+                1:
+                    p0 = Vector2(size * 0.5, -size * 0.5 + edge_t)
+                    p1 = Vector2(size * 0.5, -size * 0.5 + edge_t + step_size)
+                2:
+                    p0 = Vector2(size * 0.5 - edge_t, size * 0.5)
+                    p1 = Vector2(size * 0.5 - edge_t - step_size, size * 0.5)
+                _:
+                    p0 = Vector2(-size * 0.5, size * 0.5 - edge_t)
+                    p1 = Vector2(-size * 0.5, size * 0.5 - edge_t - step_size)
+            var top0 := _terrain_height(p0.x, p0.y) + upper_depth
+            var top1 := _terrain_height(p1.x, p1.y) + upper_depth
+            var bottom0 := _terrain_height(p0.x, p0.y) + lower_depth
+            var bottom1 := _terrain_height(p1.x, p1.y) + lower_depth
+            var v0 := Vector3(p0.x, top0, p0.y)
+            var v1 := Vector3(p1.x, top1, p1.y)
+            var v2 := Vector3(p0.x, bottom0, p0.y)
+            var v3 := Vector3(p1.x, bottom1, p1.y)
+            strata_surface.set_color(strata_colors[layer_index])
+            strata_surface.add_vertex(v0)
+            strata_surface.set_color(strata_colors[layer_index])
+            strata_surface.add_vertex(v2)
+            strata_surface.set_color(strata_colors[layer_index])
+            strata_surface.add_vertex(v1)
+            strata_surface.set_color(strata_colors[layer_index])
+            strata_surface.add_vertex(v1)
+            strata_surface.set_color(strata_colors[layer_index])
+            strata_surface.add_vertex(v2)
+            strata_surface.set_color(strata_colors[layer_index])
+            strata_surface.add_vertex(v3)
+        strata_surface.generate_normals()
+        var strata_mesh_instance := MeshInstance3D.new()
+        strata_mesh_instance.name = "SoilLayer_" + strata_names[layer_index]
+        strata_mesh_instance.mesh = strata_surface.commit()
+        var strata_material := StandardMaterial3D.new()
+        strata_material.vertex_color_use_as_albedo = true
+        strata_material.roughness = 1.0
+        strata_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+        strata_mesh_instance.material_override = strata_material
+        floor.add_child(strata_mesh_instance)
+
+    # Massa subterrânea sólida sob a superfície, até 28 metros de profundidade.
+    var underground_mass := StaticBody3D.new()
+    underground_mass.name = "Underground_Solid_Earth"
+    underground_mass.position = Vector3(0.0, -14.0, 0.0)
+    var underground_collision := CollisionShape3D.new()
+    var underground_shape := BoxShape3D.new()
+    underground_shape.size = Vector3(size, 28.0, size)
+    underground_collision.shape = underground_shape
+    underground_mass.add_child(underground_collision)
+    add_child(underground_mass)
+
     var body := CollisionShape3D.new()
     body.shape = mesh.mesh.create_trimesh_shape()
     floor.add_child(body)
