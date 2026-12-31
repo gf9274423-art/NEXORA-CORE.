@@ -257,6 +257,23 @@ def test_survival_game_generates_expanded_open_world_map(tmp_path, monkeypatch):
     assert "Vector3(-88.0, 0.0, -82.0)" in script
 
 
+def test_survival_grass_and_tree_leaves_use_time_based_wind_shader(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Vegetação ao Vento",
+        description="Grama e folhas balançam suavemente",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "func _wind_material(" in script
+    assert "shader_type spatial;" in script
+    assert "sin(phase + VERTEX.y * 2.8)" in script
+    assert "TIME * wind_frequency" in script
+    assert "grass_material := _wind_material" in script
+    assert 'crown.material_override = _wind_material("res://assets/leaves.svg"' in script
+
+
 def test_survival_game_generates_ocean_beaches_lake_and_islands(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "")
