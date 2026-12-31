@@ -152,6 +152,8 @@ def make_design(data):
             "No gênero sobrevivência: rio 3D, margens rochosas, lago e modelos visuais de animais selvagens",
             "Terreno 3D com relevo procedural e colisão de malha",
             "No gênero sobrevivência: coleta funcional de frutas, madeira e pedra; fome e sede diminuem com o tempo; comer frutas recupera fome e beber perto do rio recupera sede",
+            "No gênero sobrevivência: temperatura corporal dinâmica afetada por bioma, noite, chuva, fogueira e proximidade da aldeia; frio e calor extremos causam dano",
+            "Ciclo de tempo realista: 20 minutos de dia e 10 minutos de noite",
             "Pesca funcional perto do rio: captura peixe cru e adiciona ao inventário",
             "Fogueira visual com ponto de preparo: consome madeira e transforma peixe cru em peixe assado",
             "Aldeia inicial com casas simples e moradores decorativos",
