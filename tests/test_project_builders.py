@@ -854,6 +854,10 @@ def test_survival_world_builds_deep_visible_soil_and_rock_strata():
     assert "func _add_underground_box(" in source
     assert "func _dig_ground() -> void:" in source
     assert "Tunnel_Floor_%d" in source and "Cave_Floor_%d" in source
+    assert "Branch_Floor_%d" in source and "Side_Cave_Floor_%d" in source
+    assert "Side_Cave_Entry_A_%d" in source and "Side_Cave_Entry_B_%d" in source
+    assert "for rock_index in range(28):" in source
+    assert "rock_mesh.radial_segments = 7" in source
     assert "Underground_Lake_%d" in source
     assert "ore_area.body_entered.connect" in source
     assert 'var mined: Array = site.get("mined_ores", [])' in source
