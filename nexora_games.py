@@ -1275,7 +1275,8 @@ func _setup_gameplay_systems() -> void:
     quest_manager.connect("quest_completed", Callable(self, "_on_quest_completed"))
     add_child(quest_manager)
 
-    var previous := SAVE_SCRIPT.load_session()
+    var active_world_id := str(design.get("world_id", "main"))
+    var previous := SAVE_SCRIPT.load_session(active_world_id)
     if previous.get("game_title", "") == design.get("title", ""):
         inventory.call("load_items", previous.get("inventory", {}))
 
@@ -2300,7 +2301,7 @@ func _on_survival_resource_entered(body: Node3D, pickup: Area3D, resource_type: 
     _refresh_inventory_ui()
     pickup.queue_free()
     win_label.text = "Coletado: %s × %d" % [resource_type, amount]
-    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
+    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected, str(design.get("world_id", "main")))
 
 func _update_survival(delta: float) -> void:
     survival_tick += delta
@@ -3758,24 +3759,39 @@ func advance() -> void:
 
 SAVE_SCRIPT = r'''extends RefCounted
 
-const SAVE_PATH := "user://nexora_save.json"
+static func _save_path(world_id: String) -> String:
+    var safe_id := world_id.replace("/", "_").replace("\\", "_")
+    return "user://nexora_world_%s_save.json" % safe_id
 
-static func save_session(game_title: String, inventory: Dictionary, progress: int) -> bool:
+static func save_session(game_title: String, inventory: Dictionary, progress: int, world_id: String = "main") -> bool:
     var payload := {
+        "world_id": world_id,
         "game_title": game_title,
         "inventory": inventory,
         "last_progress": progress
     }
-    var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+    var file := FileAccess.open(_save_path(world_id), FileAccess.WRITE)
     if file == null:
         return false
     file.store_string(JSON.stringify(payload))
     return true
 
-static func load_session() -> Dictionary:
-    if not FileAccess.file_exists(SAVE_PATH):
+static func load_session(world_id: String = "main") -> Dictionary:
+    var path := _save_path(world_id)
+    # Migra automaticamente o progresso antigo do mundo principal.
+    if world_id == "main" and not FileAccess.file_exists(path) and FileAccess.file_exists("user://nexora_save.json"):
+        var legacy := FileAccess.open("user://nexora_save.json", FileAccess.READ)
+        if legacy:
+            var old_data = JSON.parse_string(legacy.get_as_text())
+            if old_data is Dictionary:
+                old_data["world_id"] = "main"
+                var migrated := FileAccess.open(path, FileAccess.WRITE)
+                if migrated:
+                    migrated.store_string(JSON.stringify(old_data))
+                return old_data
+    if not FileAccess.file_exists(path):
         return {}
-    var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+    var file := FileAccess.open(path, FileAccess.READ)
     if file == null:
         return {}
     var parsed = JSON.parse_string(file.get_as_text())
