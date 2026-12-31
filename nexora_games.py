@@ -1918,6 +1918,7 @@ func _build_survival_environment() -> void:
                 leg.mesh = leg_mesh
                 leg.position = Vector3(leg_x * animal_size, 0.31 * animal_size, leg_z * animal_size)
                 leg.material_override = coat
+                leg.add_to_group("animal_leg")
                 animal.add_child(leg)
 
         if bool(info["ears"]):
@@ -3381,11 +3382,23 @@ var activity_timer := 0.0
 var is_grazing := false
 var is_resting := false
 var rng := RandomNumberGenerator.new()
+var animated_legs: Array[Node3D] = []
+var gait_time := 0.0
 
 func _ready() -> void:
     rng.randomize()
     speed = rng.randf_range(1.1, 2.0)
+    for child in get_children():
+        if child.is_in_group("animal_leg"):
+            animated_legs.append(child)
     _choose_roam_target()
+
+func _animate_body(delta: float, moving: bool) -> void:
+    gait_time += delta * (9.0 if moving else 2.0)
+    for i in range(animated_legs.size()):
+        var leg := animated_legs[i]
+        var target_angle := sin(gait_time + float(i % 2) * PI) * 0.28 if moving else 0.0
+        leg.rotation.z = lerpf(leg.rotation.z, target_angle, minf(1.0, delta * 9.0))
 
 func _process(delta: float) -> void:
     if not is_instance_valid(target):
@@ -3400,6 +3413,7 @@ func _process(delta: float) -> void:
         if escape.length_squared() > 0.01:
             global_position += escape * delta * 4.2
             look_at(global_position + escape, Vector3.UP)
+        _animate_body(delta, true)
         return
 
     if flee_timer > 0.0:
@@ -3408,6 +3422,7 @@ func _process(delta: float) -> void:
         if escape_direction.length_squared() > 0.04:
             global_position += escape_direction.normalized() * delta * 2.6
             look_at(global_position + escape_direction.normalized(), Vector3.UP)
+        _animate_body(delta, true)
         return
 
     # Pausas curtas de pastagem e descanso tornam a fauna menos mecânica.
@@ -3417,6 +3432,7 @@ func _process(delta: float) -> void:
             is_grazing = false
             is_resting = false
             _choose_roam_target()
+        _animate_body(delta, false)
         return
 
     if think_timer <= 0.0:
@@ -3437,6 +3453,7 @@ func _process(delta: float) -> void:
         look_at(global_position + direction.normalized(), Vector3.UP)
     elif think_timer <= 0.0:
         _choose_roam_target()
+    _animate_body(delta, direction.length() > 0.2)
 
 func _choose_roam_target() -> void:
     think_timer = rng.randf_range(2.0, 5.0)
