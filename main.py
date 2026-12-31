@@ -25,7 +25,7 @@ except ImportError:
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = Path(os.getenv("NEXORA_DB_PATH", str(APP_DIR / "nexora.db")))
 DB_LOCK = Lock()
-MAX_MULTIPLAYER_PLAYERS = 2
+MAX_MULTIPLAYER_PLAYERS = 8
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
@@ -126,6 +126,10 @@ def format_recent_history(rows):
 
 # Multiplayer persistido em SQLite: funciona entre workers/processos e sobrevive a reinícios
 # quando o banco está em um volume persistente.
+class MultiplayerHostAction(BaseModel):
+    host_player_id: str = Field(min_length=16, max_length=80)
+
+
 class MultiplayerPlayerState(BaseModel):
     player_id: str = Field(min_length=8, max_length=80)
     x: float = Field(ge=-100000, le=100000)
@@ -155,6 +159,9 @@ def init_multiplayer_db():
                     updated_at REAL NOT NULL
                 )
             """)
+            room_columns = {row["name"] for row in db.execute("PRAGMA table_info(multiplayer_rooms)").fetchall()}
+            if "host_player_id" not in room_columns:
+                db.execute("ALTER TABLE multiplayer_rooms ADD COLUMN host_player_id TEXT NOT NULL DEFAULT ''")
             db.execute("CREATE INDEX IF NOT EXISTS idx_multiplayer_players_room ON multiplayer_players(room_code, updated_at)")
 
 
@@ -162,7 +169,9 @@ init_multiplayer_db()
 
 
 def _clean_multiplayer_rooms(db, now):
-    expired = db.execute("SELECT code FROM multiplayer_rooms WHERE updated_at < ?", (now - 180,)).fetchall()
+    expired = db.execute("""SELECT r.code FROM multiplayer_rooms r
+        LEFT JOIN multiplayer_players p ON p.player_id = r.host_player_id AND p.room_code = r.code
+        WHERE r.updated_at < ? OR p.player_id IS NULL OR p.updated_at < ?""", (now - 180, now - 30)).fetchall()
     for room in expired:
         db.execute("DELETE FROM multiplayer_players WHERE room_code = ?", (room["code"],))
         db.execute("DELETE FROM multiplayer_rooms WHERE code = ?", (room["code"],))
@@ -174,11 +183,11 @@ def multiplayer_create_room():
     with DB_LOCK:
         with db_connect() as db:
             _clean_multiplayer_rooms(db, now)
-            code = secrets.token_hex(3).upper()
+            code = secrets.token_hex(5).upper()
             while db.execute("SELECT 1 FROM multiplayer_rooms WHERE code = ?", (code,)).fetchone():
                 code = secrets.token_hex(3).upper()
             player_id = secrets.token_urlsafe(18)
-            db.execute("INSERT INTO multiplayer_rooms(code, created_at, updated_at) VALUES (?, ?, ?)", (code, now, now))
+            db.execute("INSERT INTO multiplayer_rooms(code, created_at, updated_at, host_player_id) VALUES (?, ?, ?, ?)", (code, now, now, player_id))
             db.execute("INSERT INTO multiplayer_players(player_id, room_code, updated_at) VALUES (?, ?, ?)", (player_id, code, now))
     return {"success": True, "room_code": code, "player_id": player_id}
 
@@ -224,8 +233,8 @@ def multiplayer_update_state(code: str, data: MultiplayerPlayerState):
                 raise HTTPException(status_code=404, detail="Jogador ou sala não encontrado.")
             db.execute("UPDATE multiplayer_rooms SET updated_at = ? WHERE code = ?", (now, code))
             players = db.execute(
-                """SELECT x, y, z, yaw FROM multiplayer_players
-                   WHERE room_code=? AND player_id != ? AND updated_at >= ?""",
+                """SELECT player_id, x, y, z, yaw FROM multiplayer_players
+                   WHERE room_code=? AND player_id != ? AND updated_at >= ? ORDER BY updated_at DESC""",
                 (code, data.player_id, now - 15)
             ).fetchall()
     return {"success": True, "players": [dict(row) for row in players]}
@@ -255,6 +264,23 @@ def multiplayer_get_state(code: str, player_id: str):
                 (code, player_id, now - 15)
             ).fetchall()
     return {"success": True, "players": [dict(row) for row in players]}
+
+
+@app.post("/multiplayer/rooms/{code}/close")
+def multiplayer_close_room(code: str, data: MultiplayerHostAction):
+    code = code.upper()
+    with DB_LOCK:
+        with db_connect() as db:
+            room = db.execute(
+                "SELECT host_player_id FROM multiplayer_rooms WHERE code = ?", (code,)
+            ).fetchone()
+            if room is None:
+                raise HTTPException(status_code=404, detail="Sala não encontrada ou já encerrada.")
+            if not secrets.compare_digest(str(room["host_player_id"]), data.host_player_id):
+                raise HTTPException(status_code=403, detail="Somente quem criou o mundo pode encerrá-lo.")
+            db.execute("DELETE FROM multiplayer_players WHERE room_code = ?", (code,))
+            db.execute("DELETE FROM multiplayer_rooms WHERE code = ?", (code,))
+    return {"success": True, "closed": True}
 
 
 @app.get("/health")
