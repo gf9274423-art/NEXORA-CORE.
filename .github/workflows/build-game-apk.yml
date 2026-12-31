@@ -130,7 +130,13 @@ jobs:
       - name: Executar teste de inicialização 3D em modo headless
         shell: bash
         run: |
-          godot --headless --verbose --path "$PROJECT_PATH" --quit-after 5
+          set -o pipefail
+          LOG_FILE="$(mktemp)"
+          godot --headless --verbose --path "$PROJECT_PATH" --quit-after 5 2>&1 | tee "$LOG_FILE"
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" "$LOG_FILE"; then
+            echo "O mundo 3D apresentou erro ao iniciar."
+            exit 1
+          fi
 
       - name: Compilar APK Android do projeto
         shell: bash
