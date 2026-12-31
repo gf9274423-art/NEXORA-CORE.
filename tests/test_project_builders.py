@@ -449,3 +449,18 @@ def test_survival_wildlife_has_grazing_resting_and_flee_behavior(tmp_path, monke
     assert "if away.length() < 9.0:" in animal_script
     assert "activity_timer = rng.randf_range(2.0, 5.0)" in animal_script
     assert "global_position += escape * delta * 4.2" in animal_script
+
+
+def test_survival_farming_responds_to_weather_and_soil_moisture(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Farming Survival",
+        description="Sobrevivência com plantação, chuva e clima",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert '"moisture": 60.0' in script
+    assert "if weather_index >= 2:" in script
+    assert "growth_rate = 0.2" in script
+    assert "plot_data[\"moisture\"] = moisture" in script
