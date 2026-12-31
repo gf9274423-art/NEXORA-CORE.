@@ -510,7 +510,7 @@ func _build_network_panel() -> void:
     multiplayer_start_button.pressed.connect(_start_multiplayer_game)
     column.add_child(multiplayer_start_button)
     close_room_button = Button.new()
-    close_room_button.text = "ENCERRAR MEU MUNDO"
+    close_room_button.text = "SALVAR E PAUSAR MUNDO"
     close_room_button.custom_minimum_size.y = 36
     close_room_button.visible = false
     close_room_button.pressed.connect(_close_online_room)
@@ -690,7 +690,7 @@ func _on_network_request_completed(result: int, response_code: int, _headers: Pa
             host_config.set_value("multiplayer", "host_token", network_host_token)
             host_config.save("user://nexora_multiplayer.cfg")
         close_room_button.visible = network_is_host
-        resume_world_button.visible = not network_is_host or network_action == "resume"
+        resume_world_button.visible = false
         address_input.text = room_code
         if room_code.is_empty():
             room_code_display.text = "CÓDIGO DA SALA:\nNÃO RECEBIDO"
@@ -737,8 +737,9 @@ func _on_network_request_completed(result: int, response_code: int, _headers: Pa
         network_is_host = false
         close_room_button.visible = false
         multiplayer_start_button.disabled = true
-        network_status.text = "Mundo encerrado pelo anfitrião."
-        room_code_display.text = "SALA ENCERRADA"
+        network_status.text = "Mundo salvo e pausado. O anfitrião pode retomá-lo depois."
+        room_code_display.text = "MUNDO SALVO"
+        resume_world_button.visible = true
         return
 
 func _close_online_room() -> void:
@@ -3587,7 +3588,7 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 - Botão de pausar e retomar a partida.
 - Inventário funcional, gerenciador de missão e salvamento local da sessão.
 - Inimigos perseguidores com ataque e sistema de vida em aventura, RPG, terror e sobrevivência.
-- Multiplayer online experimental para até 2 jogadores, com lobby inicial, sala privada por código e sincronização de posição pelo servidor NEXORA.
+- Multiplayer online e por Wi-Fi local para até 8 jogadores, com salas privadas por código, sincronização de jogadores e construções, salvamento do mundo compartilhado e retomada pelo anfitrião.
 - Nos jogos de corrida, veículo dirigível com aceleração, marcha à ré, direção, colisão e controles touch.
 - Objetivos distribuídos pelo mapa para incentivar exploração.
 - No gênero sobrevivência: rio, lago e caverna rochosa explorável; animais selvagens caminham pelo mapa e fogem quando o jogador se aproxima; coleta de recursos, inventário visual, fome, sede, alimentação, água e pesca com 50 espécies de peixes que podem ser preparadas na fogueira.
@@ -3612,7 +3613,7 @@ Este ZIP contém o projeto-fonte Godot. O APK Android é gerado separadamente pe
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
             "design": design, "files": list(files) + ["preview.html"], "preview_url": f"/games/preview/{slug}", "download_url": f"/games/download/{slug}",
-            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução e animações esqueléticas avançadas ainda precisam ser desenvolvidos", "IA atual dos animais é simples: caminhada e fuga; ainda faltam comportamentos complexos de grupo, alimentação e ciclo dia/noite", "Multiplayer online é experimental e ainda precisa de teste real em dois celulares e validação de reconexão/latência", "Veículos de sobrevivência estão em primeira versão visual; ainda faltam física própria, combustível, dano por colisão e persistência de garagem"],
+            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução e animações esqueléticas avançadas ainda precisam ser desenvolvidos", "IA atual dos animais é simples: caminhada e fuga; ainda faltam comportamentos complexos de grupo, alimentação e ciclo dia/noite", "Multiplayer com salvamento e retomada implementados; ainda precisa de teste real em dois celulares para medir latência e estabilidade", "Veículos de sobrevivência estão em primeira versão visual; ainda faltam física própria, combustível, dano por colisão e persistência de garagem"],
             "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
 
