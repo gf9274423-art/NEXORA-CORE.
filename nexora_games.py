@@ -2025,13 +2025,40 @@ func _rebuild_underground_system() -> void:
         var chamber_tint := Color(0.27, 0.26, 0.24)
         _add_underground_box(underground_root, "Cave_Floor_%d" % site_index, Vector3(chamber_width, 0.30, chamber_depth), Vector3(chamber_x, floor_y - 0.15, center_z), Color(0.25, 0.22, 0.18))
         _add_underground_box(underground_root, "Cave_Ceiling_%d" % site_index, Vector3(chamber_width, 0.30, chamber_depth), Vector3(chamber_x, floor_y + chamber_height, center_z), chamber_tint)
-        _add_underground_box(underground_root, "Cave_Wall_Right_%d" % site_index, Vector3(0.28, chamber_height, chamber_depth), Vector3(chamber_x + chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z), chamber_tint)
+        # A parede leste fica dividida para abrir uma passagem até uma segunda galeria.
+        _add_underground_box(underground_root, "Cave_Wall_Right_A_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x + chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z - 2.8), chamber_tint)
+        _add_underground_box(underground_root, "Cave_Wall_Right_B_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x + chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z + 2.8), chamber_tint)
         _add_underground_box(underground_root, "Cave_Wall_Front_%d" % site_index, Vector3(chamber_width, chamber_height, 0.28), Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z - chamber_depth * 0.5), chamber_tint)
         _add_underground_box(underground_root, "Cave_Wall_Back_%d" % site_index, Vector3(chamber_width, chamber_height, 0.28), Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z + chamber_depth * 0.5), chamber_tint)
         _add_underground_box(underground_root, "Cave_Entry_Left_A_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x - chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z - 2.8), chamber_tint)
         _add_underground_box(underground_root, "Cave_Entry_Left_B_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x - chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z + 2.8), chamber_tint)
 
-        # Lago subterrâneo raso, apenas visual, no canto da câmara.
+        # Galeria lateral conectada: dimensões e desnível variam por mundo.
+        var branch_width := 3.2
+        var branch_length := 5.0
+        var branch_center_x := chamber_x + chamber_width * 0.5 + branch_length * 0.5
+        var branch_y := floor_y + 1.25
+        var branch_tint := Color(0.29, 0.27, 0.24)
+        _add_underground_box(underground_root, "Branch_Floor_%d" % site_index, Vector3(branch_length + 0.3, 0.24, branch_width), Vector3(branch_center_x, floor_y - 0.12, center_z), branch_tint)
+        _add_underground_box(underground_root, "Branch_Roof_%d" % site_index, Vector3(branch_length + 0.3, 0.24, branch_width), Vector3(branch_center_x, floor_y + 2.5, center_z), branch_tint)
+        _add_underground_box(underground_root, "Branch_Wall_A_%d" % site_index, Vector3(branch_length, 2.5, 0.22), Vector3(branch_center_x, branch_y, center_z - branch_width * 0.5 - 0.11), branch_tint)
+        _add_underground_box(underground_root, "Branch_Wall_B_%d" % site_index, Vector3(branch_length, 2.5, 0.22), Vector3(branch_center_x, branch_y, center_z + branch_width * 0.5 + 0.11), branch_tint)
+
+        var side_x := chamber_x + chamber_width * 0.5 + branch_length + 4.0
+        var side_width := 7.0 + float(site_index % 3)
+        var side_depth := 8.0 + float((site_index + 1) % 3)
+        var side_height := 3.8 + float(site_index % 2) * 0.4
+        var side_center_y := floor_y + side_height * 0.5
+        var side_tint := Color(0.25, 0.25, 0.23)
+        _add_underground_box(underground_root, "Side_Cave_Floor_%d" % site_index, Vector3(side_width, 0.30, side_depth), Vector3(side_x, floor_y - 0.15, center_z), Color(0.23, 0.21, 0.18))
+        _add_underground_box(underground_root, "Side_Cave_Ceiling_%d" % site_index, Vector3(side_width, 0.30, side_depth), Vector3(side_x, floor_y + side_height, center_z), side_tint)
+        _add_underground_box(underground_root, "Side_Cave_Wall_Right_%d" % site_index, Vector3(0.28, side_height, side_depth), Vector3(side_x + side_width * 0.5, side_center_y, center_z), side_tint)
+        _add_underground_box(underground_root, "Side_Cave_Wall_Front_%d" % site_index, Vector3(side_width, side_height, 0.28), Vector3(side_x, side_center_y, center_z - side_depth * 0.5), side_tint)
+        _add_underground_box(underground_root, "Side_Cave_Wall_Back_%d" % site_index, Vector3(side_width, side_height, 0.28), Vector3(side_x, side_center_y, center_z + side_depth * 0.5), side_tint)
+        _add_underground_box(underground_root, "Side_Cave_Entry_A_%d" % site_index, Vector3(0.28, side_height, 2.1), Vector3(side_x - side_width * 0.5, side_center_y, center_z - 2.45), side_tint)
+        _add_underground_box(underground_root, "Side_Cave_Entry_B_%d" % site_index, Vector3(0.28, side_height, 2.1), Vector3(side_x - side_width * 0.5, side_center_y, center_z + 2.45), side_tint)
+
+        # Lago subterrâneo raso, em depressão visual no canto da galeria.
         var lake := MeshInstance3D.new()
         lake.name = "Underground_Lake_%d" % site_index
         var lake_mesh := CylinderMesh.new()
@@ -2090,14 +2117,21 @@ func _rebuild_underground_system() -> void:
         # Formações rochosas irregulares para quebrar a geometria retangular da câmara.
         var cave_rng := RandomNumberGenerator.new()
         cave_rng.seed = int(design.get("world_seed", 731)) + site_index * 7919
-        for rock_index in range(12):
+        for rock_index in range(28):
             var rock := MeshInstance3D.new()
             rock.name = "Cave_Rock_%d_%d" % [site_index, rock_index]
             var rock_mesh := SphereMesh.new()
-            rock_mesh.radius = cave_rng.randf_range(0.25, 0.72)
-            rock_mesh.height = rock_mesh.radius * 1.8
+            rock_mesh.radius = cave_rng.randf_range(0.22, 0.78)
+            rock_mesh.height = rock_mesh.radius * cave_rng.randf_range(1.2, 2.2)
+            rock_mesh.radial_segments = 7
+            rock_mesh.rings = 4
             rock.mesh = rock_mesh
-            rock.position = Vector3(chamber_x + cave_rng.randf_range(-3.5, 3.5), floor_y + cave_rng.randf_range(0.3, 3.7), center_z + cave_rng.randf_range(-3.5, 3.5))
+            var in_side_room := rock_index % 2 == 0
+            var rock_center_x := chamber_x if not in_side_room else side_x
+            var rock_span_x := 3.5 if not in_side_room else side_width * 0.42
+            var rock_span_z := 3.5 if not in_side_room else side_depth * 0.42
+            rock.position = Vector3(rock_center_x + cave_rng.randf_range(-rock_span_x, rock_span_x), floor_y + cave_rng.randf_range(0.28, minf(3.6, side_height - 0.2)), center_z + cave_rng.randf_range(-rock_span_z, rock_span_z))
+            rock.scale = Vector3(cave_rng.randf_range(0.7, 1.6), cave_rng.randf_range(0.65, 1.35), cave_rng.randf_range(0.7, 1.5))
             rock.material_override = _material(Color(0.30, 0.29, 0.27))
             underground_root.add_child(rock)
 
