@@ -1064,8 +1064,16 @@ func _build_lobby() -> void:
     back_worlds.text = "VOLTAR"
     back_worlds.pressed.connect(func(): worlds.hide(); home.show())
     worlds.add_child(back_worlds)
-    play.pressed.connect(func(): home.hide(); worlds.show())
-    friends.pressed.connect(func(): home.hide(); modes.show())
+    play.pressed.connect(_switch_lobby_page.bind(home, worlds))
+    friends.pressed.connect(_switch_lobby_page.bind(home, modes))
+
+
+func _switch_lobby_page(current_page: Control, next_page: Control) -> void:
+    if not is_instance_valid(current_page) or not is_instance_valid(next_page):
+        return
+    current_page.hide()
+    next_page.show()
+    next_page.queue_redraw()
 
 
 func _load_survival_world_catalog() -> Array:
