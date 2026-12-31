@@ -1913,7 +1913,9 @@ func _rebuild_terrain_surface() -> void:
             var center := Vector2((x0 + x1) * 0.5, (z0 + z1) * 0.5)
             var carved := false
             for site in excavation_sites:
-                if center.distance_to(Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))) < float(site.get("radius", 1.4)):
+                var site_center := Vector2(float(site.get("x", 0.0)), float(site.get("z", 0.0)))
+                var site_radius := float(site.get("radius", 1.4))
+                if absf(center.x - site_center.x) < site_radius and absf(center.y - site_center.y) < site_radius:
                     carved = true
                     break
             if carved:
@@ -1959,10 +1961,12 @@ func _rebuild_underground_csg() -> void:
         var hole := CSGBox3D.new()
         hole.name = "Escavacao_%d" % index
         hole.operation = CSGShape3D.OPERATION_SUBTRACTION
-        var depth := clampf(float(site.get("depth", 2.0)), 1.0, 40.0)
+        var depth := clampf(float(site.get("depth", 1.5)), 1.0, 12.0)
         var radius := clampf(float(site.get("radius", 1.4)), 1.0, 1.6)
-        hole.size = Vector3(radius * 2.0, 20.0 + depth, radius * 2.0)
-        hole.position = Vector3(float(site.get("x", 0.0)), (20.0 - depth) * 0.5, float(site.get("z", 0.0)))
+        var surface_y := float(site.get("surface_y", _terrain_height(float(site.get("x", 0.0)), float(site.get("z", 0.0)))))
+        var cut_above_surface := 1.2
+        hole.size = Vector3(radius * 2.0, depth + cut_above_surface, radius * 2.0)
+        hole.position = Vector3(float(site.get("x", 0.0)), surface_y + (cut_above_surface - depth) * 0.5, float(site.get("z", 0.0)))
         underground_csg.add_child(hole)
     add_child(underground_csg)
 
@@ -1998,7 +2002,7 @@ func _dig_ground() -> void:
         return
     var surface_y := _terrain_height(ground_x, ground_z)
     if site_index < 0:
-        excavation_sites.append({"x": ground_x, "z": ground_z, "depth": 1.5, "radius": 1.4})
+        excavation_sites.append({"x": ground_x, "z": ground_z, "surface_y": surface_y, "depth": 1.5, "radius": 1.4})
     else:
         excavation_sites[site_index]["depth"] = minf(existing_depth + 1.5, 12.0)
     inventory.call("add_item", "Terra", 2)
