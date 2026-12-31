@@ -3701,6 +3701,9 @@ var first_person := true
 var survival_vehicle_mode := ""
 var vehicle_velocity := 0.0
 var health := 100
+@export var coyote_time_duration := 0.14
+var coyote_time_remaining := 0.0
+var grounded := false
 
 func _add_capsule(parent: Node3D, radius: float, height: float, color: Color, local_position: Vector3) -> MeshInstance3D:
     var part := MeshInstance3D.new()
@@ -3929,6 +3932,8 @@ func _ready() -> void:
     collision_shape.shape = shape
     collision_shape.position.y = 0.95
     add_child(collision_shape)
+    # Margem pequena ajuda a evitar prender nas quinas sem criar flutuação visível.
+    safe_margin = 0.04
 
     _build_character()
 
@@ -4016,8 +4021,10 @@ func _toggle_crouch() -> void:
 func _jump() -> void:
     if survival_vehicle_mode == "Avião de madeira":
         velocity.y = maxf(velocity.y, 4.2)
-    elif is_on_floor():
+    elif grounded or coyote_time_remaining > 0.0:
         velocity.y = jump_velocity
+        grounded = false
+        coyote_time_remaining = 0.0
 
 func take_damage(amount: int = 10) -> void:
     var reduced_damage := amount
@@ -4073,11 +4080,11 @@ func _physics_process(delta: float) -> void:
         else:
             velocity.x = move_toward(velocity.x, 0, move_speed * 5 * delta)
             velocity.z = move_toward(velocity.z, 0, move_speed * 5 * delta)
-        if not is_on_floor():
+        if not grounded:
             velocity.y -= gravity * delta
         elif Input.is_action_just_pressed("ui_accept"):
             _jump()
-        move_and_slide()
+        _move_with_swept_collision(delta)
     var horizontal_speed := Vector2(velocity.x, velocity.z).length()
     if horizontal_speed > 0.25:
         walk_phase += delta * min(horizontal_speed * 1.1, 12.0)
@@ -4129,11 +4136,36 @@ func _physics_process_survival_vehicle(input: Vector2, delta: float) -> void:
         var lift: float = clamp(abs(vehicle_velocity) / top_speed, 0.0, 1.0) * 3.2
         velocity.y += (lift - gravity * 0.48) * delta
         velocity.y = clamp(velocity.y, -5.5, 4.5)
-    elif not is_on_floor():
+    elif not grounded:
         velocity.y -= gravity * delta
     else:
-        velocity.y = -0.1
-    move_and_slide()
+        velocity.y = -0.08
+    _move_with_swept_collision(delta)
+
+func _move_with_swept_collision(delta: float) -> void:
+    # move_and_collide varre a cápsula pelo deslocamento inteiro, evitando atravessar
+    # paredes mesmo quando a velocidade aumenta entre dois frames de física.
+    var remaining_motion := velocity * delta
+    var floor_contact := false
+    for _iteration in range(4):
+        if remaining_motion.length_squared() < 0.000001:
+            break
+        var collision := move_and_collide(remaining_motion)
+        if collision == null:
+            break
+        var normal := collision.get_normal()
+        if normal.dot(Vector3.UP) >= cos(floor_max_angle):
+            floor_contact = true
+            if velocity.y < 0.0:
+                velocity.y = 0.0
+        # Desliza pela superfície atingida, preservando o movimento tangencial.
+        remaining_motion = collision.get_remainder().slide(normal)
+        velocity = velocity.slide(normal)
+    grounded = floor_contact
+    if grounded:
+        coyote_time_remaining = coyote_time_duration
+    else:
+        coyote_time_remaining = maxf(0.0, coyote_time_remaining - delta)
 
 '''
 
