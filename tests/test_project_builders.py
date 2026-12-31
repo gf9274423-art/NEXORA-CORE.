@@ -274,6 +274,23 @@ def test_survival_grass_and_tree_leaves_use_time_based_wind_shader(tmp_path, mon
     assert 'crown.material_override = _wind_material("res://assets/leaves.svg"' in script
 
 
+def test_survival_rain_gradually_wets_terrain_and_rocks(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Superfícies Molhadas",
+        description="Terreno e pedras ficam brilhantes durante a chuva",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "func _wet_surface_material(" in script
+    assert "ROUGHNESS = mix(dry_roughness, 0.17, wet)" in script
+    assert "SPECULAR = mix(0.24, 0.92, wet)" in script
+    assert "wetness_level = move_toward(wetness_level, target_wetness, delta * 0.12)" in script
+    assert "mesh.material_override = _wet_surface_material(ground_base.albedo_texture" in script
+    assert 'stone.material_override = _wet_surface_material(load("res://assets/rock.svg")' in script
+
+
 def test_survival_game_generates_ocean_beaches_lake_and_islands(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "")
