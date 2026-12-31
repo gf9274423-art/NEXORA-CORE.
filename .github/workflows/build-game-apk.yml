@@ -133,7 +133,7 @@ jobs:
           set -o pipefail
           LOG_FILE="$(mktemp)"
           godot --headless --verbose --path "$PROJECT_PATH" --quit-after 5 2>&1 | tee "$LOG_FILE"
-          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" "$LOG_FILE"; then
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|Resource file not found" "$LOG_FILE"; then
             echo "O mundo 3D apresentou erro ao iniciar."
             exit 1
           fi
