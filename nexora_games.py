@@ -311,6 +311,8 @@ var inventory_slots: Array[Button] = []
 var armor_slot_buttons: Dictionary = {}
 var world_sun: DirectionalLight3D
 var world_environment: WorldEnvironment
+var graphics_button: Button
+var graphics_quality := 1
 var day_clock := 0.0
 var night_state := false
 var zombie_nodes: Array[Node3D] = []
@@ -361,6 +363,7 @@ func _initialize_game_world() -> void:
     if survival_enabled:
         _setup_survival_systems()
     _build_hud()
+    _apply_graphics_quality()
     _build_inventory_ui()
     _spawn_enemies()
 
@@ -1245,6 +1248,18 @@ func _update_day_night(delta: float) -> void:
         world_environment.environment.fog_light_color = Color(0.48, 0.57, 0.52) if not night_state else Color(0.10, 0.14, 0.22)
     if is_instance_valid(day_night_label):
         day_night_label.text = "NOITE" if night_state else "DIA"
+    if is_instance_valid(world_sun):
+        var daylight := 1.0 - smoothstep(0.0, 1.0, absf(day_clock - 600.0) / 600.0)
+        var sun_angle := lerpf(-8.0, -172.0, day_clock / 1800.0)
+        world_sun.rotation_degrees.x = sun_angle
+        if night_state:
+            world_sun.light_energy = lerpf(0.10, 0.035, night_progress)
+        else:
+            world_sun.light_energy = lerpf(0.32, 1.18, daylight)
+        world_sun.light_color = Color(1.0, 0.72, 0.48).lerp(Color(1.0, 0.96, 0.86), daylight)
+    if is_instance_valid(world_environment):
+        var sky_env := world_environment.environment
+        sky_env.ambient_light_energy = 0.24 if night_state else lerpf(0.62, 1.08, daylight)
 
 func _toggle_pause() -> void:
     get_tree().paused = not get_tree().paused
@@ -1262,6 +1277,58 @@ func _on_player_health_changed(value: int) -> void:
 
 func _on_quest_completed() -> void:
     win_label.text = "OBJETIVO CONCLUÍDO! — MISSÃO CONCLUÍDA!"
+
+func _water_material(base_color: Color, opacity: float = 0.88) -> ShaderMaterial:
+    var shader := Shader.new()
+    shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform vec4 water_color : source_color = vec4(0.08, 0.34, 0.48, 0.88);
+uniform float opacity : hint_range(0.1, 1.0) = 0.88;
+uniform float wave_scale = 24.0;
+void fragment() {
+    vec2 uv_a = UV * vec2(wave_scale, wave_scale * 0.72) + vec2(TIME * 0.018, TIME * 0.011);
+    vec2 uv_b = UV * vec2(wave_scale * 0.63, wave_scale * 1.2) - vec2(TIME * 0.012, TIME * 0.02);
+    float ripple = sin(uv_a.x + sin(uv_a.y)) * 0.5 + sin(uv_b.y + cos(uv_b.x)) * 0.5;
+    float highlight = smoothstep(0.52, 0.92, ripple);
+    float fresnel = pow(1.0 - max(dot(normalize(NORMAL), normalize(VIEW)), 0.0), 3.0);
+    ALBEDO = water_color.rgb * (0.88 + ripple * 0.055) + vec3(0.16, 0.22, 0.24) * highlight * 0.22 + vec3(0.10, 0.15, 0.18) * fresnel;
+    ROUGHNESS = 0.16 + (1.0 - highlight) * 0.12;
+    METALLIC = 0.08;
+    SPECULAR = 0.72;
+    ALPHA = opacity;
+}
+"""
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    material.set_shader_parameter("water_color", base_color)
+    material.set_shader_parameter("opacity", opacity)
+    return material
+
+
+func _cycle_graphics_quality() -> void:
+    graphics_quality = (graphics_quality + 1) % 3
+    _apply_graphics_quality()
+
+
+func _apply_graphics_quality() -> void:
+    var labels := ["ECONÔMICO", "ALTO", "ULTRA"]
+    if is_instance_valid(graphics_button):
+        graphics_button.text = "GRÁFICOS: " + labels[graphics_quality]
+    if is_instance_valid(world_sun):
+        world_sun.directional_shadow_max_distance = [65.0, 110.0, 150.0][graphics_quality]
+        world_sun.shadow_blur = [0.6, 1.2, 2.0][graphics_quality]
+        world_sun.light_size = [0.03, 0.08, 0.12][graphics_quality]
+    if is_instance_valid(world_environment):
+        var env := world_environment.environment
+        env.fog_density = [0.006, 0.008, 0.010][graphics_quality]
+        env.adjustment_contrast = [1.02, 1.08, 1.12][graphics_quality]
+        env.adjustment_saturation = [1.04, 1.12, 1.16][graphics_quality]
+        env.glow_enabled = graphics_quality >= 2
+        env.glow_intensity = 0.35 if graphics_quality >= 2 else 0.0
+    if is_instance_valid(rain_particles):
+        rain_particles.amount = [220, 420, 760][graphics_quality]
+
 
 func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -1333,6 +1400,9 @@ func _build_world() -> void:
     environment.fog_light_color = Color(0.48, 0.57, 0.52)
     environment.fog_density = 0.008
     environment.fog_sky_affect = 0.7
+    environment.adjustment_enabled = true
+    environment.adjustment_contrast = 1.08
+    environment.adjustment_saturation = 1.12
     environment.volumetric_fog_enabled = false
     env.environment = environment
     world_environment = env
@@ -1344,8 +1414,10 @@ func _build_world() -> void:
     sun.light_color = Color(1.0, 0.91, 0.76)
     sun.shadow_enabled = true
     sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-    sun.directional_shadow_max_distance = 90.0
+    sun.directional_shadow_max_distance = 110.0
     sun.shadow_bias = 0.035
+    sun.shadow_blur = 1.2
+    sun.light_size = 0.08
     world_sun = sun
     add_child(sun)
 
@@ -1647,10 +1719,7 @@ func _build_survival_landmarks(size: float, rng: RandomNumberGenerator) -> void:
     ocean_mesh.size = Vector2(size + 520.0, size + 520.0)
     ocean.mesh = ocean_mesh
     ocean.position.y = -0.28
-    var ocean_material := StandardMaterial3D.new()
-    ocean_material.albedo_color = Color(0.035, 0.22, 0.34)
-    ocean_material.roughness = 0.22
-    ocean_material.metallic = 0.18
+    var ocean_material := _water_material(Color(0.035, 0.22, 0.34), 0.96)
     ocean.material_override = ocean_material
     add_child(ocean)
 
@@ -1692,10 +1761,7 @@ func _build_survival_landmarks(size: float, rng: RandomNumberGenerator) -> void:
     lake_mesh.size = Vector2(23.0, 18.0)
     lake.mesh = lake_mesh
     lake.position = lake_center + Vector3(0.0, 0.13, 0.0)
-    var lake_material := StandardMaterial3D.new()
-    lake_material.albedo_color = Color(0.08, 0.34, 0.48, 0.86)
-    lake_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    lake_material.roughness = 0.18
+    var lake_material := _water_material(Color(0.08, 0.34, 0.48), 0.84)
     lake.material_override = lake_material
     add_child(lake)
 
@@ -1732,12 +1798,7 @@ func _build_survival_environment() -> void:
     var water_mesh := PlaneMesh.new()
     water_mesh.size = Vector2(176.0, 12.0)
     water.mesh = water_mesh
-    var water_material := StandardMaterial3D.new()
-    water_material.albedo_color = Color(0.10, 0.39, 0.55, 0.78)
-    water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    water_material.roughness = 0.16
-    water_material.metallic = 0.12
-    water_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    var water_material := _water_material(Color(0.10, 0.39, 0.55), 0.86)
     water.material_override = water_material
     water.position = Vector3(0, 0.09, -22.0)
     add_child(water)
@@ -2726,6 +2787,10 @@ func _build_hud() -> void:
     title.text = str(design.get("title", "NEXORA GAME"))
     title.add_theme_font_size_override("font_size", 22)
     column.add_child(title)
+    graphics_button = Button.new()
+    graphics_button.text = "GRÁFICOS: ALTO"
+    graphics_button.pressed.connect(_cycle_graphics_quality)
+    column.add_child(graphics_button)
     var objective := Label.new()
     objective.text = str(design.get("objective", "Explore o mundo"))
     column.add_child(objective)
