@@ -1321,7 +1321,21 @@ func _build_survival_environment() -> void:
         {"name": "Urso-pardo", "biome": "floresta", "color": Color(0.34, 0.22, 0.13), "size": 1.52, "ears": true, "antlers": false},
         {"name": "Alce", "biome": "floresta", "color": Color(0.38, 0.27, 0.18), "size": 1.48, "ears": true, "antlers": true},
         {"name": "Guaxinim", "biome": "floresta", "color": Color(0.36, 0.37, 0.38), "size": 0.66, "ears": true, "antlers": false},
-        {"name": "Esquilo", "biome": "floresta", "color": Color(0.55, 0.30, 0.12), "size": 0.40, "ears": true, "antlers": false}
+        {"name": "Esquilo", "biome": "floresta", "color": Color(0.55, 0.30, 0.12), "size": 0.40, "ears": true, "antlers": false},
+        # Animais domésticos para a futura área de fazenda
+        {"name": "Vaca", "biome": "fazenda", "color": Color(0.78, 0.74, 0.65), "size": 1.42, "ears": true, "antlers": false},
+        {"name": "Galinha", "biome": "fazenda", "color": Color(0.88, 0.84, 0.72), "size": 0.42, "ears": false, "antlers": false},
+        {"name": "Ovelha", "biome": "fazenda", "color": Color(0.88, 0.86, 0.80), "size": 0.88, "ears": true, "antlers": false},
+        {"name": "Porco", "biome": "fazenda", "color": Color(0.82, 0.53, 0.52), "size": 0.82, "ears": true, "antlers": false},
+        {"name": "Cavalo", "biome": "fazenda", "color": Color(0.40, 0.23, 0.13), "size": 1.36, "ears": true, "antlers": false},
+        {"name": "Cabra", "biome": "fazenda", "color": Color(0.66, 0.60, 0.48), "size": 0.86, "ears": true, "antlers": false},
+        {"name": "Pato", "biome": "fazenda", "color": Color(0.78, 0.72, 0.52), "size": 0.48, "ears": false, "antlers": false},
+        # Fauna de regiões montanhosas
+        {"name": "Cabra-montesa", "biome": "montanha", "color": Color(0.52, 0.43, 0.32), "size": 0.98, "ears": true, "antlers": true},
+        {"name": "Carneiro-selvagem", "biome": "montanha", "color": Color(0.48, 0.38, 0.28), "size": 1.08, "ears": true, "antlers": true},
+        {"name": "Iaqui", "biome": "montanha", "color": Color(0.30, 0.23, 0.18), "size": 1.42, "ears": true, "antlers": false},
+        {"name": "Marmota", "biome": "montanha", "color": Color(0.55, 0.43, 0.31), "size": 0.58, "ears": true, "antlers": false},
+        {"name": "Leopardo-das-neves", "biome": "montanha", "color": Color(0.72, 0.70, 0.66), "size": 1.02, "ears": true, "antlers": false}
     ]
     for i in range(wildlife.size()):
         var info: Dictionary = wildlife[i]
@@ -1331,7 +1345,14 @@ func _build_survival_environment() -> void:
         animal.name = str(info["name"]).replace(" ", "_") + "_%d" % i
         animal.add_to_group("wildlife")
         var spawn_x := rng.randf_range(-28.0, -16.0) if info["biome"] == "tundra" else (rng.randf_range(16.0, 28.0) if info["biome"] == "deserto" else rng.randf_range(-12.0, 12.0))
-        animal.position = Vector3(spawn_x, 0.0, rng.randf_range(-8.0, 32.0))
+        var spawn_z := rng.randf_range(-8.0, 32.0)
+        if info["biome"] == "montanha":
+            spawn_x = rng.randf_range(-8.0, 8.0)
+            spawn_z = rng.randf_range(-34.0, -24.0)
+        elif info["biome"] == "fazenda":
+            spawn_x = rng.randf_range(-9.0, 9.0)
+            spawn_z = rng.randf_range(12.0, 28.0)
+        animal.position = Vector3(spawn_x, 0.0, spawn_z)
         var animal_size: float = float(info["size"])
         var coat := _material(info["color"])
         var torso := MeshInstance3D.new()
