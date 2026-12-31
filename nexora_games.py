@@ -1766,7 +1766,7 @@ func _build_world() -> void:
     var mesh := MeshInstance3D.new()
     var terrain := SurfaceTool.new()
     terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var segments := 256 if str(design.get("genre", "")) == "sobrevivência" else 72
+    var segments := 320 if str(design.get("genre", "")) == "sobrevivência" else 72
     var step_size := size / float(segments)
     for x in range(segments):
         for z in range(segments):
@@ -1991,8 +1991,15 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
         if absf(gz + 22.0) < 8.0 or Vector2(gx, gz).length() < 11.0:
             gz += 13.0
         var height_scale := rng.randf_range(0.55, 1.45)
-        var blade_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * height_scale)
-        var ground_position := Vector3(gx, _terrain_height(gx, gz) + 0.20 * height_scale, gz)
+        # Deriva a normal do relevo com amostras vizinhas para inclinar cada
+        # tufo na mesma direcao da encosta, sem deixar grama suspensa.
+        var sample_step := 0.35
+        var slope_x := (_terrain_height(gx + sample_step, gz) - _terrain_height(gx - sample_step, gz)) / (sample_step * 2.0)
+        var slope_z := (_terrain_height(gx, gz + sample_step) - _terrain_height(gx, gz - sample_step)) / (sample_step * 2.0)
+        var ground_normal := Vector3(-slope_x, 1.0, -slope_z).normalized()
+        var grass_rotation := Basis(Vector3.UP, ground_normal) * Basis(Vector3.UP, rng.randf_range(0.0, TAU))
+        var blade_basis := grass_rotation.scaled(Vector3.ONE * height_scale)
+        var ground_position := Vector3(gx, _terrain_height(gx, gz), gz) + ground_normal * (0.24 * height_scale)
         grass_batch.set_instance_transform(i, Transform3D(blade_basis, ground_position))
         grass_batch.set_instance_color(i, Color(
             rng.randf_range(0.72, 1.12),
