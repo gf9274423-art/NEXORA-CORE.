@@ -3331,7 +3331,7 @@ Este ZIP contém o projeto-fonte Godot. O APK Android é gerado separadamente pe
                 z.write(path, path.relative_to(project))
     return {"success": True, "game": slug, "engine": "Godot 4", "genre": data.genre,
             "design": design, "files": list(files) + ["preview.html"], "preview_url": f"/games/preview/{slug}", "download_url": f"/games/download/{slug}",
-            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução e animações esqueléticas avançadas ainda precisam ser desenvolvidos", "IA atual dos animais é simples: caminhada e fuga; ainda faltam comportamentos complexos de grupo, alimentação e ciclo dia/noite", "Multiplayer online é experimental e ainda precisa de teste real em dois celulares e validação de reconexão/latência", "Criação de animais, caça interativa, veículos de sobrevivência e produção de combustível ainda precisam ser implementados"],
+            "limitations": ["Modelos 3D profissionais, texturas PBR de alta resolução e animações esqueléticas avançadas ainda precisam ser desenvolvidos", "IA atual dos animais é simples: caminhada e fuga; ainda faltam comportamentos complexos de grupo, alimentação e ciclo dia/noite", "Multiplayer online é experimental e ainda precisa de teste real em dois celulares e validação de reconexão/latência", "Veículos de sobrevivência estão em primeira versão visual; ainda faltam física própria, combustível, dano por colisão e persistência de garagem"],
             "quality_note": "Perfil mobile otimizado; FPS real depende do aparelho e deve ser medido em teste."}
 
 
