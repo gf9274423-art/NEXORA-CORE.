@@ -240,6 +240,22 @@ def test_survival_game_includes_river_lake_and_wildlife_visuals(tmp_path, monkey
     assert "take_damage" in script
 
 
+def test_survival_game_has_dynamic_weather_and_rain(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Clima Dinâmico",
+        description="Sobreviva em floresta com chuva e tempestades",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "func _setup_weather()" in script
+    assert "func _update_weather(delta: float)" in script
+    assert "GPUParticles3D.new()" in script
+    assert 'weather_names := ["CÉU LIMPO", "NUBLADO", "CHUVA", "TEMPESTADE"]' in script
+    assert "rain_particles.emitting = weather_index >= 2" in script
+
+
 def test_survival_game_has_fishing_campfire_and_cooking_loop(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "")
