@@ -240,6 +240,23 @@ def test_survival_game_includes_river_lake_and_wildlife_visuals(tmp_path, monkey
     assert "take_damage" in script
 
 
+def test_survival_game_generates_expanded_open_world_map(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Mapa Aberto",
+        description="Explore biomas, montanhas, floresta e rio",
+        genre="sobrevivência",
+    ))
+    assert result["design"]["world_size"] == 240
+    assert result["design"]["map_profile"] == "open_world_survival"
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "var segments := 128 if str(design.get(\"genre\", \"\")) == \"sobrevivência\" else 72" in script
+    assert "Vector2(176.0, 12.0)" in script
+    assert "range(42)" in script
+    assert "Vector3(-88.0, 0.0, -82.0)" in script
+
+
 def test_survival_game_has_dynamic_weather_and_rain(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "")
