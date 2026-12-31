@@ -1582,7 +1582,8 @@ func _build_world() -> void:
         "desert": ground_color = Color(0.65, 0.48, 0.25)
         "sci_fi": ground_color = Color(0.12, 0.16, 0.22)
         "city": ground_color = Color(0.28, 0.30, 0.34)
-    mesh.material_override = _textured_material(ground_color, 0.055, 0.98)\n    mesh.material_override.uv1_triplanar = true
+    mesh.material_override = _textured_material(ground_color, 0.055, 0.98)
+    mesh.material_override.uv1_triplanar = true
     floor.add_child(mesh)
     var body := CollisionShape3D.new()
     body.shape = mesh.mesh.create_trimesh_shape()
