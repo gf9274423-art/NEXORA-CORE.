@@ -2253,6 +2253,8 @@ func _toggle_vehicle() -> void:
         active_vehicle = null
         player.set("move_speed", original_player_speed)
         player.set("jump_velocity", 5.0)
+        player.set("survival_vehicle_mode", "")
+        player.set("vehicle_velocity", 0.0)
         active_vehicle_type = ""
         vehicle_durability = 100.0
         win_label.text = "Você saiu do veículo."
@@ -2266,6 +2268,8 @@ func _toggle_vehicle() -> void:
         win_label.text = "Fabrique um carro, barco ou avião primeiro."
         return
     original_player_speed = float(player.get("move_speed"))
+    player.set("survival_vehicle_mode", active_vehicle_type)
+    player.set("vehicle_velocity", 0.0)
     active_vehicle = _create_vehicle_visual(active_vehicle_type)
     vehicle_durability = 100.0
     vehicle_wear_timer = 0.0
@@ -2317,6 +2321,8 @@ func _update_vehicle_condition(delta: float) -> void:
         active_vehicle = null
         player.set("move_speed", original_player_speed)
         player.set("jump_velocity", 5.0)
+        player.set("survival_vehicle_mode", "")
+        player.set("vehicle_velocity", 0.0)
         win_label.text = "O veículo quebrou. Repare antes de usar novamente."
         active_vehicle_type = ""
 
@@ -2694,6 +2700,8 @@ var crouch_button: Button
 var collision_shape: CollisionShape3D
 var crouched := false
 var first_person := false
+var survival_vehicle_mode := ""
+var vehicle_velocity := 0.0
 var health := 100
 
 func _add_capsule(parent: Node3D, radius: float, height: float, color: Color, local_position: Vector3) -> MeshInstance3D:
@@ -2849,7 +2857,9 @@ func _toggle_crouch() -> void:
     camera_pivot.position.y = 0.92 if crouched else 1.45
 
 func _jump() -> void:
-    if is_on_floor():
+    if survival_vehicle_mode == "Avião de madeira":
+        velocity.y = maxf(velocity.y, 4.2)
+    elif is_on_floor():
         velocity.y = jump_velocity
 
 func take_damage(amount: int = 10) -> void:
@@ -2884,47 +2894,42 @@ func _physics_process(delta: float) -> void:
     camera_pivot.rotation.y -= look_delta.x * look_sensitivity
     camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - look_delta.y * look_sensitivity, -0.75, 0.5)
     look_delta = Vector2.ZERO
-
-    var direction := (camera_pivot.global_basis * Vector3(input.x, 0, input.y)).normalized()
-    direction.y = 0
-    var active_speed := move_speed * (0.52 if crouched else 1.0)
-    if direction.length() > 0.01:
-        velocity.x = direction.x * active_speed
-        velocity.z = direction.z * active_speed
-        rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), delta * 9.0)
+    if not survival_vehicle_mode.is_empty():
+        _physics_process_survival_vehicle(input, delta)
     else:
-        velocity.x = move_toward(velocity.x, 0, move_speed * 5 * delta)
-        velocity.z = move_toward(velocity.z, 0, move_speed * 5 * delta)
-
-    if not is_on_floor():
-        velocity.y -= gravity * delta
-    elif Input.is_action_just_pressed("ui_accept"):
-        _jump()
-    move_and_slide()
+        var direction := (camera_pivot.global_basis * Vector3(input.x, 0, input.y)).normalized()
+        direction.y = 0
+        var active_speed := move_speed * (0.52 if crouched else 1.0)
+        if direction.length() > 0.01:
+            velocity.x = direction.x * active_speed
+            velocity.z = direction.z * active_speed
+            rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), delta * 9.0)
+        else:
+            velocity.x = move_toward(velocity.x, 0, move_speed * 5 * delta)
+            velocity.z = move_toward(velocity.z, 0, move_speed * 5 * delta)
+        if not is_on_floor():
+            velocity.y -= gravity * delta
+        elif Input.is_action_just_pressed("ui_accept"):
+            _jump()
+        move_and_slide()
     var horizontal_speed := Vector2(velocity.x, velocity.z).length()
     if horizontal_speed > 0.25:
         walk_phase += delta * min(horizontal_speed * 1.1, 12.0)
     var targets := {
-        "left_leg": sin(walk_phase) * 0.62 if horizontal_speed > 0.25 else 0.0,
-        "right_leg": -sin(walk_phase) * 0.62 if horizontal_speed > 0.25 else 0.0,
-        "left_arm": -sin(walk_phase) * 0.48 if horizontal_speed > 0.25 else 0.0,
-        "right_arm": sin(walk_phase) * 0.48 if horizontal_speed > 0.25 else 0.0
+        "left_leg": sin(walk_phase) * 0.62 if horizontal_speed > 0.25 and survival_vehicle_mode.is_empty() else 0.0,
+        "right_leg": -sin(walk_phase) * 0.62 if horizontal_speed > 0.25 and survival_vehicle_mode.is_empty() else 0.0,
+        "left_arm": -sin(walk_phase) * 0.48 if horizontal_speed > 0.25 and survival_vehicle_mode.is_empty() else 0.0,
+        "right_arm": sin(walk_phase) * 0.48 if horizontal_speed > 0.25 and survival_vehicle_mode.is_empty() else 0.0
     }
-    # Mola/amortecimento nos membros: aceleração, inércia e retorno suave.
     for limb_name in targets:
         var limb: Node3D = get(limb_name)
         var angular_error: float = float(targets[limb_name]) - limb.rotation.x
         limb_speeds[limb_name] = float(limb_speeds[limb_name]) + angular_error * 30.0 * delta
         limb_speeds[limb_name] *= exp(-7.5 * delta)
         limb.rotation.x += float(limb_speeds[limb_name]) * delta
-
-    # Movimento secundário do cabelo: acompanha aceleração, curvas e saltos.
     if is_instance_valid(hair_root):
         var local_velocity := global_basis.inverse() * velocity
-        var hair_target := Vector2(
-            clamp(-local_velocity.z * 0.012, -0.22, 0.22),
-            clamp(-local_velocity.x * 0.018, -0.18, 0.18)
-        )
+        var hair_target := Vector2(clamp(-local_velocity.z * 0.012, -0.22, 0.22), clamp(-local_velocity.x * 0.018, -0.18, 0.18))
         if not is_on_floor():
             hair_target.x += 0.10
         var hair_error := hair_target - Vector2(hair_root.rotation.x, hair_root.rotation.z)
@@ -2932,8 +2937,38 @@ func _physics_process(delta: float) -> void:
         hair_angular_velocity *= exp(-6.5 * delta)
         hair_root.rotation.x += hair_angular_velocity.x * delta
         hair_root.rotation.z += hair_angular_velocity.y * delta
-
     touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
+
+func _physics_process_survival_vehicle(input: Vector2, delta: float) -> void:
+    var forward_input := -input.y
+    var steering_input := input.x
+    var acceleration := 8.0
+    var top_speed := move_speed
+    var turn_rate := 1.35
+    if survival_vehicle_mode == "Barco":
+        acceleration = 3.8
+        top_speed = 8.0
+        turn_rate = 0.9
+    elif survival_vehicle_mode == "Avião de madeira":
+        acceleration = 4.2
+        top_speed = 14.0
+        turn_rate = 0.72
+    vehicle_velocity = move_toward(vehicle_velocity, forward_input * top_speed, acceleration * delta)
+    if abs(vehicle_velocity) > 0.15:
+        rotation.y -= steering_input * turn_rate * delta * sign(vehicle_velocity) * clamp(abs(vehicle_velocity) / 4.0, 0.25, 1.0)
+    var forward := -global_basis.z
+    velocity.x = forward.x * vehicle_velocity
+    velocity.z = forward.z * vehicle_velocity
+    if survival_vehicle_mode == "Avião de madeira":
+        var lift := clamp(abs(vehicle_velocity) / top_speed, 0.0, 1.0) * 3.2
+        velocity.y += (lift - gravity * 0.48) * delta
+        velocity.y = clamp(velocity.y, -5.5, 4.5)
+    elif not is_on_floor():
+        velocity.y -= gravity * delta
+    else:
+        velocity.y = -0.1
+    move_and_slide()
+
 '''
 
 
