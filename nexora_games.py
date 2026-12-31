@@ -293,6 +293,9 @@ var active_vehicle: Node3D
 var active_vehicle_type := ""
 var original_player_speed := 7.0
 var vehicle_durability := 100.0
+var vehicle_wear_timer := 0.0
+var vehicle_status_label: Label
+var repair_vehicle_button: Button
 var civilization_button: Button
 var civilization_label: Label
 var civilization_level := 0
@@ -363,6 +366,7 @@ func _process(delta: float) -> void:
         _update_farms(delta)
         _update_day_night(delta)
         _update_weather(delta)
+        _update_vehicle_condition(delta)
         biome_refresh += delta
         if biome_refresh >= 0.5:
             biome_refresh = 0.0
@@ -2244,6 +2248,10 @@ func _toggle_vehicle() -> void:
         return
     original_player_speed = float(player.get("move_speed"))
     active_vehicle = _create_vehicle_visual(active_vehicle_type)
+    vehicle_durability = 100.0
+    vehicle_wear_timer = 0.0
+    if is_instance_valid(vehicle_status_label):
+        vehicle_status_label.text = "%s • Durabilidade: 100%%" % active_vehicle_type
     player.add_child(active_vehicle)
     if active_vehicle_type == "Carro":
         player.set("move_speed", 12.0)
@@ -2258,6 +2266,39 @@ func _toggle_vehicle() -> void:
         win_label.text = "Avião de madeira: lento, frágil e com voo limitado pelo salto."
     if active_vehicle_type == "Carro":
         win_label.text = "Carro montado! Controles de movimento agora dirigem o veículo."
+    _refresh_inventory_ui()
+
+func _update_vehicle_condition(delta: float) -> void:
+    if not is_instance_valid(active_vehicle):
+        if is_instance_valid(vehicle_status_label):
+            vehicle_status_label.text = "Veículo: nenhum"
+        return
+    if is_instance_valid(player) and Vector2(player.velocity.x, player.velocity.z).length() > 0.5:
+        vehicle_wear_timer += delta
+        if vehicle_wear_timer >= 45.0:
+            vehicle_wear_timer = 0.0
+            vehicle_durability = max(0.0, vehicle_durability - 1.0)
+    if is_instance_valid(vehicle_status_label):
+        vehicle_status_label.text = "%s • Durabilidade: %d%%" % [active_vehicle_type, int(vehicle_durability)]
+    if vehicle_durability <= 0.0:
+        active_vehicle.queue_free()
+        active_vehicle = null
+        player.set("move_speed", original_player_speed)
+        player.set("jump_velocity", 5.0)
+        win_label.text = "O veículo quebrou. Repare antes de usar novamente."
+        active_vehicle_type = ""
+
+func _repair_vehicle() -> void:
+    if not is_instance_valid(active_vehicle):
+        win_label.text = "Monte um veículo antes de reparar."
+        return
+    if inventory.call("get_count", "Madeira") < 3 or inventory.call("get_count", "Pedra") < 2:
+        win_label.text = "Reparo exige 3 madeiras e 2 pedras."
+        return
+    inventory.call("add_item", "Madeira", -3)
+    inventory.call("add_item", "Pedra", -2)
+    vehicle_durability = min(100.0, vehicle_durability + 35.0)
+    win_label.text = "Veículo reparado: %d%%." % int(vehicle_durability)
     _refresh_inventory_ui()
 
 func _create_vehicle_visual(vehicle_type: String) -> Node3D:
@@ -2518,6 +2559,13 @@ func _build_hud() -> void:
         vehicle_button.text = "MONTAR / SAIR DO VEÍCULO"
         vehicle_button.pressed.connect(_toggle_vehicle)
         column.add_child(vehicle_button)
+        repair_vehicle_button = Button.new()
+        repair_vehicle_button.text = "REPARAR VEÍCULO"
+        repair_vehicle_button.pressed.connect(_repair_vehicle)
+        column.add_child(repair_vehicle_button)
+        vehicle_status_label = Label.new()
+        vehicle_status_label.text = "Veículo: nenhum"
+        column.add_child(vehicle_status_label)
         civilization_label = Label.new()
         civilization_label.text = "Civilização: Acampamento"
         column.add_child(civilization_label)
