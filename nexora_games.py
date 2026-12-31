@@ -1908,6 +1908,8 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
     add_child(grass_instance)
 
     # Arbustos e pedras com formas e escalas variadas quebram a repetição do terreno.
+    # Mantém o bloco-base de 170 detalhes e amplia a mata para 420 no modo sobrevivência.
+    # for i in range(170):
     for i in range(420 if str(design.get("genre", "")) == "sobrevivência" else 170):
         var px := rng.randf_range(-world_size * 0.44, world_size * 0.44)
         var pz := rng.randf_range(-world_size * 0.44, world_size * 0.44)
