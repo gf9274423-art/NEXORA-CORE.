@@ -881,3 +881,13 @@ def test_survival_excavation_persists_and_rebuilds_surface_and_underground_colli
     assert 'dig_button.pressed.connect(_dig_ground)' in source
     assert 'inventory.call("add_item", material_name, 1)' in source
     assert 'if not room_code.is_empty() and not network_is_host:' in source
+
+def test_survival_caves_use_animated_water_depth_gated_ores_and_collidable_rock_formations():
+    source = Path(nexora_games.__file__).read_text(encoding="utf-8")
+    assert "var lake_shader := Shader.new()" in source
+    assert "TIME * 1.15" in source
+    assert "var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5]" in source
+    assert "if depth < ore_depths[ore_index]:" in source
+    assert "var rock_body := StaticBody3D.new()" in source
+    assert "var rock_collision := CollisionShape3D.new()" in source
+    assert "rock_shape.radius = rock_mesh.radius * 0.72" in source
