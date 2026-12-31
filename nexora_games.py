@@ -242,6 +242,8 @@ var network_http: HTTPRequest
 var network_action := ""
 var room_code := ""
 var network_player_id := ""
+var network_is_host := false
+var close_room_button: Button
 var survival_enabled := false
 var hunger := 100.0
 var thirst := 100.0
@@ -375,7 +377,7 @@ func _build_network_panel() -> void:
     heading.add_theme_font_size_override("font_size", 22)
     column.add_child(heading)
     var subheading := Label.new()
-    subheading.text = "Jogue online com seu amigo • até 2 jogadores"
+    subheading.text = "Jogue com amigos • até 8 jogadores"
     subheading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     subheading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(subheading)
@@ -414,8 +416,8 @@ func _build_network_panel() -> void:
     online_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     column.add_child(online_heading)
     address_input = LineEdit.new()
-    address_input.placeholder_text = "Digite o código de 6 caracteres"
-    address_input.max_length = 6
+    address_input.placeholder_text = "Digite o código de 10 caracteres"
+    address_input.max_length = 10
     address_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
     column.add_child(address_input)
     var join_button := Button.new()
@@ -441,6 +443,12 @@ func _build_network_panel() -> void:
     multiplayer_start_button.custom_minimum_size.y = 38
     multiplayer_start_button.pressed.connect(_start_multiplayer_game)
     column.add_child(multiplayer_start_button)
+    close_room_button = Button.new()
+    close_room_button.text = "ENCERRAR MEU MUNDO"
+    close_room_button.custom_minimum_size.y = 36
+    close_room_button.visible = false
+    close_room_button.pressed.connect(_close_online_room)
+    column.add_child(close_room_button)
     var back_button := Button.new()
     back_button.text = "VOLTAR AO LOBBY"
     back_button.custom_minimum_size.y = 34
@@ -541,8 +549,8 @@ func _create_online_room() -> void:
 
 func _join_online_room() -> void:
     var code := address_input.text.strip_edges().to_upper()
-    if code.length() != 6:
-        network_status.text = "Digite o código de 6 letras/números."
+    if code.length() != 10:
+        network_status.text = "Digite o código de 10 caracteres."
         return
     _network_request("/multiplayer/rooms/%s/join" % code, HTTPClient.METHOD_POST, {}, "join")
 
@@ -560,29 +568,60 @@ func _on_network_request_completed(result: int, response_code: int, _headers: Pa
     if network_action == "create" or network_action == "join":
         room_code = str(parsed.get("room_code", ""))
         network_player_id = str(parsed.get("player_id", ""))
+        network_is_host = network_action == "create"
+        close_room_button.visible = network_is_host
         address_input.text = room_code
         if room_code.is_empty():
             room_code_display.text = "CÓDIGO DA SALA:\nNÃO RECEBIDO"
             network_status.text = "O servidor respondeu sem enviar o código. Tente novamente."
             return
         room_code_display.text = "SEU CÓDIGO DA SALA:\n%s" % room_code
-        network_status.text = "Envie esse código ao seu primo para ele entrar na sala."
+        network_status.text = "Compartilhe o código com seus amigos. Até 8 jogadores."
         return
     if network_action == "sync":
         var players: Array = parsed.get("players", [])
-        if players.is_empty():
-            multiplayer_start_button.disabled = true
-            network_status.text = "Sala %s • aguardando seu amigo..." % room_code
-            return
-        network_status.text = "Sala %s • 2 jogadores conectados! Os dois podem iniciar." % room_code
-        multiplayer_start_button.disabled = false
-        _update_online_avatar(players[0])
+        var active_ids: Array[String] = []
+        for player_data in players:
+            var remote_id := str(player_data.get("player_id", ""))
+            if remote_id.is_empty():
+                continue
+            active_ids.append(remote_id)
+            _update_online_avatar(player_data)
+        for existing_id in remote_players.keys():
+            if not active_ids.has(str(existing_id)):
+                var stale_avatar: Node3D = remote_players[existing_id]
+                if is_instance_valid(stale_avatar):
+                    stale_avatar.queue_free()
+                remote_players.erase(existing_id)
+        var player_count := players.size() + 1
+        network_status.text = "Sala %s • %d/8 jogadores conectados." % [room_code, player_count]
+        multiplayer_start_button.disabled = players.is_empty()
+        return
+    if network_action == "close":
+        room_code = ""
+        network_player_id = ""
+        network_is_host = false
+        close_room_button.visible = false
+        multiplayer_start_button.disabled = true
+        network_status.text = "Mundo encerrado pelo anfitrião."
+        room_code_display.text = "SALA ENCERRADA"
+        return
+
+func _close_online_room() -> void:
+    if not network_is_host or room_code.is_empty() or network_player_id.is_empty():
+        network_status.text = "Somente o anfitrião pode encerrar o mundo."
+        return
+    _network_request("/multiplayer/rooms/%s/close" % room_code, HTTPClient.METHOD_POST,
+        {"host_player_id": network_player_id}, "close")
 
 func _update_online_avatar(data: Dictionary) -> void:
-    var avatar: Node3D = remote_players.get(1)
+    var remote_id := str(data.get("player_id", ""))
+    if remote_id.is_empty():
+        return
+    var avatar: Node3D = remote_players.get(remote_id)
     if not is_instance_valid(avatar):
         avatar = Node3D.new()
-        avatar.name = "PrimoOnline"
+        avatar.name = "AmigoOnline_" + remote_id.left(8)
         var body := MeshInstance3D.new()
         var capsule := CapsuleMesh.new()
         capsule.radius = 0.42
@@ -594,7 +633,7 @@ func _update_online_avatar(data: Dictionary) -> void:
         body.position.y = 0.9
         avatar.add_child(body)
         add_child(avatar)
-        remote_players[1] = avatar
+        remote_players[remote_id] = avatar
     var target_position := Vector3(float(data.get("x", 0.0)), float(data.get("y", 0.0)), float(data.get("z", 0.0)))
     avatar.global_position = avatar.global_position.lerp(target_position, 0.65)
     avatar.rotation.y = float(data.get("yaw", 0.0))
