@@ -2963,6 +2963,8 @@ var camera: Camera3D
 var touch_move := Vector2.ZERO
 var touch_origin := Vector2.ZERO
 var touch_active := false
+var joystick_base: ColorRect
+var joystick_knob: ColorRect
 var look_delta := Vector2.ZERO
 var left_arm: Node3D
 var right_arm: Node3D
@@ -3099,6 +3101,22 @@ func _ready() -> void:
 func _build_touch_controls() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
+    # Joystick virtual fixo: área e haste acompanham o dedo sem cobrir os botões.
+    joystick_base = ColorRect.new()
+    joystick_base.name = "JoystickBase"
+    joystick_base.color = Color(0.10, 0.13, 0.16, 0.38)
+    joystick_base.size = Vector2(132, 132)
+    joystick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    joystick_base.position = Vector2(34, -166)
+    joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(joystick_base)
+    joystick_knob = ColorRect.new()
+    joystick_knob.name = "JoystickKnob"
+    joystick_knob.color = Color(0.78, 0.84, 0.88, 0.72)
+    joystick_knob.size = Vector2(54, 54)
+    joystick_knob.position = Vector2(39, 39)
+    joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    joystick_base.add_child(joystick_knob)
     jump_button = Button.new()
     jump_button.text = "PULAR"
     jump_button.custom_minimum_size = Vector2(112, 64)
@@ -3152,20 +3170,29 @@ func take_damage(amount: int = 10) -> void:
     health_changed.emit(health)
 
 func _unhandled_input(event: InputEvent) -> void:
-    var split := get_viewport().get_visible_rect().size.x * 0.45
+    var viewport_size := get_viewport().get_visible_rect().size
+    var split := viewport_size.x * 0.48
     if event is InputEventScreenTouch:
-        if event.pressed and event.position.x <= split:
-            touch_origin = event.position
+        if event.pressed and event.position.x <= minf(220.0, split) and event.position.y >= viewport_size.y - 250.0:
+            touch_origin = Vector2(100.0, viewport_size.y - 100.0)
             touch_active = true
-            touch_move = Vector2.ZERO
+            touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)
+            _update_joystick_visual()
         elif not event.pressed:
             touch_active = false
             touch_move = Vector2.ZERO
+            _update_joystick_visual()
     elif event is InputEventScreenDrag:
         if event.position.x > split:
             look_delta += event.relative
         elif touch_active:
-            touch_move = ((event.position - touch_origin) / 64.0).limit_length(1.0)
+            touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)
+            _update_joystick_visual()
+
+func _update_joystick_visual() -> void:
+    if not is_instance_valid(joystick_knob):
+        return
+    joystick_knob.position = Vector2(39, 39) + touch_move * 36.0
 
 func _physics_process(delta: float) -> void:
     var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
