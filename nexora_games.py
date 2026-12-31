@@ -2769,10 +2769,14 @@ var roam_target := Vector3.ZERO
 var speed := 1.8
 var think_timer := 0.0
 var flee_timer := 0.0
+var activity_timer := 0.0
+var is_grazing := false
+var is_resting := false
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
     rng.randomize()
+    speed = rng.randf_range(1.1, 2.0)
     _choose_roam_target()
 
 func _process(delta: float) -> void:
@@ -2780,22 +2784,51 @@ func _process(delta: float) -> void:
         return
     think_timer -= delta
     var away := global_position - target.global_position
-    var distance := away.length()
-    if distance < 9.0:
-        flee_timer = 2.5
-        var direction := away.normalized()
-        global_position += direction * delta * 4.2
-        look_at(global_position + direction, Vector3.UP)
-    elif flee_timer > 0.0:
+    if away.length() < 9.0:
+        flee_timer = 3.0
+        is_grazing = false
+        is_resting = false
+        var escape := away.normalized()
+        if escape.length_squared() > 0.01:
+            global_position += escape * delta * 4.2
+            look_at(global_position + escape, Vector3.UP)
+        return
+
+    if flee_timer > 0.0:
         flee_timer -= delta
-        global_position += (roam_target - global_position).normalized() * delta * 2.4
-    else:
-        if think_timer <= 0.0 or global_position.distance_to(roam_target) < 1.2:
+        var escape_direction := roam_target - global_position
+        if escape_direction.length_squared() > 0.04:
+            global_position += escape_direction.normalized() * delta * 2.6
+            look_at(global_position + escape_direction.normalized(), Vector3.UP)
+        return
+
+    # Pausas curtas de pastagem e descanso tornam a fauna menos mecânica.
+    if is_grazing or is_resting:
+        activity_timer -= delta
+        if activity_timer <= 0.0:
+            is_grazing = false
+            is_resting = false
             _choose_roam_target()
-        var direction := roam_target - global_position
-        if direction.length() > 0.2:
-            global_position += direction.normalized() * delta * speed
-            look_at(global_position + direction.normalized(), Vector3.UP)
+        return
+
+    if think_timer <= 0.0:
+        var activity := rng.randf()
+        if activity < 0.28:
+            is_grazing = true
+            activity_timer = rng.randf_range(2.0, 5.0)
+            return
+        if activity < 0.40:
+            is_resting = true
+            activity_timer = rng.randf_range(1.5, 4.0)
+            return
+        _choose_roam_target()
+
+    var direction := roam_target - global_position
+    if direction.length() > 0.2:
+        global_position += direction.normalized() * delta * speed
+        look_at(global_position + direction.normalized(), Vector3.UP)
+    elif think_timer <= 0.0:
+        _choose_roam_target()
 
 func _choose_roam_target() -> void:
     think_timer = rng.randf_range(2.0, 5.0)
