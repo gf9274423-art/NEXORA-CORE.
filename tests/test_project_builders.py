@@ -507,3 +507,7 @@ def test_survival_stage_three_has_craftable_vehicles_and_building_parts(tmp_path
     assert "func _update_vehicle_condition(delta: float) -> void:" in script
     assert "Durabilidade:" in script
     assert "Reparo exige 3 madeiras e 2 pedras." in script
+    assert '"survival_vehicle_wheels"' in script
+    assert '"survival_vehicle_propellers"' in script
+    assert 'sin(Time.get_ticks_msec() * 0.002)' in script
+    assert 'wheel.rotation.x += delta * vehicle_speed * 1.8' in script
