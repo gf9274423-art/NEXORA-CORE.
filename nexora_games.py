@@ -1296,45 +1296,81 @@ func _build_survival_environment() -> void:
         rock.material_override = _asset_material("res://assets/rock.svg", Color(0.36, 0.38, 0.35), 0.98)
         add_child(rock)
 
-    # Animais de cenário com silhuetas distintas; comportamento de caça será uma etapa própria.
-    for i in range(5):
+    # Fauna por bioma: espécies reais, com tamanhos e pelagens diferentes.
+    var wildlife := [
+        {"name": "Raposa-do-ártico", "biome": "tundra", "color": Color(0.86, 0.88, 0.90), "size": 0.78, "ears": true, "antlers": false},
+        {"name": "Rena", "biome": "tundra", "color": Color(0.48, 0.34, 0.23), "size": 1.18, "ears": false, "antlers": true},
+        {"name": "Raposa-do-deserto", "biome": "deserto", "color": Color(0.82, 0.61, 0.34), "size": 0.68, "ears": true, "antlers": false},
+        {"name": "Camelo", "biome": "deserto", "color": Color(0.66, 0.48, 0.29), "size": 1.30, "ears": false, "antlers": false},
+        {"name": "Veado", "biome": "floresta", "color": Color(0.48, 0.30, 0.17), "size": 1.10, "ears": true, "antlers": true},
+        {"name": "Javali", "biome": "floresta", "color": Color(0.28, 0.19, 0.13), "size": 0.96, "ears": true, "antlers": false},
+        {"name": "Coelho", "biome": "floresta", "color": Color(0.58, 0.48, 0.38), "size": 0.55, "ears": true, "antlers": false}
+    ]
+    for i in range(wildlife.size()):
+        var info: Dictionary = wildlife[i]
         var animal := Node3D.new()
         animal.set_script(ANIMAL_SCRIPT)
         animal.set("target", player)
-        animal.name = "Animal_Selvagem_%d" % i
+        animal.name = str(info["name"]).replace(" ", "_") + "_%d" % i
         animal.add_to_group("wildlife")
-        animal.position = Vector3(rng.randf_range(-28.0, 28.0), 0.0, rng.randf_range(-8.0, 32.0))
-        var coat := _asset_material("res://assets/bark.svg", Color(0.42, 0.25, 0.13) if i % 2 == 0 else Color(0.72, 0.68, 0.56))
+        var spawn_x := rng.randf_range(-28.0, -16.0) if info["biome"] == "tundra" else (rng.randf_range(16.0, 28.0) if info["biome"] == "deserto" else rng.randf_range(-12.0, 12.0))
+        animal.position = Vector3(spawn_x, 0.0, rng.randf_range(-8.0, 32.0))
+        var animal_size: float = float(info["size"])
+        var coat := _material(info["color"])
         var torso := MeshInstance3D.new()
         var torso_mesh := CapsuleMesh.new()
-        torso_mesh.radius = 0.48
-        torso_mesh.height = 1.65
+        torso_mesh.radius = 0.42 * animal_size
+        torso_mesh.height = 1.35 * animal_size
         torso.mesh = torso_mesh
         torso.rotation.z = PI / 2.0
-        torso.position.y = 0.95
+        torso.position.y = 0.78 * animal_size
         torso.material_override = coat
         animal.add_child(torso)
 
         var head := MeshInstance3D.new()
         var head_mesh := SphereMesh.new()
-        head_mesh.radius = 0.34
-        head_mesh.height = 0.58
+        head_mesh.radius = 0.30 * animal_size
+        head_mesh.height = 0.52 * animal_size
         head.mesh = head_mesh
-        head.position = Vector3(0.72, 1.42, -0.05)
+        head.position = Vector3(0.66 * animal_size, 1.18 * animal_size, 0.0)
         head.material_override = coat
         animal.add_child(head)
 
-        for leg_x in [-0.42, 0.42]:
-            for leg_z in [-0.28, 0.28]:
+        for leg_x in [-0.38, 0.38]:
+            for leg_z in [-0.24, 0.24]:
                 var leg := MeshInstance3D.new()
                 var leg_mesh := CylinderMesh.new()
-                leg_mesh.top_radius = 0.075
-                leg_mesh.bottom_radius = 0.095
-                leg_mesh.height = 0.72
+                leg_mesh.top_radius = 0.065 * animal_size
+                leg_mesh.bottom_radius = 0.085 * animal_size
+                leg_mesh.height = 0.62 * animal_size
                 leg.mesh = leg_mesh
-                leg.position = Vector3(leg_x, 0.38, leg_z)
+                leg.position = Vector3(leg_x * animal_size, 0.31 * animal_size, leg_z * animal_size)
                 leg.material_override = coat
                 animal.add_child(leg)
+
+        if bool(info["ears"]):
+            for ear_side in [-1.0, 1.0]:
+                var ear := MeshInstance3D.new()
+                var ear_mesh := SphereMesh.new()
+                ear_mesh.radius = 0.12 * animal_size
+                ear_mesh.height = 0.34 * animal_size
+                ear.mesh = ear_mesh
+                ear.position = Vector3(0.58 * animal_size, 1.48 * animal_size, ear_side * 0.19 * animal_size)
+                ear.scale = Vector3(0.72, 1.35, 0.72)
+                ear.material_override = coat
+                animal.add_child(ear)
+        if bool(info["antlers"]):
+            for antler_side in [-1.0, 1.0]:
+                var antler := MeshInstance3D.new()
+                var antler_mesh := CylinderMesh.new()
+                antler_mesh.top_radius = 0.025 * animal_size
+                antler_mesh.bottom_radius = 0.055 * animal_size
+                antler_mesh.height = 0.58 * animal_size
+                antler.mesh = antler_mesh
+                antler.position = Vector3(0.62 * animal_size, 1.62 * animal_size, antler_side * 0.20 * animal_size)
+                antler.rotation.z = -0.28
+                antler.material_override = _material(Color(0.30, 0.22, 0.14))
+                animal.add_child(antler)
         add_child(animal)
 
     # Peixes visíveis no rio, com textura de escamas.
