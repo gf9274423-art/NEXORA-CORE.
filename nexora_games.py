@@ -1209,70 +1209,141 @@ func _open_outfit_menu() -> void:
 
 func _build_inventory_ui() -> void:
     var layer := CanvasLayer.new()
-    layer.layer = 8
+    layer.layer = 20
     add_child(layer)
+
     var toggle := Button.new()
     toggle.text = "INVENTÁRIO"
     toggle.position = Vector2(18, 205)
     toggle.custom_minimum_size = Vector2(126, 46)
     layer.add_child(toggle)
+
+    var backdrop := ColorRect.new()
+    backdrop.color = Color(0.015, 0.02, 0.025, 0.88)
+    backdrop.anchor_right = 1.0
+    backdrop.anchor_bottom = 1.0
+    backdrop.visible = false
+    layer.add_child(backdrop)
+
     inventory_panel = PanelContainer.new()
-    # Painel dimensionado pelo viewport para não sair da tela em celulares estreitos.
-    var screen_size := get_viewport().get_visible_rect().size
-    var panel_width := minf(350.0, maxf(260.0, screen_size.x - 24.0))
-    var panel_height := minf(420.0, maxf(300.0, screen_size.y - 96.0))
-    inventory_panel.position = Vector2(12.0, minf(258.0, maxf(54.0, screen_size.y - panel_height - 16.0)))
-    inventory_panel.custom_minimum_size = Vector2(panel_width, panel_height)
-    inventory_panel.size = Vector2(panel_width, panel_height)
+    inventory_panel.anchor_right = 1.0
+    inventory_panel.anchor_bottom = 1.0
+    inventory_panel.offset_left = 10.0
+    inventory_panel.offset_top = 10.0
+    inventory_panel.offset_right = -10.0
+    inventory_panel.offset_bottom = -10.0
     inventory_panel.visible = false
+    var panel_style := StyleBoxFlat.new()
+    panel_style.bg_color = Color(0.075, 0.085, 0.09, 0.99)
+    panel_style.border_color = Color(0.42, 0.45, 0.46, 1.0)
+    panel_style.set_border_width_all(2)
+    panel_style.set_corner_radius_all(8)
+    panel_style.content_margin_left = 12.0
+    panel_style.content_margin_right = 12.0
+    panel_style.content_margin_top = 10.0
+    panel_style.content_margin_bottom = 10.0
+    inventory_panel.add_theme_stylebox_override("panel", panel_style)
     layer.add_child(inventory_panel)
+
     var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 8)
     inventory_panel.add_child(column)
+
+    var header := HBoxContainer.new()
+    column.add_child(header)
     var heading := Label.new()
-    heading.text = "MOCHILA  •  27 ESPAÇOS"
-    heading.add_theme_font_size_override("font_size", 19)
-    column.add_child(heading)
+    heading.text = "INVENTÁRIO"
+    heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    heading.add_theme_font_size_override("font_size", 24)
+    header.add_child(heading)
+    var close_button := Button.new()
+    close_button.text = "FECHAR  ✕"
+    close_button.custom_minimum_size = Vector2(104, 42)
+    header.add_child(close_button)
+
+    var divider := HSeparator.new()
+    column.add_child(divider)
+
     var armor_title := Label.new()
-    armor_title.text = "ARMADURA EQUIPADA"
+    armor_title.text = "EQUIPAMENTO"
+    armor_title.add_theme_font_size_override("font_size", 16)
     column.add_child(armor_title)
     var armor_grid := GridContainer.new()
-    armor_grid.columns = 2
+    armor_grid.columns = 4
     armor_grid.add_theme_constant_override("h_separation", 5)
     armor_grid.add_theme_constant_override("v_separation", 5)
     column.add_child(armor_grid)
     for slot in ["Capacete", "Peitoral", "Calças", "Botas"]:
         var armor_button := Button.new()
-        armor_button.custom_minimum_size = Vector2((panel_width - 30.0) / 2.0, 38)
-        armor_button.text = slot + ": vazio"
+        armor_button.custom_minimum_size = Vector2(0, 54)
+        armor_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        armor_button.text = slot + "\nVazio"
         armor_grid.add_child(armor_button)
         armor_slot_buttons[slot] = armor_button
+
+    var items_header := HBoxContainer.new()
+    column.add_child(items_header)
     var items_title := Label.new()
-    items_title.text = "ITENS"
-    column.add_child(items_title)
+    items_title.text = "MOCHILA"
+    items_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    items_title.add_theme_font_size_override("font_size", 17)
+    items_header.add_child(items_title)
+    var capacity_label := Label.new()
+    capacity_label.text = "27 espaços"
+    items_header.add_child(capacity_label)
+
+    var grid_scroll := ScrollContainer.new()
+    grid_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    grid_scroll.custom_minimum_size = Vector2(0, 220)
+    grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    column.add_child(grid_scroll)
+
     inventory_grid = GridContainer.new()
     inventory_grid.columns = 6
-    inventory_grid.add_theme_constant_override("h_separation", 3)
-    inventory_grid.add_theme_constant_override("v_separation", 3)
-    column.add_child(inventory_grid)
+    inventory_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    inventory_grid.add_theme_constant_override("h_separation", 5)
+    inventory_grid.add_theme_constant_override("v_separation", 5)
+    grid_scroll.add_child(inventory_grid)
+    inventory_slots.clear()
     for i in range(27):
         var item_button := Button.new()
-        item_button.custom_minimum_size = Vector2(40, 38)
-        item_button.text = "—"
+        item_button.custom_minimum_size = Vector2(0, 54)
+        item_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        item_button.text = " "
         item_button.disabled = true
         inventory_grid.add_child(item_button)
         item_button.pressed.connect(_on_inventory_slot_pressed.bind(i))
         inventory_slots.append(item_button)
+
     inventory_label = Label.new()
-    inventory_label.text = "Toque em uma peça de armadura para equipá-la."
+    inventory_label.text = "Selecione um item para ver detalhes ou equipar."
     inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    inventory_label.custom_minimum_size = Vector2(0, 34)
     column.add_child(inventory_label)
+
     var craft_armor := Button.new()
     craft_armor.text = "FABRICAR CONJUNTO DE COURO"
+    craft_armor.custom_minimum_size = Vector2(0, 48)
     craft_armor.pressed.connect(_craft_armor_set)
     column.add_child(craft_armor)
+
     toggle.pressed.connect(func():
-        inventory_panel.visible = not inventory_panel.visible
+        var opening := not inventory_panel.visible
+        inventory_panel.visible = opening
+        backdrop.visible = opening
+        toggle.visible = not opening
         _refresh_inventory_ui()
+    )
+    close_button.pressed.connect(func():
+        inventory_panel.hide()
+        backdrop.hide()
+        toggle.show()
+    )
+    backdrop.gui_input.connect(func(event: InputEvent):
+        if event is InputEventScreenTouch and event.pressed:
+            inventory_panel.hide()
+            backdrop.hide()
+            toggle.show()
     )
     _refresh_inventory_ui()
 
