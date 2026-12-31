@@ -441,6 +441,9 @@ func _build_network_panel() -> void:
     layer.add_child(multiplayer_shade)
     var center := CenterContainer.new()
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    # O container ocupa a tela toda mesmo com o painel fechado.
+    # Ignorar o toque aqui permite clicar nos botões do lobby abaixo.
+    center.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(center)
     var panel := PanelContainer.new()
     multiplayer_panel = panel
