@@ -252,7 +252,7 @@ def test_survival_game_generates_expanded_open_world_map(tmp_path, monkeypatch):
     assert result["design"]["world_size"] == 240
     assert result["design"]["map_profile"] == "open_world_survival"
     script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
-    assert "world_terrain_segments := 320 if str(design.get(\"genre\", \"\")) == \"sobrevivência\" else 72" in script
+    assert "world_terrain_segments = 320 if str(design.get(\"genre\", \"\")) == \"sobrevivência\" else 72" in script
     assert "Vector2(176.0, 12.0)" in script
     assert "range(64)" in script
     assert "Vector3(-88.0, 0.0, -82.0)" in script
@@ -715,7 +715,7 @@ def test_survival_has_mobile_graphics_presets_animated_water_and_smooth_lighting
     assert "smoothstep(0.0, 1.0, absf(day_clock - 600.0) / 600.0)" in script
     assert 'var animal_skeleton := Skeleton3D.new()' in script
     assert 'BoneAttachment3D.new()' in script
-    assert 'world_terrain_segments := 320 if str(design.get("genre", "")) == "sobrevivência" else 72' in script
+    assert 'world_terrain_segments = 320 if str(design.get("genre", "")) == "sobrevivência" else 72' in script
     assert 'var ground_normal := Vector3(-slope_x, 1.0, -slope_z).normalized()' in script
     animal_script = (tmp_path / result["game"] / "scripts" / "animal.gd").read_text(encoding="utf-8")
     assert "func _animate_body(delta: float, moving: bool)" in animal_script
