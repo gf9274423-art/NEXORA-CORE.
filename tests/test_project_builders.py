@@ -590,6 +590,7 @@ def test_survival_multiplayer_saves_shared_world_and_restores_buildings(tmp_path
     assert '"sync_world"' in script
     assert "apply_player_position and apply_owner_state" in script
     assert "func _save_lan_world" in script
+    assert 'rng.seed = hash(str(design.get("title", "NEXORA"))' in script
     assert "func _load_lan_world" in script
     assert 'user://nexora_lan_world.json' in script
     assert 'func _receive_lan_world(snapshot: Dictionary)' in script
