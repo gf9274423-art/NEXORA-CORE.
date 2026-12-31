@@ -902,7 +902,7 @@ func _build_lobby() -> void:
     lobby_layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(lobby_layer)
     var shade := ColorRect.new()
-    shade.color = Color(0.025, 0.04, 0.055, 0.72)
+    shade.color = Color(0.025, 0.04, 0.055, 0.78)
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     lobby_layer.add_child(shade)
     var center := CenterContainer.new()
@@ -910,20 +910,20 @@ func _build_lobby() -> void:
     lobby_layer.add_child(center)
     var panel := PanelContainer.new()
     var screen_width := get_viewport().get_visible_rect().size.x
-    panel.custom_minimum_size = Vector2(minf(560.0, screen_width - 32.0), 0)
+    panel.custom_minimum_size = Vector2(minf(560.0, screen_width - 28.0), 0)
     var panel_style := StyleBoxFlat.new()
-    panel_style.bg_color = Color(0.035, 0.055, 0.065, 0.96)
+    panel_style.bg_color = Color(0.035, 0.055, 0.065, 0.97)
     panel_style.border_color = Color(0.48, 0.62, 0.50, 0.9)
     panel_style.set_border_width_all(2)
     panel_style.set_corner_radius_all(18)
-    panel_style.content_margin_left = 24.0
-    panel_style.content_margin_right = 24.0
-    panel_style.content_margin_top = 26.0
-    panel_style.content_margin_bottom = 24.0
+    panel_style.content_margin_left = 22.0
+    panel_style.content_margin_right = 22.0
+    panel_style.content_margin_top = 24.0
+    panel_style.content_margin_bottom = 22.0
     panel.add_theme_stylebox_override("panel", panel_style)
     center.add_child(panel)
     var pages := VBoxContainer.new()
-    pages.add_theme_constant_override("separation", 16)
+    pages.add_theme_constant_override("separation", 14)
     panel.add_child(pages)
     var title := Label.new()
     title.text = str(design.get("title", "NEXORA SURVIVAL")).to_upper()
@@ -937,54 +937,73 @@ func _build_lobby() -> void:
     subtitle.add_theme_font_size_override("font_size", 13)
     subtitle.add_theme_color_override("font_color", Color(0.65, 0.76, 0.67))
     pages.add_child(subtitle)
-    var separator := HSeparator.new()
-    pages.add_child(separator)
-    var home_page := VBoxContainer.new()
-    home_page.add_theme_constant_override("separation", 12)
-    pages.add_child(home_page)
+    pages.add_child(HSeparator.new())
+    var home := VBoxContainer.new()
+    home.add_theme_constant_override("separation", 12)
+    pages.add_child(home)
     var play := Button.new()
     play.text = "JOGAR"
-    play.custom_minimum_size = Vector2(0, 88)
-    play.add_theme_font_size_override("font_size", 32)
+    play.custom_minimum_size = Vector2(0, 104)
+    play.add_theme_font_size_override("font_size", 36)
     _style_lobby_button(play, true)
-    home_page.add_child(play)
+    home.add_child(play)
     var wardrobe := Button.new()
     wardrobe.text = "VESTIÁRIO"
-    wardrobe.custom_minimum_size = Vector2(0, 58)
+    wardrobe.custom_minimum_size.y = 58
     wardrobe.add_theme_font_size_override("font_size", 20)
     _style_lobby_button(wardrobe, false)
     wardrobe.pressed.connect(_open_outfit_menu)
-    home_page.add_child(wardrobe)
-    var tip := Label.new()
-    tip.text = "Explore a floresta, encontre cavernas e animais."
-    tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    home_page.add_child(tip)
-    var modes_page := VBoxContainer.new()
-    modes_page.add_theme_constant_override("separation", 12)
-    modes_page.visible = false
-    pages.add_child(modes_page)
-    var mode_title := Label.new()
-    mode_title.text = "ESCOLHA COMO JOGAR"
-    mode_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    modes_page.add_child(mode_title)
-    var solo := Button.new()
-    solo.text = "JOGAR SOLO"
-    solo.custom_minimum_size.y = 70
-    solo.add_theme_font_size_override("font_size", 24)
-    _style_lobby_button(solo, true)
-    solo.pressed.connect(func():
-        multiplayer_panel.hide()
-        multiplayer_shade.hide()
-        lobby_layer.hide()
-    )
-    modes_page.add_child(solo)
-    var create_room := Button.new()
-    create_room.text = "JOGAR COM AMIGOS"
-    create_room.custom_minimum_size.y = 64
-    create_room.add_theme_font_size_override("font_size", 20)
-    _style_lobby_button(create_room, false)
-    create_room.pressed.connect(func():
+    home.add_child(wardrobe)
+    var friends := Button.new()
+    friends.text = "MULTIPLAYER"
+    friends.custom_minimum_size.y = 54
+    _style_lobby_button(friends, false)
+    home.add_child(friends)
+    var worlds := VBoxContainer.new()
+    worlds.add_theme_constant_override("separation", 10)
+    worlds.visible = false
+    pages.add_child(worlds)
+    var world_title := Label.new()
+    world_title.text = "SELECIONAR MUNDO"
+    world_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    world_title.add_theme_font_size_override("font_size", 24)
+    worlds.add_child(world_title)
+    var world_hint := Label.new()
+    world_hint.text = "Escolha um mundo salvo ou crie um novo."
+    world_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    worlds.add_child(world_hint)
+    var main_world := Button.new()
+    main_world.text = "🌎  MUNDO PRINCIPAL\nContinuar sua aventura"
+    main_world.custom_minimum_size.y = 78
+    main_world.add_theme_font_size_override("font_size", 19)
+    _style_lobby_button(main_world, true)
+    main_world.pressed.connect(func(): _select_survival_world("main", 0))
+    worlds.add_child(main_world)
+    var create_world := Button.new()
+    create_world.text = "＋  CRIAR NOVO MAPA"
+    create_world.custom_minimum_size.y = 66
+    create_world.add_theme_font_size_override("font_size", 20)
+    _style_lobby_button(create_world, false)
+    create_world.pressed.connect(_create_survival_world)
+    worlds.add_child(create_world)
+    var world_status := Label.new()
+    world_status.text = "O mundo principal permanece preservado."
+    world_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    world_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    worlds.add_child(world_status)
+    var modes := VBoxContainer.new()
+    modes.add_theme_constant_override("separation", 12)
+    modes.visible = false
+    pages.add_child(modes)
+    var multiplayer_title := Label.new()
+    multiplayer_title.text = "JOGAR COM AMIGOS"
+    multiplayer_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    modes.add_child(multiplayer_title)
+    var host := Button.new()
+    host.text = "CRIAR MUNDO MULTIPLAYER"
+    host.custom_minimum_size.y = 64
+    _style_lobby_button(host, true)
+    host.pressed.connect(func():
         lobby_layer.show()
         multiplayer_shade.show()
         multiplayer_panel.show()
@@ -992,37 +1011,76 @@ func _build_lobby() -> void:
         room_code_display.text = "SEU CÓDIGO VAI APARECER AQUI"
         multiplayer_start_button.disabled = true
         lan_start_button.disabled = true
-        network_status.text = "Use a seção de convite online para criar um código."
-        room_code_display.text = "SEU CÓDIGO VAI APARECER AQUI"
         _create_online_room()
     )
-    modes_page.add_child(create_room)
-    var join_room := Button.new()
-    join_room.text = "ENTRAR COM CÓDIGO"
-    join_room.custom_minimum_size.y = 64
-    join_room.add_theme_font_size_override("font_size", 20)
-    _style_lobby_button(join_room, false)
-    join_room.pressed.connect(func():
+    modes.add_child(host)
+    var join := Button.new()
+    join.text = "ENTRAR COM CÓDIGO"
+    join.custom_minimum_size.y = 60
+    _style_lobby_button(join, false)
+    join.pressed.connect(func():
         lobby_layer.show()
         multiplayer_shade.show()
         multiplayer_panel.show()
-        network_status.text = "Digite o código de 6 caracteres para entrar na sala."
+        network_status.text = "Digite o código do mundo do seu amigo."
         room_code_display.text = "AGUARDANDO CÓDIGO DA SALA"
         address_input.text = ""
         multiplayer_start_button.disabled = true
     )
-    modes_page.add_child(join_room)
-    var back := Button.new()
-    back.text = "VOLTAR"
-    back.pressed.connect(func():
-        modes_page.hide()
-        home_page.show()
-    )
-    modes_page.add_child(back)
-    play.pressed.connect(func():
-        home_page.hide()
-        modes_page.show()
-    )
+    modes.add_child(join)
+    var back_modes := Button.new()
+    back_modes.text = "VOLTAR"
+    back_modes.pressed.connect(func(): modes.hide(); home.show())
+    modes.add_child(back_modes)
+    var back_worlds := Button.new()
+    back_worlds.text = "VOLTAR"
+    back_worlds.pressed.connect(func(): worlds.hide(); home.show())
+    worlds.add_child(back_worlds)
+    play.pressed.connect(func(): home.hide(); worlds.show())
+    friends.pressed.connect(func(): home.hide(); modes.show())
+
+
+func _load_survival_world_catalog() -> Array:
+    if not FileAccess.file_exists("user://nexora_worlds.json"):
+        return [{"id": "main", "name": "Mundo Principal", "seed": 0}]
+    var file := FileAccess.open("user://nexora_worlds.json", FileAccess.READ)
+    if file == null:
+        return [{"id": "main", "name": "Mundo Principal", "seed": 0}]
+    var parsed = JSON.parse_string(file.get_as_text())
+    if parsed is Array:
+        var worlds: Array = parsed
+        var found_main := false
+        for item in worlds:
+            if item is Dictionary and str(item.get("id", "")) == "main":
+                found_main = true
+        if not found_main:
+            worlds.push_front({"id": "main", "name": "Mundo Principal", "seed": 0})
+        return worlds
+    return [{"id": "main", "name": "Mundo Principal", "seed": 0}]
+
+
+func _save_survival_world_catalog(worlds: Array) -> void:
+    var file := FileAccess.open("user://nexora_worlds.json", FileAccess.WRITE)
+    if file:
+        file.store_string(JSON.stringify(worlds))
+
+
+func _create_survival_world() -> void:
+    var worlds := _load_survival_world_catalog()
+    var world_id := "world_%d_%d" % [Time.get_unix_time_from_system(), randi_range(1000, 9999)]
+    var seed_value := randi()
+    worlds.append({"id": world_id, "name": "Novo Mundo %d" % worlds.size(), "seed": seed_value})
+    _save_survival_world_catalog(worlds)
+    _select_survival_world(world_id, seed_value)
+
+
+func _select_survival_world(world_id: String, seed_value: int) -> void:
+    design["world_id"] = world_id
+    design["world_seed"] = seed_value
+    var file := FileAccess.open("user://nexora_selected_world.json", FileAccess.WRITE)
+    if file:
+        file.store_string(JSON.stringify({"world_id": world_id, "world_seed": seed_value}))
+    get_tree().reload_current_scene()
 
 
 func _style_lobby_button(button: Button, primary: bool) -> void:
