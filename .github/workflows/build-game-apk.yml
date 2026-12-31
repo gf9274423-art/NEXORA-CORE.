@@ -51,13 +51,16 @@ jobs:
           print("Projeto gerado:", result["game"])
           print("Arquivos:", ", ".join(result["files"]))
           PY
-      - name: Confirmar presença dos zumbis no projeto gerado
+      - name: Validar conteúdo de sobrevivência sem inimigos artificiais
         if: ${{ github.event_name == 'push' }}
         shell: bash
         run: |
-          grep -q 'Zumbi_%d' nexora_projects/games/nexora_survival_realista/scripts/main.gd
-          grep -q 'is_zombie' nexora_projects/games/nexora_survival_realista/scripts/enemy.gd
-          echo "Zumbis confirmados no projeto gerado."
+          GAME_SCRIPT="nexora_projects/games/nexora_survival_realista/scripts/main.gd"
+          grep -q 'Raposa-do-ártico' "$GAME_SCRIPT"
+          grep -q 'Urso-pardo' "$GAME_SCRIPT"
+          grep -q 'add_to_group("wildlife")' "$GAME_SCRIPT"
+          grep -q 'if not ["rpg", "aventura", "terror"]' "$GAME_SCRIPT"
+          echo "Fauna natural e regra de não gerar inimigos artificiais verificadas."
       - name: Preparar templates Godot e SDK Android
         shell: bash
         run: |
@@ -120,6 +123,10 @@ jobs:
           test -f "$PROJECT_PATH/project.godot"
           test -f "$PROJECT_PATH/export_presets.cfg"
           echo "PROJECT_PATH=$PROJECT_PATH" >> "$GITHUB_ENV"
+      - name: Validar projeto e scripts Godot
+        shell: bash
+        run: |
+          godot --headless --editor --path "$PROJECT_PATH" --quit
       - name: Compilar APK Android do projeto
         shell: bash
         run: |
