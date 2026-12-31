@@ -1065,7 +1065,13 @@ func _terrain_height(x: float, z: float) -> float:
         var dz: float = (z - peak.z) / 13.0
         mountains += 12.0 * exp(-((dx * dx) + (dz * dz)) * 0.5)
     var river_flatten: float = clampf((abs(z + 22.0) - 6.0) / 8.0, 0.0, 1.0)
-    return maxf(-0.25, (rolling + ridge * 0.28 + mountains) * river_flatten + 0.08)
+    var terrain_height: float = (rolling + ridge * 0.28 + mountains) * river_flatten
+    # A borda do continente desce suavemente até o nível do mar.
+    var half_size: float = float(design.get("world_size", 240.0)) * 0.5
+    var edge_distance: float = maxf(absf(x), absf(z))
+    var edge_blend: float = clampf((edge_distance - (half_size - 22.0)) / 20.0, 0.0, 1.0)
+    edge_blend = edge_blend * edge_blend * (3.0 - 2.0 * edge_blend)
+    return maxf(-0.25, terrain_height * (1.0 - edge_blend) + 0.08)
 
 func _build_world() -> void:
     var env := WorldEnvironment.new()
@@ -1390,6 +1396,92 @@ func _update_biome_hud() -> void:
         biome_label.text = "Bioma: Floresta temperada"
 
 
+func _build_survival_landmarks(size: float, rng: RandomNumberGenerator) -> void:
+    # Oceano ao redor do continente; a borda do terreno faz a transição para praias.
+    var ocean := MeshInstance3D.new()
+    ocean.name = "Oceano_Exterior"
+    var ocean_mesh := PlaneMesh.new()
+    ocean_mesh.size = Vector2(size + 520.0, size + 520.0)
+    ocean.mesh = ocean_mesh
+    ocean.position.y = -0.28
+    var ocean_material := StandardMaterial3D.new()
+    ocean_material.albedo_color = Color(0.035, 0.22, 0.34)
+    ocean_material.roughness = 0.22
+    ocean_material.metallic = 0.18
+    ocean.material_override = ocean_material
+    add_child(ocean)
+
+    var beach_material := _asset_material("res://assets/sand.svg", Color(0.76, 0.67, 0.48), 0.98)
+    var half_size := size * 0.5
+    for edge in [-1.0, 1.0]:
+        var north_south := MeshInstance3D.new()
+        var ns_mesh := BoxMesh.new()
+        ns_mesh.size = Vector3(size + 4.0, 0.12, 9.0)
+        north_south.mesh = ns_mesh
+        north_south.position = Vector3(0.0, 0.15, edge * (half_size - 3.0))
+        north_south.material_override = beach_material
+        add_child(north_south)
+
+        var east_west := MeshInstance3D.new()
+        var ew_mesh := BoxMesh.new()
+        ew_mesh.size = Vector3(9.0, 0.12, size + 4.0)
+        east_west.mesh = ew_mesh
+        east_west.position = Vector3(edge * (half_size - 3.0), 0.15, 0.0)
+        east_west.material_override = beach_material
+        add_child(east_west)
+
+    # Lago interior com pequena ilha central e margem de areia.
+    var lake_center := Vector3(57.0, _terrain_height(57.0, 48.0), 48.0)
+    var shore := MeshInstance3D.new()
+    shore.name = "Margem_Lago"
+    var shore_mesh := CylinderMesh.new()
+    shore_mesh.top_radius = 14.0
+    shore_mesh.bottom_radius = 14.0
+    shore_mesh.height = 0.16
+    shore.mesh = shore_mesh
+    shore.position = lake_center + Vector3(0.0, 0.02, 0.0)
+    shore.material_override = beach_material
+    add_child(shore)
+
+    var lake := MeshInstance3D.new()
+    lake.name = "Lago_Principal"
+    var lake_mesh := PlaneMesh.new()
+    lake_mesh.size = Vector2(23.0, 18.0)
+    lake.mesh = lake_mesh
+    lake.position = lake_center + Vector3(0.0, 0.13, 0.0)
+    var lake_material := StandardMaterial3D.new()
+    lake_material.albedo_color = Color(0.08, 0.34, 0.48, 0.86)
+    lake_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    lake_material.roughness = 0.18
+    lake.material_override = lake_material
+    add_child(lake)
+
+    var island := MeshInstance3D.new()
+    island.name = "Ilha_do_Lago"
+    var island_mesh := SphereMesh.new()
+    island_mesh.radius = 3.6
+    island_mesh.height = 2.4
+    island.mesh = island_mesh
+    island.scale = Vector3(1.35, 0.55, 1.0)
+    island.position = lake_center + Vector3(0.0, 0.85, 0.0)
+    island.material_override = _asset_material("res://assets/grass.svg", Color(0.18, 0.38, 0.19), 0.95)
+    add_child(island)
+
+    # Pequenas ilhas rochosas próximas à costa, como pontos de exploração.
+    for i in range(3):
+        var rock_island := MeshInstance3D.new()
+        rock_island.name = "Ilhota_%02d" % i
+        var mound := SphereMesh.new()
+        mound.radius = rng.randf_range(3.2, 5.0)
+        mound.height = mound.radius * 0.8
+        rock_island.mesh = mound
+        var island_x := rng.randf_range(-half_size + 20.0, half_size - 20.0)
+        var island_z := rng.randf_range(-half_size + 20.0, half_size - 20.0)
+        rock_island.position = Vector3(island_x, _terrain_height(island_x, island_z) + 0.5, island_z)
+        rock_island.material_override = _asset_material("res://assets/rock.svg", Color(0.34, 0.36, 0.32), 0.98)
+        add_child(rock_island)
+
+
 func _build_survival_environment() -> void:
     # Rio navegável visualmente, margens rochosas e água com material translúcido.
     var water := MeshInstance3D.new()
@@ -1418,6 +1510,7 @@ func _build_survival_environment() -> void:
 
     var rng := RandomNumberGenerator.new()
     rng.randomize()
+    _build_survival_landmarks(float(design.get("world_size", 240.0)), rng)
     for i in range(22):
         var rock := MeshInstance3D.new()
         var rock_mesh := SphereMesh.new()
