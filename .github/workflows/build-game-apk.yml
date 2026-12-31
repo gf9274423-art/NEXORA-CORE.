@@ -127,13 +127,15 @@ jobs:
         shell: bash
         run: |
           godot --headless --editor --path "$PROJECT_PATH" --quit
-      - name: Executar teste de inicialização 3D em modo headless
+      - name: Executar teste do mundo 3D com renderizador OpenGL
         shell: bash
         run: |
+          apt-get update
+          apt-get install -y xvfb libgl1-mesa-dri
           set -o pipefail
           LOG_FILE="$(mktemp)"
-          godot --headless --verbose --path "$PROJECT_PATH" --quit-after 5 2>&1 | tee "$LOG_FILE"
-          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|Resource file not found" "$LOG_FILE"; then
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX" godot --verbose --path "$PROJECT_PATH" --quit-after 5 2>&1 | tee "$LOG_FILE"
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|Resource file not found|^ERROR:" "$LOG_FILE"; then
             echo "O mundo 3D apresentou erro ao iniciar."
             exit 1
           fi
