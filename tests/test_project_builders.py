@@ -811,3 +811,24 @@ def test_survival_player_and_animals_emit_speed_scaled_surface_footstep_dust(tmp
     assert "floor.set_meta(\"surface_type\", \"areia\" if str(design.get(\"environment\", \"\")) == \"desert\" else \"terra\")" in main_script
     assert "_update_footstep_dust(delta)" in player_script
     assert "_update_footstep_dust(delta)" in animal_script
+
+
+
+def test_player_and_animal_footstep_dust_use_depth_fade_soft_particle_shaders(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="NEXORA Soft Dust",
+        description="Poeira com transparência suave ao tocar superfícies",
+        genre="sobrevivência",
+    ))
+    scripts_dir = tmp_path / result["game"] / "scripts"
+    for script_name in ("player.gd", "animal.gd"):
+        script = (scripts_dir / script_name).read_text(encoding="utf-8")
+        assert "hint_depth_texture" in script
+        assert "uniform float soft_distance = 0.48" in script
+        assert "uniform float edge_softness = 0.18" in script
+        assert "float depth_fade = smoothstep(0.0, soft_distance, depth_gap)" in script
+        assert "float soft_edge = smoothstep(0.0, edge_softness, depth_gap)" in script
+        assert "ALPHA = dust_color.a * depth_fade * soft_edge" in script
+        assert "particle_material.set_shader_parameter(\"soft_distance\", 0.48)" in script
