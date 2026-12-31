@@ -140,13 +140,31 @@ jobs:
             exit 1
           fi
 
-      - name: Compilar APK Android do projeto
+      - name: Preparar assinatura do APK final
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          preset = Path(os.environ["PROJECT_PATH"]) / "export_presets.cfg"
+          content = preset.read_text(encoding="utf-8")
+          release_signing = (
+              '\\nkeystore/release="' + str(Path.home() / ".android/debug.keystore") + '"'
+              '\\nkeystore/release_user="androiddebugkey"'
+              '\\nkeystore/release_password="android"\\n'
+          )
+          if "keystore/release=" not in content:
+              preset.write_text(content.rstrip() + release_signing, encoding="utf-8")
+          PY
+          grep -q 'keystore/release=' "$PROJECT_PATH/export_presets.cfg"
+      - name: Compilar APK final Android assinado
         shell: bash
         run: |
           mkdir -p "$PROJECT_PATH/build"
           cd "$PROJECT_PATH"
-          godot --headless --verbose --path . --export-debug "Android" "build/nexora-debug.apk"
-          test -s build/nexora-debug.apk
+          godot --headless --verbose --path . --export-release "Android" "build/nexora-survival-final.apk"
+          test -s build/nexora-survival-final.apk
+          ls -lh build/nexora-survival-final.apk
       - name: Empacotar projeto-fonte do jogo
         shell: bash
         run: |
@@ -166,7 +184,7 @@ jobs:
         with:
           name: nexora-survival-realista
           path: |
-            nexora_projects/games/nexora_survival_realista/build/nexora-debug.apk
+            nexora_projects/games/nexora_survival_realista/build/nexora-survival-final.apk
             nexora_projects/games/nexora_survival_realista-source.zip
           if-no-files-found: error
           retention-days: 14
