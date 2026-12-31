@@ -2177,7 +2177,6 @@ func _build_hud() -> void:
     var panel := PanelContainer.new()
     panel.position = Vector2(18, 18)
     panel.custom_minimum_size = Vector2(300, 260)
-    panel.custom_maximum_size = Vector2(340, 420)
     layer.add_child(panel)
     var scroll := ScrollContainer.new()
     scroll.custom_minimum_size = Vector2(280, 240)
