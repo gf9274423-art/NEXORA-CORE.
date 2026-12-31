@@ -342,7 +342,7 @@ func _process(delta: float) -> void:
         lan_sync_timer += delta
         if lan_sync_timer >= 0.10:
             lan_sync_timer = 0.0
-            rpc_unreliable("_receive_lan_state", multiplayer.get_unique_id(), player.global_position.x, player.global_position.y, player.global_position.z, player.rotation.y)
+            rpc("_receive_lan_state", multiplayer.get_unique_id(), player.global_position.x, player.global_position.y, player.global_position.z, player.rotation.y)
     if room_code.is_empty() or network_player_id.is_empty() or not is_instance_valid(player):
         return
     network_sync_timer += delta
@@ -1357,7 +1357,7 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
         for i in range(42):
             var tree := Node3D.new()
             var px := rng.randf_range(-84.0, 84.0)
-            var pz := -22.0 + side * rng.randf_range(9.0, 18.0)
+            var pz: float = -22.0 + float(side) * rng.randf_range(9.0, 18.0)
             tree.position = Vector3(px, _terrain_height(px, pz), pz)
             tree.rotation.y = rng.randf_range(0.0, TAU)
             var height := rng.randf_range(5.0, 8.5)
