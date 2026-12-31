@@ -1394,7 +1394,7 @@ func _build_world() -> void:
     add_child(floor)
 
     var rng := RandomNumberGenerator.new()
-    rng.randomize()
+    rng.seed = hash(str(design.get("title", "NEXORA")) + str(design.get("world_seed", 0)))
     var count := int(design.get("obstacles", 12))
     for i in range(count):
         var block := StaticBody3D.new()
