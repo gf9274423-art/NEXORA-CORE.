@@ -644,6 +644,15 @@ def test_survival_has_mobile_graphics_presets_animated_water_and_smooth_lighting
 
 
 
+def test_survival_lobby_has_world_selection_and_create_world():
+    script = nexora_games.MAIN_SCRIPT
+    for label in ("SELECIONAR MUNDO", "MUNDO PRINCIPAL", "CRIAR NOVO MAPA", "nexora_worlds.json"):
+        assert label in script
+    assert 'play.custom_minimum_size = Vector2(0, 104)' in script
+    assert "func _create_survival_world() -> void:" in script
+    assert 'design["world_seed"] = seed_value' in script
+
+
 def test_survival_mobile_controls_include_fixed_virtual_joystick_and_camera_drag():
     script = nexora_games.PLAYER_SCRIPT
     assert 'joystick_base.name = "JoystickBase"' in script
