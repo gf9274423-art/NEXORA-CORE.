@@ -641,3 +641,13 @@ def test_survival_has_mobile_graphics_presets_animated_water_and_smooth_lighting
     animal_script = (tmp_path / result["game"] / "scripts" / "animal.gd").read_text(encoding="utf-8")
     assert "func _animate_body(delta: float, moving: bool)" in animal_script
     assert "leg.rotation.z = lerpf" in animal_script
+
+
+
+def test_survival_mobile_controls_include_fixed_virtual_joystick_and_camera_drag():
+    script = nexora_games.PLAYER_SCRIPT
+    assert 'joystick_base.name = "JoystickBase"' in script
+    assert 'joystick_knob.name = "JoystickKnob"' in script
+    assert 'func _update_joystick_visual()' in script
+    assert 'event.position.x > split' in script
+    assert 'touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)' in script
