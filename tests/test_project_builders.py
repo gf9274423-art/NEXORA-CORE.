@@ -308,6 +308,25 @@ def test_survival_animals_use_layered_shell_fur_shader(tmp_path, monkeypatch):
     assert '"FurShell_%d" % shell_i' in script
 
 
+def test_survival_animals_have_pbr_cornea_and_eye_behavior(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Olhos PBR",
+        description="Olhos de animais com córnea e pupilas dinâmicas",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    animal_script = (tmp_path / result["game"] / "scripts" / "animal.gd").read_text(encoding="utf-8")
+    assert "eye_base.clearcoat_enabled = true" in script
+    assert "cornea_mat.refraction_enabled = true" in script
+    assert "cornea_mat.refraction_scale = 0.035" in script
+    assert 'pupil.name = "Pupil"' in script
+    assert "func _update_eye_behavior(delta: float)" in animal_script
+    assert "var dilation := lerpf(1.75, 0.72" in animal_script
+    assert "eye_blink_timer = rng.randf_range(2.0, 6.0)" in animal_script
+
+
 def test_survival_game_generates_ocean_beaches_lake_and_islands(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "")
