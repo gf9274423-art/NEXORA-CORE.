@@ -3526,7 +3526,7 @@ var camera_button: Button
 var crouch_button: Button
 var collision_shape: CollisionShape3D
 var crouched := false
-var first_person := false
+var first_person := true
 var survival_vehicle_mode := ""
 var vehicle_velocity := 0.0
 var health := 100
@@ -3762,13 +3762,14 @@ func _ready() -> void:
     _build_character()
 
     camera_pivot = Node3D.new()
-    camera_pivot.position.y = 1.45
+    camera_pivot.position.y = 1.62
     add_child(camera_pivot)
     camera = Camera3D.new()
-    camera.position = Vector3(0, 2.2, 6.5)
+    camera.position = Vector3(0, 0, 0.06)
     camera_pivot.add_child(camera)
-    camera.look_at(Vector3(0, 1.2, 0), Vector3.UP)
     camera.current = true
+    _hide_local_body_for_first_person()
+    _build_first_person_arms()
     _build_touch_controls()
 
 func _build_touch_controls() -> void:
@@ -3798,13 +3799,6 @@ func _build_touch_controls() -> void:
     jump_button.add_theme_font_size_override("font_size", 18)
     layer.add_child(jump_button)
     jump_button.pressed.connect(_jump)
-    camera_button = Button.new()
-    camera_button.text = "1ª PESSOA"
-    camera_button.custom_minimum_size = Vector2(116, 52)
-    camera_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    camera_button.position = Vector2(-138, -170)
-    layer.add_child(camera_button)
-    camera_button.pressed.connect(_toggle_camera)
     crouch_button = Button.new()
     crouch_button.text = "AGACHAR"
     crouch_button.custom_minimum_size = Vector2(116, 52)
@@ -3813,12 +3807,32 @@ func _build_touch_controls() -> void:
     layer.add_child(crouch_button)
     crouch_button.pressed.connect(_toggle_crouch)
 
-func _toggle_camera() -> void:
-    first_person = not first_person
-    camera_button.text = "3ª PESSOA" if first_person else "1ª PESSOA"
-    var target := Vector3(0, 0.08, 0.12) if first_person else Vector3(0, 2.2, 6.5)
-    var tween := create_tween()
-    tween.tween_property(camera, "position", target, 0.22)
+func _hide_local_body_for_first_person() -> void:
+    for child in get_children():
+        if child is MeshInstance3D or child == left_arm or child == right_arm or child == left_leg or child == right_leg or child == hair_root:
+            child.visible = false
+
+func _build_first_person_arms() -> void:
+    var skin := _face_material(Color(0.72, 0.55, 0.42), 0.88)
+    var sleeve := _face_material(Color(0.18, 0.27, 0.22), 0.96)
+    for side in [-1.0, 1.0]:
+        var forearm := MeshInstance3D.new()
+        var forearm_mesh := CapsuleMesh.new()
+        forearm_mesh.radius = 0.105
+        forearm_mesh.height = 0.56
+        forearm.mesh = forearm_mesh
+        forearm.material_override = sleeve
+        forearm.position = Vector3(side * 0.34, -0.39, -0.48)
+        forearm.rotation.z = -side * 0.20
+        camera.add_child(forearm)
+        var hand := MeshInstance3D.new()
+        var hand_mesh := SphereMesh.new()
+        hand_mesh.radius = 0.105
+        hand_mesh.height = 0.18
+        hand.mesh = hand_mesh
+        hand.material_override = skin
+        hand.position = Vector3(side * 0.35, -0.65, -0.57)
+        camera.add_child(hand)
 
 func _toggle_crouch() -> void:
     crouched = not crouched
