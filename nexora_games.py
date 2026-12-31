@@ -2849,6 +2849,39 @@ func _nearby_world_nodes(group_name: String, max_distance: float) -> Array:
             found.append(node)
     return found
 
+
+func _craft_sickle() -> void:
+    if inventory.call("get_count", "Mesa de trabalho") <= 0:
+        win_label.text = "Construa uma mesa de trabalho primeiro."
+        return
+    if inventory.call("get_count", "Foice") > 0:
+        win_label.text = "Você já possui uma foice."
+        return
+    if not _has_resources(2, 2):
+        win_label.text = "Foice exige 2 madeiras e 2 pedras."
+        return
+    inventory.call("add_item", "Madeira", -2)
+    inventory.call("add_item", "Pedra", -2)
+    inventory.call("add_item", "Foice", 1)
+    win_label.text = "Foice fabricada."
+    _refresh_inventory_ui()
+
+func _craft_hoe() -> void:
+    if inventory.call("get_count", "Mesa de trabalho") <= 0:
+        win_label.text = "Construa uma mesa de trabalho primeiro."
+        return
+    if inventory.call("get_count", "Enxada") > 0:
+        win_label.text = "Você já possui uma enxada."
+        return
+    if not _has_resources(3, 1):
+        win_label.text = "Enxada exige 3 madeiras e 1 pedra."
+        return
+    inventory.call("add_item", "Madeira", -3)
+    inventory.call("add_item", "Pedra", -1)
+    inventory.call("add_item", "Enxada", 1)
+    win_label.text = "Enxada fabricada."
+    _refresh_inventory_ui()
+
 func _fell_nearby_tree() -> void:
     if inventory.call("get_count", "Machado") <= 0:
         win_label.text = "Você precisa fabricar um machado na mesa de trabalho."
@@ -3342,6 +3375,14 @@ func _build_hud() -> void:
         hoe_button.text = "USAR ENXADA • PREPARAR TERRENO"
         hoe_button.pressed.connect(_prepare_ground)
         column.add_child(hoe_button)
+        var craft_sickle_button := Button.new()
+        craft_sickle_button.text = "FABRICAR FOICE"
+        craft_sickle_button.pressed.connect(_craft_sickle)
+        column.add_child(craft_sickle_button)
+        var craft_hoe_button := Button.new()
+        craft_hoe_button.text = "FABRICAR ENXADA"
+        craft_hoe_button.pressed.connect(_craft_hoe)
+        column.add_child(craft_hoe_button)
         pickaxe_button = Button.new()
         pickaxe_button.text = "FABRICAR PICARETA"
         pickaxe_button.pressed.connect(_craft_pickaxe)
