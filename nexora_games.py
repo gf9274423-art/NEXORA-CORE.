@@ -909,30 +909,50 @@ func _build_lobby() -> void:
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     lobby_layer.add_child(center)
     var panel := PanelContainer.new()
-    panel.custom_minimum_size = Vector2(440, 0)
+    var screen_width := get_viewport().get_visible_rect().size.x
+    panel.custom_minimum_size = Vector2(minf(560.0, screen_width - 32.0), 0)
+    var panel_style := StyleBoxFlat.new()
+    panel_style.bg_color = Color(0.035, 0.055, 0.065, 0.96)
+    panel_style.border_color = Color(0.48, 0.62, 0.50, 0.9)
+    panel_style.set_border_width_all(2)
+    panel_style.set_corner_radius_all(18)
+    panel_style.content_margin_left = 24.0
+    panel_style.content_margin_right = 24.0
+    panel_style.content_margin_top = 26.0
+    panel_style.content_margin_bottom = 24.0
+    panel.add_theme_stylebox_override("panel", panel_style)
     center.add_child(panel)
     var pages := VBoxContainer.new()
-    pages.add_theme_constant_override("separation", 14)
+    pages.add_theme_constant_override("separation", 16)
     panel.add_child(pages)
     var title := Label.new()
-    title.text = str(design.get("title", "NEXORA SURVIVAL"))
+    title.text = str(design.get("title", "NEXORA SURVIVAL")).to_upper()
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.add_theme_font_size_override("font_size", 28)
+    title.add_theme_font_size_override("font_size", 34)
+    title.add_theme_color_override("font_color", Color(0.93, 0.96, 0.88))
     pages.add_child(title)
     var subtitle := Label.new()
-    subtitle.text = "SOBREVIVA • EXPLORE • CONSTRUA"
+    subtitle.text = "MUNDO ABERTO • SOBREVIVA • EXPLORE • CONSTRUA"
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.add_theme_font_size_override("font_size", 13)
+    subtitle.add_theme_color_override("font_color", Color(0.65, 0.76, 0.67))
     pages.add_child(subtitle)
+    var separator := HSeparator.new()
+    pages.add_child(separator)
     var home_page := VBoxContainer.new()
     home_page.add_theme_constant_override("separation", 12)
     pages.add_child(home_page)
     var play := Button.new()
     play.text = "JOGAR"
-    play.custom_minimum_size.y = 58
+    play.custom_minimum_size = Vector2(0, 88)
+    play.add_theme_font_size_override("font_size", 32)
+    _style_lobby_button(play, true)
     home_page.add_child(play)
     var wardrobe := Button.new()
     wardrobe.text = "VESTIÁRIO"
-    wardrobe.custom_minimum_size.y = 48
+    wardrobe.custom_minimum_size = Vector2(0, 58)
+    wardrobe.add_theme_font_size_override("font_size", 20)
+    _style_lobby_button(wardrobe, false)
     wardrobe.pressed.connect(_open_outfit_menu)
     home_page.add_child(wardrobe)
     var tip := Label.new()
@@ -950,7 +970,9 @@ func _build_lobby() -> void:
     modes_page.add_child(mode_title)
     var solo := Button.new()
     solo.text = "JOGAR SOLO"
-    solo.custom_minimum_size.y = 54
+    solo.custom_minimum_size.y = 70
+    solo.add_theme_font_size_override("font_size", 24)
+    _style_lobby_button(solo, true)
     solo.pressed.connect(func():
         multiplayer_panel.hide()
         multiplayer_shade.hide()
@@ -959,7 +981,9 @@ func _build_lobby() -> void:
     modes_page.add_child(solo)
     var create_room := Button.new()
     create_room.text = "JOGAR COM AMIGOS"
-    create_room.custom_minimum_size.y = 54
+    create_room.custom_minimum_size.y = 64
+    create_room.add_theme_font_size_override("font_size", 20)
+    _style_lobby_button(create_room, false)
     create_room.pressed.connect(func():
         lobby_layer.show()
         multiplayer_shade.show()
@@ -975,7 +999,9 @@ func _build_lobby() -> void:
     modes_page.add_child(create_room)
     var join_room := Button.new()
     join_room.text = "ENTRAR COM CÓDIGO"
-    join_room.custom_minimum_size.y = 54
+    join_room.custom_minimum_size.y = 64
+    join_room.add_theme_font_size_override("font_size", 20)
+    _style_lobby_button(join_room, false)
     join_room.pressed.connect(func():
         lobby_layer.show()
         multiplayer_shade.show()
@@ -997,6 +1023,26 @@ func _build_lobby() -> void:
         home_page.hide()
         modes_page.show()
     )
+
+
+func _style_lobby_button(button: Button, primary: bool) -> void:
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.34, 0.49, 0.34, 1.0) if primary else Color(0.10, 0.16, 0.16, 1.0)
+    normal.border_color = Color(0.76, 0.86, 0.67, 1.0) if primary else Color(0.35, 0.49, 0.39, 1.0)
+    normal.set_border_width_all(2)
+    normal.set_corner_radius_all(10)
+    normal.content_margin_left = 18.0
+    normal.content_margin_right = 18.0
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = Color(0.43, 0.59, 0.41, 1.0) if primary else Color(0.16, 0.24, 0.21, 1.0)
+    var pressed := normal.duplicate() as StyleBoxFlat
+    pressed.bg_color = Color(0.24, 0.36, 0.25, 1.0) if primary else Color(0.07, 0.11, 0.12, 1.0)
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_stylebox_override("hover", hover)
+    button.add_theme_stylebox_override("pressed", pressed)
+    button.add_theme_color_override("font_color", Color(0.97, 0.98, 0.93))
+    button.add_theme_color_override("font_hover_color", Color.WHITE)
+    button.add_theme_color_override("font_pressed_color", Color(0.88, 0.94, 0.85))
 
 
 func _open_outfit_menu() -> void:
