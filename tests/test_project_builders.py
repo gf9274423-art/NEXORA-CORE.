@@ -503,3 +503,7 @@ def test_survival_stage_three_has_craftable_vehicles_and_building_parts(tmp_path
     assert 'player.set("move_speed", 8.0)' in script
     assert 'player.set("move_speed", 14.0)' in script
     assert "vehicle_durability := 100.0" in script
+    assert "func _repair_vehicle() -> void:" in script
+    assert "func _update_vehicle_condition(delta: float) -> void:" in script
+    assert "Durabilidade:" in script
+    assert "Reparo exige 3 madeiras e 2 pedras." in script
