@@ -265,6 +265,7 @@ var network_player_id := ""
 var network_is_host := false
 var network_host_token := ""
 var world_save_timer := 0.0
+var world_load_timer := 0.0
 var resume_world_button: Button
 var close_room_button: Button
 var survival_enabled := false
@@ -404,6 +405,11 @@ func _process(delta: float) -> void:
         if world_save_timer >= 5.0 and not network_http.is_requesting():
             world_save_timer = 0.0
             _save_multiplayer_world()
+    else:
+        world_load_timer += delta
+        if world_load_timer >= 5.0 and not network_http.is_requesting():
+            world_load_timer = 0.0
+            _network_request("/multiplayer/rooms/%s/world?player_id=%s" % [room_code, network_player_id], HTTPClient.METHOD_GET, {}, "sync_world")
 
 func _build_network_panel() -> void:
     network_http = HTTPRequest.new()
@@ -710,10 +716,11 @@ func _on_network_request_completed(result: int, response_code: int, _headers: Pa
         network_status.text = "Compartilhe o código com seus amigos. Até 8 jogadores."
         _network_request("/multiplayer/rooms/%s/world?player_id=%s" % [room_code, network_player_id], HTTPClient.METHOD_GET, {}, "load_world")
         return
-    if network_action == "load_world":
+    if network_action == "load_world" or network_action == "sync_world":
         var saved_world: Dictionary = parsed.get("world_data", {})
         _apply_multiplayer_world(saved_world)
-        network_status.text = "Mundo compartilhado carregado e sincronizado."
+        if network_action == "load_world":
+            network_status.text = "Mundo compartilhado carregado e sincronizado."
         return
     if network_action == "save_world":
         network_status.text = "Mundo salvo na nuvem."
@@ -783,11 +790,11 @@ func _save_multiplayer_world(next_action: String = "save_world") -> void:
 func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool = true) -> void:
     if snapshot.is_empty():
         return
+    var apply_owner_state := network_is_host or (multiplayer.multiplayer_peer != null and multiplayer.is_server())
     var position_data: Array = snapshot.get("player_position", [])
-    if apply_player_position and is_instance_valid(player) and position_data.size() >= 3:
+    if apply_player_position and apply_owner_state and is_instance_valid(player) and position_data.size() >= 3:
         player.global_position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
         player.rotation.y = float(snapshot.get("player_yaw", 0.0))
-    var apply_owner_state := network_is_host or (multiplayer.multiplayer_peer != null and multiplayer.is_server())
     if apply_owner_state:
         if is_instance_valid(inventory):
             inventory.call("load_items", snapshot.get("inventory", {}))
