@@ -2645,7 +2645,7 @@ func _build_survival_environment() -> void:
             iris_mesh.radius = 0.031 * animal_size
             iris_mesh.height = 0.045 * animal_size
             iris.mesh = iris_mesh
-            iris.position = Vector3(0.018 * animal_size, 0.0, eye_side * 0.30 * animal_size)
+            iris.position = Vector3(0.018 * animal_size, 0.0, eye_side * 0.006 * animal_size)
             var iris_mat := StandardMaterial3D.new()
             iris_mat.albedo_color = Color(0.36, 0.20, 0.075)
             iris_mat.roughness = 0.28
@@ -2661,7 +2661,7 @@ func _build_survival_environment() -> void:
             pupil_mesh.radius = 0.014 * animal_size
             pupil_mesh.height = 0.025 * animal_size
             pupil.mesh = pupil_mesh
-            pupil.position = Vector3(0.028 * animal_size, 0.0, eye_side * 0.34 * animal_size)
+            pupil.position = Vector3(0.043 * animal_size, 0.0, eye_side * 0.006 * animal_size)
             var pupil_mat := StandardMaterial3D.new()
             pupil_mat.albedo_color = Color(0.008, 0.006, 0.004)
             pupil_mat.roughness = 0.12
@@ -2677,7 +2677,7 @@ func _build_survival_environment() -> void:
             cornea_mesh.radius = 0.054 * animal_size
             cornea_mesh.height = 0.076 * animal_size
             cornea.mesh = cornea_mesh
-            cornea.position = Vector3(0.0, 0.0, eye_side * 0.006 * animal_size)
+            cornea.position = Vector3(0.022 * animal_size, 0.0, eye_side * 0.006 * animal_size)
             var cornea_mat := StandardMaterial3D.new()
             cornea_mat.albedo_color = Color(0.78, 0.90, 1.0, 0.16)
             cornea_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
