@@ -416,3 +416,20 @@ def test_multiplayer_close_requires_host_capability(tmp_path, monkeypatch):
     )
     assert closed.status_code == 200
     assert closed.json()["closed"] is True
+
+
+def test_survival_game_has_temperature_and_requested_day_night_cycle(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="NEXORA Sobrevivência",
+        description="Sobreviva em um mundo aberto com clima, fome, sede e temperatura",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "func _update_temperature(delta: float)" in script
+    assert "Temperatura: 37.0 °C" in script
+    assert "day_clock = fmod(day_clock + delta, 1800.0)" in script
+    assert "var should_be_night := day_clock >= 1200.0" in script
+    assert "night_progress := clampf((day_clock - 1200.0) / 600.0" in script
+    assert "_update_temperature(delta)" in script
