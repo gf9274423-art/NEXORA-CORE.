@@ -673,7 +673,7 @@ func _build_lobby() -> void:
         lan_start_button.disabled = true
         network_status.text = "Use a seção de convite online para criar um código."
         room_code_display.text = "SEU CÓDIGO VAI APARECER AQUI"
-        # O código online é criado pelo botão abaixo para evitar criar salas sem escolha.
+        _create_online_room()
     )
     modes_page.add_child(create_room)
     var join_room := Button.new()
