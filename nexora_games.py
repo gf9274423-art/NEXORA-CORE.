@@ -4434,12 +4434,36 @@ func _update_footstep_dust(delta: float) -> void:
     var particle_mesh := SphereMesh.new()
     particle_mesh.radius = 0.035 if footstep_surface == "areia" else 0.026
     particle_mesh.height = particle_mesh.radius * 2.0
-    var particle_material := StandardMaterial3D.new()
-    particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    particle_material.albedo_color = Color(0.70, 0.56, 0.38, 0.34) if footstep_surface == "areia" else Color(0.43, 0.34, 0.23, 0.30)
+    var dust_tint := Color(0.70, 0.56, 0.38, 0.34) if footstep_surface == "areia" else Color(0.43, 0.34, 0.23, 0.30)
     if footstep_surface == "folha_seca":
-        particle_material.albedo_color = Color(0.48, 0.30, 0.12, 0.52)
+        dust_tint = Color(0.48, 0.30, 0.12, 0.52)
+    var particle_shader := Shader.new()
+    particle_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+uniform vec4 dust_color : source_color = vec4(0.43, 0.34, 0.23, 0.30);
+uniform float soft_distance = 0.48;
+uniform float edge_softness = 0.18;
+
+void fragment() {
+    float raw_depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+    vec4 scene_view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_depth, 1.0);
+    scene_view.xyz /= max(scene_view.w, 0.00001);
+    float scene_linear_depth = -scene_view.z;
+    float particle_linear_depth = -VERTEX.z;
+    float depth_gap = max(scene_linear_depth - particle_linear_depth, 0.0);
+    float depth_fade = smoothstep(0.0, soft_distance, depth_gap);
+    float soft_edge = smoothstep(0.0, edge_softness, depth_gap);
+    ALBEDO = dust_color.rgb;
+    ALPHA = dust_color.a * depth_fade * soft_edge;
+}
+"""
+    var particle_material := ShaderMaterial.new()
+    particle_material.shader = particle_shader
+    particle_material.set_shader_parameter("dust_color", dust_tint)
+    particle_material.set_shader_parameter("soft_distance", 0.48)
+    particle_material.set_shader_parameter("edge_softness", 0.18)
     particle_mesh.material = particle_material
     puff.draw_pass_1 = particle_mesh
     get_tree().current_scene.add_child(puff)
@@ -4840,12 +4864,36 @@ func _update_footstep_dust(delta: float) -> void:
     var particle_mesh := SphereMesh.new()
     particle_mesh.radius = 0.035 if footstep_surface == "areia" else 0.026
     particle_mesh.height = particle_mesh.radius * 2.0
-    var particle_material := StandardMaterial3D.new()
-    particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    particle_material.albedo_color = Color(0.70, 0.56, 0.38, 0.34) if footstep_surface == "areia" else Color(0.43, 0.34, 0.23, 0.30)
+    var dust_tint := Color(0.70, 0.56, 0.38, 0.34) if footstep_surface == "areia" else Color(0.43, 0.34, 0.23, 0.30)
     if footstep_surface == "folha_seca":
-        particle_material.albedo_color = Color(0.48, 0.30, 0.12, 0.52)
+        dust_tint = Color(0.48, 0.30, 0.12, 0.52)
+    var particle_shader := Shader.new()
+    particle_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
+uniform vec4 dust_color : source_color = vec4(0.43, 0.34, 0.23, 0.30);
+uniform float soft_distance = 0.48;
+uniform float edge_softness = 0.18;
+
+void fragment() {
+    float raw_depth = textureLod(depth_texture, SCREEN_UV, 0.0).r;
+    vec4 scene_view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw_depth, 1.0);
+    scene_view.xyz /= max(scene_view.w, 0.00001);
+    float scene_linear_depth = -scene_view.z;
+    float particle_linear_depth = -VERTEX.z;
+    float depth_gap = max(scene_linear_depth - particle_linear_depth, 0.0);
+    float depth_fade = smoothstep(0.0, soft_distance, depth_gap);
+    float soft_edge = smoothstep(0.0, edge_softness, depth_gap);
+    ALBEDO = dust_color.rgb;
+    ALPHA = dust_color.a * depth_fade * soft_edge;
+}
+"""
+    var particle_material := ShaderMaterial.new()
+    particle_material.shader = particle_shader
+    particle_material.set_shader_parameter("dust_color", dust_tint)
+    particle_material.set_shader_parameter("soft_distance", 0.48)
+    particle_material.set_shader_parameter("edge_softness", 0.18)
     particle_mesh.material = particle_material
     puff.draw_pass_1 = particle_mesh
     get_tree().current_scene.add_child(puff)
