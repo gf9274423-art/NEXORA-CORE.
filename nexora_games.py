@@ -1735,6 +1735,46 @@ void fragment() {
         material.set_shader_parameter("albedo_texture", texture)
     return material
 
+func _fur_shell_material(noise_texture: Texture2D, base_color: Color, tip_color: Color, shell_layer: float, fur_length: float) -> ShaderMaterial:
+    # Shell texturing: cada cópia do corpo expande um pouco a superfície;
+    # o ruído recorta os fios e a cor clareia progressivamente nas pontas.
+    var shader := Shader.new()
+    shader.code = """
+shader_type spatial;
+render_mode cull_disabled, depth_draw_alpha_prepass;
+uniform sampler2D fur_noise : source_color;
+uniform vec4 base_tint : source_color = vec4(1.0);
+uniform vec4 tip_tint : source_color = vec4(1.0);
+uniform float shell_layer : hint_range(0.0, 1.0) = 0.2;
+uniform float shell_length = 0.09;
+uniform float wind_strength = 0.012;
+void vertex() {
+    float height_mask = clamp((VERTEX.y + 0.5) / 1.0, 0.0, 1.0);
+    float wind_phase = TIME * 1.35 + VERTEX.x * 3.1 + VERTEX.z * 2.4;
+    float wind = sin(wind_phase) * wind_strength * shell_layer * height_mask;
+    VERTEX += NORMAL * shell_length * shell_layer;
+    VERTEX.x += wind;
+    VERT.z += cos(wind_phase * 0.83) * wind_strength * 0.45 * shell_layer * height_mask;
+}
+void fragment() {
+    float noise_value = texture(fur_noise, UV * 18.0).r;
+    float strand_mask = smoothstep(shell_layer * 0.72, shell_layer * 0.72 + 0.22, noise_value);
+    ALBEDO = mix(base_tint.rgb, tip_tint.rgb, smoothstep(0.25, 1.0, shell_layer));
+    ALPHA = strand_mask * (0.72 + noise_value * 0.28);
+    ALPHA_SCISSOR_THRESHOLD = 0.34;
+    ROUGHNESS = 0.88;
+    SPECULAR = 0.28;
+}
+"""
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    material.set_shader_parameter("fur_noise", noise_texture)
+    material.set_shader_parameter("base_tint", base_color)
+    material.set_shader_parameter("tip_tint", tip_color)
+    material.set_shader_parameter("shell_layer", shell_layer)
+    material.set_shader_parameter("shell_length", fur_length)
+    return material
+
 func _wet_surface_material(base_texture: Texture2D, tint: Color, dry_roughness: float = 0.96) -> ShaderMaterial:
     # A chuva reduz a aspereza e aumenta o brilho especular de forma contínua.
     var shader := Shader.new()
@@ -2490,6 +2530,25 @@ func _build_survival_environment() -> void:
         torso.position.y = 0.78 * animal_size
         torso.material_override = coat
         animal.add_child(torso)
+
+        # Cinco cascas sobrepostas criam volume de pelagem; cada camada
+        # revela fios progressivamente mais longos, claros nas pontas e ao vento.
+        if has_fur:
+            var fur_tip_color: Color = info["color"].lightened(0.24)
+            for shell_i in range(5):
+                var shell_mesh := MeshInstance3D.new()
+                shell_mesh.name = "FurShell_%d" % shell_i
+                shell_mesh.mesh = torso_mesh
+                shell_mesh.rotation = torso.rotation
+                shell_mesh.position = torso.position
+                shell_mesh.material_override = _fur_shell_material(
+                    fur_texture,
+                    info["color"],
+                    fur_tip_color,
+                    float(shell_i + 1) / 5.0,
+                    0.095 * animal_size
+                )
+                animal.add_child(shell_mesh)
 
         # Camada de pelos curtos em instancing: milhares de fios estilizados
         # são desenhados em poucos lotes, acompanhando o volume do corpo.
