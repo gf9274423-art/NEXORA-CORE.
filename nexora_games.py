@@ -2189,8 +2189,26 @@ func _place_building_piece(piece_name: String, size: Vector3, color: Color, cost
     collision.shape = shape
     piece.add_child(collision)
     var forward := -player.global_transform.basis.z
-    piece.global_position = player.global_position + forward * 3.0 + Vector3(0, size.y * 0.5, 0)
-    piece.rotation.y = player.rotation.y
+    var right := player.global_transform.basis.x
+    var base := player.global_position + forward * 4.0
+    if piece_name == "Piso":
+        piece.global_position = base + Vector3(0, size.y * 0.5, 0)
+    elif piece_name == "Telhado":
+        piece.global_position = base + Vector3(0, 2.65, 0)
+    elif piece_name == "Porta":
+        piece.global_position = base + forward * 1.62 + Vector3(0, size.y * 0.5, 0)
+    else:
+        var wall_count := get_tree().get_nodes_in_group("survival_walls").size()
+        if wall_count % 3 == 0:
+            piece.global_position = base + right * 1.62 + Vector3(0, size.y * 0.5, 0)
+        elif wall_count % 3 == 1:
+            piece.global_position = base - right * 1.62 + Vector3(0, size.y * 0.5, 0)
+        else:
+            piece.global_position = base - forward * 1.62 + Vector3(0, size.y * 0.5, 0)
+            piece.rotation.y += PI * 0.5
+        piece.add_to_group("survival_walls")
+    piece.rotation.y += player.rotation.y
+    piece.add_to_group("survival_buildings")
     add_child(piece)
     win_label.text = "%s construída." % piece_name
     _refresh_inventory_ui()
