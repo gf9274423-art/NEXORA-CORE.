@@ -342,14 +342,8 @@ var dust_particles: GPUParticles3D
 var weather_names := ["CÉU LIMPO", "NUBLADO", "CHUVA", "TEMPESTADE"]
 
 func _ready() -> void:
-    var enter_game_on_start := false
-    if FileAccess.file_exists("user://nexora_enter_game.json"):
-        var enter_file := FileAccess.open("user://nexora_enter_game.json", FileAccess.READ)
-        if enter_file:
-            enter_game_on_start = enter_file.get_as_text() == "1"
-        var reset_enter_file := FileAccess.open("user://nexora_enter_game.json", FileAccess.WRITE)
-        if reset_enter_file:
-            reset_enter_file.store_string("0")
+    # O lobby sempre aparece ao abrir o aplicativo. O mundo é preparado
+    # em segundo plano e fica pronto antes de o jogador escolher "JOGAR".
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
     if file:
         design = JSON.parse_string(file.get_as_text()) as Dictionary
@@ -365,8 +359,6 @@ func _ready() -> void:
     # Mostra o lobby no início; após escolher um mundo, entra direto no jogo.
     _build_network_panel()
     _build_lobby()
-    if enter_game_on_start:
-        lobby_layer.hide()
     call_deferred("_initialize_game_world")
 
 func _initialize_game_world() -> void:
@@ -1147,10 +1139,11 @@ func _select_survival_world(world_id: String, seed_value: int) -> void:
     var file := FileAccess.open("user://nexora_selected_world.json", FileAccess.WRITE)
     if file:
         file.store_string(JSON.stringify({"world_id": world_id, "world_seed": seed_value}))
-    var enter_file := FileAccess.open("user://nexora_enter_game.json", FileAccess.WRITE)
-    if enter_file:
-        enter_file.store_string("1")
-    get_tree().reload_current_scene()
+    # Não recarrega a cena: o mundo 3D já foi preparado atrás do lobby.
+    # Esconder o lobby revela imediatamente a partida, sem depender de
+    # arquivos de sinalização ou de um segundo carregamento da cena.
+    if is_instance_valid(lobby_layer):
+        lobby_layer.hide()
 
 
 func _style_lobby_button(button: Button, primary: bool) -> void:
