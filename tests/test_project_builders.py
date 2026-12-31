@@ -618,3 +618,22 @@ def test_multiplayer_automatically_pauses_and_preserves_world_when_host_disconne
     with pytest.raises(main.HTTPException) as removed_guest:
         main.multiplayer_load_world(host["room_code"], guest["player_id"])
     assert removed_guest.value.status_code == 403
+
+
+def test_survival_has_mobile_graphics_presets_animated_water_and_smooth_lighting(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="NEXORA Survival Visual",
+        description="Mundo aberto de sobrevivência com rios, oceano e clima realista",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "func _water_material(base_color: Color" in script
+    assert "shader_type spatial;" in script
+    assert "float fresnel" in script
+    assert "func _cycle_graphics_quality()" in script
+    assert "ECONÔMICO" in script and "ULTRA" in script
+    assert "env.glow_enabled = graphics_quality >= 2" in script
+    assert "world_sun.rotation_degrees.x = sun_angle" in script
+    assert "smoothstep(0.0, 1.0, absf(day_clock - 600.0) / 600.0)" in script
