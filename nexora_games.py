@@ -787,12 +787,14 @@ func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool 
     if apply_player_position and is_instance_valid(player) and position_data.size() >= 3:
         player.global_position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
         player.rotation.y = float(snapshot.get("player_yaw", 0.0))
-    if is_instance_valid(inventory):
-        inventory.call("load_items", snapshot.get("inventory", {}))
-        _refresh_inventory_ui()
-    hunger = float(snapshot.get("hunger", hunger))
-    thirst = float(snapshot.get("thirst", thirst))
-    body_temperature = float(snapshot.get("body_temperature", body_temperature))
+    var apply_owner_state := network_is_host or (multiplayer.multiplayer_peer != null and multiplayer.is_server())
+    if apply_owner_state:
+        if is_instance_valid(inventory):
+            inventory.call("load_items", snapshot.get("inventory", {}))
+            _refresh_inventory_ui()
+        hunger = float(snapshot.get("hunger", hunger))
+        thirst = float(snapshot.get("thirst", thirst))
+        body_temperature = float(snapshot.get("body_temperature", body_temperature))
     day_clock = float(snapshot.get("day_clock", day_clock))
     weather_index = int(snapshot.get("weather_index", weather_index))
     for old_piece in get_tree().get_nodes_in_group("survival_buildings"):
