@@ -2510,7 +2510,7 @@ func _fish() -> void:
     else:
         win_label.text = "Os peixes não morderam. Tente novamente."
     _refresh_inventory_ui()
-    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
+    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected, str(design.get("world_id", "main")))
 
 func _cook_fish() -> void:
     if not is_instance_valid(player) or player.global_position.distance_to(Vector3(5.0, 0.0, 10.0)) > 6.0:
@@ -2537,7 +2537,7 @@ func _cook_fish() -> void:
     _refresh_inventory_ui()
     _refresh_survival_hud()
     win_label.text = "Peixe %s assado! Sua fome foi recuperada." % species
-    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
+    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected, str(design.get("world_id", "main")))
 
 func _build_settlement() -> void:
     var village := Node3D.new()
@@ -3147,7 +3147,7 @@ func _collect_goal(pickup: Area3D) -> void:
     quest_manager.call("advance")
     var total := int(design.get("goal_count", 5))
     score_label.text = goal_label + ": %d/%d" % [collected, total]
-    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
+    SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected, str(design.get("world_id", "main")))
 '''
 
 PLAYER_SCRIPT = r'''extends CharacterBody3D
