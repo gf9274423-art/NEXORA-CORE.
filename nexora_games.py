@@ -231,6 +231,18 @@ const INVENTORY_SCRIPT = preload("res://scripts/inventory.gd")
 const QUEST_SCRIPT = preload("res://scripts/quest_manager.gd")
 const SAVE_SCRIPT = preload("res://scripts/save_manager.gd")
 const ANIMAL_SCRIPT = preload("res://scripts/animal.gd")
+const FISH_SPECIES := [
+    "Tilápia", "Tucunaré", "Pacu", "Piranha", "Tambaqui",
+    "Pirarucu", "Matrinxã", "Jaraqui", "Curimatã", "Surubim",
+    "Dourado", "Pintado", "Cachara", "Jaú", "Traíra",
+    "Lambari", "Piau", "Piapara", "Barbado", "Cascudo",
+    "Acará", "Apaiari", "Aracu", "Bicuda", "Branquinha",
+    "Jatuarana", "Mandi", " mapará", "Pescada", "Robalo",
+    "Tainha", "Sardinha", "Anchova", "Corvina", "Garoupa",
+    "Badejo", "Cioba", "Carapau", "Agulhinha", "Peixe-galo",
+    "Linguado", "Pargo", "Cavala", "Bonito", "Atum",
+    "Peixe-espada", "Pampo", "Sargo", "Bagre", "Aruanã"
+]
 var design: Dictionary = {}
 var inventory: Node
 var quest_manager: Node
@@ -2008,8 +2020,9 @@ func _fish() -> void:
     var rng := RandomNumberGenerator.new()
     rng.randomize()
     if rng.randf() > 0.18:
-        inventory.call("add_item", "Peixe cru", 1)
-        win_label.text = "Você pescou um peixe! Leve-o à fogueira."
+        var species: String = FISH_SPECIES[rng.randi_range(0, FISH_SPECIES.size() - 1)]
+        inventory.call("add_item", "Peixe cru: " + species, 1)
+        win_label.text = "Você pescou: %s! Leve-o à fogueira." % species
     else:
         win_label.text = "Os peixes não morderam. Tente novamente."
     _refresh_inventory_ui()
@@ -2019,19 +2032,27 @@ func _cook_fish() -> void:
     if not is_instance_valid(player) or player.global_position.distance_to(Vector3(5.0, 0.0, 10.0)) > 6.0:
         win_label.text = "Chegue perto da fogueira para cozinhar."
         return
-    if inventory.call("get_count", "Peixe cru") <= 0:
+    var inventory_data: Dictionary = inventory.call("to_dict")
+    var items: Dictionary = inventory_data.get("items", {})
+    var raw_fish_name := ""
+    for item_name in items.keys():
+        if str(item_name).begins_with("Peixe cru: ") and int(items[item_name]) > 0:
+            raw_fish_name = str(item_name)
+            break
+    if raw_fish_name.is_empty():
         win_label.text = "Você precisa pescar primeiro."
         return
     if inventory.call("get_count", "Madeira") <= 0:
         win_label.text = "Colete madeira para alimentar a fogueira."
         return
-    inventory.call("add_item", "Peixe cru", -1)
+    var species := raw_fish_name.trim_prefix("Peixe cru: ")
+    inventory.call("add_item", raw_fish_name, -1)
     inventory.call("add_item", "Madeira", -1)
-    inventory.call("add_item", "Peixe assado", 1)
+    inventory.call("add_item", "Peixe assado: " + species, 1)
     hunger = min(100.0, hunger + 42.0)
     _refresh_inventory_ui()
     _refresh_survival_hud()
-    win_label.text = "Peixe assado! Sua fome foi recuperada."
+    win_label.text = "Peixe %s assado! Sua fome foi recuperada." % species
     SAVE_SCRIPT.save_session(str(design.get("title", "NEXORA")), inventory.call("to_dict"), collected)
 
 func _build_settlement() -> void:
