@@ -766,3 +766,23 @@ def test_survival_realism_upgrade_adds_dense_detailed_environment_and_animal_ana
     assert "var fur_texture := NoiseTexture2D.new()" in script
     assert "fur_multi.instance_count = 144" in script
     assert "fur_multi.set_instance_color" in script
+
+
+
+def test_survival_dust_only_appears_in_direct_light_with_soft_depth_fade_and_turbulence(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="NEXORA Dust Light",
+        description="Sobrevivência com poeira suspensa visível em feixes de luz",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert 'dust_particles.name = "Poeira_em_Feixes_de_Luz"' in script
+    assert "dust_process.turbulence_enabled = true" in script
+    assert "dust_process.turbulence_noise_strength = 0.42" in script
+    assert "hint_depth_texture" in script
+    assert "float soft_fade = clamp" in script
+    assert "if (LIGHT_IS_DIRECTIONAL)" in script
+    assert "DIFFUSE_LIGHT += LIGHT_COLOR * direct_light * ATTENUATION" in script
+    assert "BaseMaterial3D.SHADING_MODE_UNSHADED" not in script[script.index('dust_particles = GPUParticles3D.new()'):script.index("weather_timer = 0.0")]
