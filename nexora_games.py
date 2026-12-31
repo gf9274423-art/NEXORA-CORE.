@@ -2145,6 +2145,44 @@ func _build_survival_environment() -> void:
                 leg.material_override = coat
                 leg.add_to_group("animal_leg")
                 animal.add_child(leg)
+                var hoof := MeshInstance3D.new()
+                var hoof_mesh := SphereMesh.new()
+                hoof_mesh.radius = 0.105 * animal_size
+                hoof_mesh.height = 0.16 * animal_size
+                hoof.mesh = hoof_mesh
+                hoof.position = Vector3(leg_x * animal_size, 0.055 * animal_size, leg_z * animal_size)
+                hoof.scale = Vector3(1.0, 0.72, 0.9)
+                hoof.material_override = _material(Color(0.16, 0.13, 0.10), 0.98)
+                animal.add_child(hoof)
+
+        # Focinho, olhos e cauda dão leitura anatômica melhor às espécies.
+        var muzzle := MeshInstance3D.new()
+        var muzzle_mesh := SphereMesh.new()
+        muzzle_mesh.radius = 0.16 * animal_size
+        muzzle_mesh.height = 0.20 * animal_size
+        muzzle.mesh = muzzle_mesh
+        muzzle.position = Vector3(0.88 * animal_size, 1.08 * animal_size, 0.0)
+        muzzle.scale = Vector3(1.25, 0.82, 0.9)
+        muzzle.material_override = _material(info["color"].darkened(0.12), 0.94)
+        animal.add_child(muzzle)
+        for eye_side in [-1.0, 1.0]:
+            var eye := MeshInstance3D.new()
+            var eye_mesh := SphereMesh.new()
+            eye_mesh.radius = 0.045 * animal_size
+            eye_mesh.height = 0.07 * animal_size
+            eye.mesh = eye_mesh
+            eye.position = Vector3(0.79 * animal_size, 1.27 * animal_size, eye_side * 0.245 * animal_size)
+            eye.material_override = _material(Color(0.025, 0.022, 0.018), 0.32)
+            animal.add_child(eye)
+        var tail := MeshInstance3D.new()
+        var tail_mesh := CapsuleMesh.new()
+        tail_mesh.radius = 0.075 * animal_size
+        tail_mesh.height = 0.42 * animal_size
+        tail.mesh = tail_mesh
+        tail.position = Vector3(-0.70 * animal_size, 0.94 * animal_size, 0.0)
+        tail.rotation.z = -0.82
+        tail.material_override = coat
+        animal.add_child(tail)
 
         if bool(info["ears"]):
             for ear_side in [-1.0, 1.0]:
