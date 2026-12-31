@@ -272,6 +272,9 @@ def test_survival_game_generates_ocean_beaches_lake_and_islands(tmp_path, monkey
     assert 'island.name = "Ilha_do_Lago"' in script
     assert 'rock_island.name = "Ilhota_%02d" % i' in script
     assert "var edge_blend: float" in script
+    assert "rpc_unreliable(" not in script
+    assert 'rpc("_receive_lan_state"' in script
+    assert "var pz: float = -22.0 + float(side)" in script
     assert "north_south.position" in script
 
 
