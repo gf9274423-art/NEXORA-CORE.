@@ -291,6 +291,23 @@ def test_survival_rain_gradually_wets_terrain_and_rocks(tmp_path, monkeypatch):
     assert 'stone.material_override = _wet_surface_material(load("res://assets/rock.svg")' in script
 
 
+def test_survival_animals_use_layered_shell_fur_shader(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Pelagem em Camadas",
+        description="Animais com pelagem volumétrica",
+        genre="sobrevivência",
+    ))
+    script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
+    assert "func _fur_shell_material(" in script
+    assert "VERTEX += NORMAL * shell_length * shell_layer" in script
+    assert "mix(base_tint.rgb, tip_tint.rgb" in script
+    assert "TIME * 1.35" in script
+    assert "for shell_i in range(5)" in script
+    assert '"FurShell_%d" % shell_i' in script
+
+
 def test_survival_game_generates_ocean_beaches_lake_and_islands(tmp_path, monkeypatch):
     monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
     monkeypatch.setenv("GEMINI_API_KEY", "")
