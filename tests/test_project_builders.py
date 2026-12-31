@@ -27,14 +27,14 @@ def test_upgrade_assessment_reports_survival_progress_and_gaps():
     result = assess_upgrade("Quero pesca, caça, agricultura e criação de animais no survival")
     assert "Coleta de frutas, madeira e pedra" in result["supported_now"]
     assert "Fome e sede com consumo ao longo do tempo" in result["supported_now"]
-    assert "Pesca com vara, isca e cozimento" in result["missing_capabilities"]
+    assert "Pesca avançada com varas, iscas e espécies diferentes" in result["missing_capabilities"]
     assert "Plantio, colheita e crescimento de culturas" in result["missing_capabilities"]
 
 
 def test_upgrade_assessment_reports_missing_realism_features():
     result = assess_upgrade("Quero gráficos ultra realistas e multiplayer")
     assert "Biblioteca de modelos 3D profissionais e licenciados" in result["missing_capabilities"]
-    assert "Servidor público ou relay para jogar pela internet" in result["missing_capabilities"]
+    assert "Servidor autoritativo para validar movimentos e ações" in result["missing_capabilities"]
     assert result["automatic_code_changes"] is False
 
 
