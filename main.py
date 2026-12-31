@@ -185,7 +185,7 @@ def multiplayer_create_room():
             _clean_multiplayer_rooms(db, now)
             code = secrets.token_hex(5).upper()
             while db.execute("SELECT 1 FROM multiplayer_rooms WHERE code = ?", (code,)).fetchone():
-                code = secrets.token_hex(3).upper()
+                code = secrets.token_hex(5).upper()
             player_id = secrets.token_urlsafe(18)
             db.execute("INSERT INTO multiplayer_rooms(code, created_at, updated_at, host_player_id) VALUES (?, ?, ?, ?)", (code, now, now, player_id))
             db.execute("INSERT INTO multiplayer_players(player_id, room_code, updated_at) VALUES (?, ?, ?)", (player_id, code, now))
@@ -259,8 +259,8 @@ def multiplayer_get_state(code: str, player_id: str):
             )
             db.execute("UPDATE multiplayer_rooms SET updated_at=? WHERE code=?", (now, code))
             players = db.execute(
-                """SELECT x, y, z, yaw FROM multiplayer_players
-                   WHERE room_code=? AND player_id != ? AND updated_at >= ?""",
+                """SELECT player_id, x, y, z, yaw FROM multiplayer_players
+                   WHERE room_code=? AND player_id != ? AND updated_at >= ? ORDER BY updated_at DESC""",
                 (code, player_id, now - 15)
             ).fetchall()
     return {"success": True, "players": [dict(row) for row in players]}
