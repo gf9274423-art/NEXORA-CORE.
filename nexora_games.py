@@ -1523,13 +1523,21 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
 uniform vec4 water_color : source_color = vec4(0.08, 0.34, 0.48, 0.88);
 uniform float opacity : hint_range(0.1, 1.0) = 0.88;
 uniform float wave_scale = 24.0;
+uniform float wave_height = 0.12;
+void vertex() {
+    float wave_a = sin(UV.x * 34.0 + TIME * 1.25) * 0.55;
+    float wave_b = sin(UV.y * 27.0 - TIME * 0.92) * 0.45;
+    float long_wave = sin((UV.x + UV.y) * 13.0 + TIME * 0.48) * 0.35;
+    VERTEX.y += (wave_a + wave_b + long_wave) * wave_height;
+}
 void fragment() {
     vec2 uv_a = UV * vec2(wave_scale, wave_scale * 0.72) + vec2(TIME * 0.018, TIME * 0.011);
     vec2 uv_b = UV * vec2(wave_scale * 0.63, wave_scale * 1.2) - vec2(TIME * 0.012, TIME * 0.02);
     float ripple = sin(uv_a.x + sin(uv_a.y)) * 0.5 + sin(uv_b.y + cos(uv_b.x)) * 0.5;
-    float highlight = smoothstep(0.52, 0.92, ripple);
+    float highlight = smoothstep(0.28, 0.88, ripple);
+    float moving_glint = pow(max(0.0, sin(uv_a.x * 1.7 + uv_b.y * 1.3)), 18.0);
     float fresnel = pow(1.0 - max(dot(normalize(NORMAL), normalize(VIEW)), 0.0), 3.0);
-    ALBEDO = water_color.rgb * (0.88 + ripple * 0.055) + vec3(0.16, 0.22, 0.24) * highlight * 0.22 + vec3(0.10, 0.15, 0.18) * fresnel;
+    ALBEDO = water_color.rgb * (0.86 + ripple * 0.075) + vec3(0.16, 0.22, 0.24) * highlight * 0.24 + vec3(0.42, 0.52, 0.56) * moving_glint * 0.12 + vec3(0.10, 0.15, 0.18) * fresnel;
     ROUGHNESS = 0.16 + (1.0 - highlight) * 0.12;
     METALLIC = 0.08;
     SPECULAR = 0.72;
@@ -2059,6 +2067,8 @@ func _build_survival_landmarks(size: float, rng: RandomNumberGenerator) -> void:
     ocean.name = "Oceano_Exterior"
     var ocean_mesh := PlaneMesh.new()
     ocean_mesh.size = Vector2(size + 520.0, size + 520.0)
+    ocean_mesh.subdivide_width = 96
+    ocean_mesh.subdivide_depth = 96
     ocean.mesh = ocean_mesh
     ocean.position.y = -0.28
     var ocean_material := _water_material(Color(0.035, 0.22, 0.34), 0.96)
@@ -2101,6 +2111,8 @@ func _build_survival_landmarks(size: float, rng: RandomNumberGenerator) -> void:
     lake.name = "Lago_Principal"
     var lake_mesh := PlaneMesh.new()
     lake_mesh.size = Vector2(23.0, 18.0)
+    lake_mesh.subdivide_width = 28
+    lake_mesh.subdivide_depth = 24
     lake.mesh = lake_mesh
     lake.position = lake_center + Vector3(0.0, 0.13, 0.0)
     var lake_material := _water_material(Color(0.08, 0.34, 0.48), 0.84)
@@ -2139,6 +2151,8 @@ func _build_survival_environment() -> void:
     water.name = "Rio"
     var water_mesh := PlaneMesh.new()
     water_mesh.size = Vector2(176.0, 12.0)
+    water_mesh.subdivide_width = 112
+    water_mesh.subdivide_depth = 12
     water.mesh = water_mesh
     var water_material := _water_material(Color(0.10, 0.39, 0.55), 0.86)
     water.material_override = water_material
