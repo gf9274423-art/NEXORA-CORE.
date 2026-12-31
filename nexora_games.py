@@ -1298,13 +1298,30 @@ func _build_survival_environment() -> void:
 
     # Fauna por bioma: espécies reais, com tamanhos e pelagens diferentes.
     var wildlife := [
-        {"name": "Raposa-do-ártico", "biome": "tundra", "color": Color(0.86, 0.88, 0.90), "size": 0.78, "ears": true, "antlers": false},
-        {"name": "Rena", "biome": "tundra", "color": Color(0.48, 0.34, 0.23), "size": 1.18, "ears": false, "antlers": true},
-        {"name": "Raposa-do-deserto", "biome": "deserto", "color": Color(0.82, 0.61, 0.34), "size": 0.68, "ears": true, "antlers": false},
-        {"name": "Camelo", "biome": "deserto", "color": Color(0.66, 0.48, 0.29), "size": 1.30, "ears": false, "antlers": false},
+        # Tundra e regiões geladas
+        {"name": "Raposa-do-ártico", "biome": "tundra", "color": Color(0.88, 0.90, 0.92), "size": 0.72, "ears": true, "antlers": false},
+        {"name": "Rena", "biome": "tundra", "color": Color(0.48, 0.34, 0.23), "size": 1.18, "ears": true, "antlers": true},
+        {"name": "Lobo-do-ártico", "biome": "tundra", "color": Color(0.70, 0.73, 0.76), "size": 1.02, "ears": true, "antlers": false},
+        {"name": "Urso-polar", "biome": "tundra", "color": Color(0.91, 0.90, 0.82), "size": 1.48, "ears": true, "antlers": false},
+        {"name": "Lebre-do-ártico", "biome": "tundra", "color": Color(0.82, 0.84, 0.86), "size": 0.52, "ears": true, "antlers": false},
+        {"name": "Boi-almiscarado", "biome": "tundra", "color": Color(0.30, 0.25, 0.20), "size": 1.38, "ears": false, "antlers": true},
+        # Deserto
+        {"name": "Feneco", "biome": "deserto", "color": Color(0.84, 0.65, 0.39), "size": 0.62, "ears": true, "antlers": false},
+        {"name": "Dromedário", "biome": "deserto", "color": Color(0.66, 0.48, 0.29), "size": 1.42, "ears": true, "antlers": false},
+        {"name": "Gazela", "biome": "deserto", "color": Color(0.72, 0.58, 0.38), "size": 0.98, "ears": true, "antlers": true},
+        {"name": "Tartaruga-do-deserto", "biome": "deserto", "color": Color(0.43, 0.38, 0.22), "size": 0.58, "ears": false, "antlers": false},
+        {"name": "Lagarto-do-deserto", "biome": "deserto", "color": Color(0.52, 0.43, 0.27), "size": 0.48, "ears": false, "antlers": false},
+        {"name": "Órix", "biome": "deserto", "color": Color(0.78, 0.72, 0.58), "size": 1.12, "ears": true, "antlers": true},
+        # Floresta
         {"name": "Veado", "biome": "floresta", "color": Color(0.48, 0.30, 0.17), "size": 1.10, "ears": true, "antlers": true},
         {"name": "Javali", "biome": "floresta", "color": Color(0.28, 0.19, 0.13), "size": 0.96, "ears": true, "antlers": false},
-        {"name": "Coelho", "biome": "floresta", "color": Color(0.58, 0.48, 0.38), "size": 0.55, "ears": true, "antlers": false}
+        {"name": "Coelho", "biome": "floresta", "color": Color(0.58, 0.48, 0.38), "size": 0.52, "ears": true, "antlers": false},
+        {"name": "Raposa-vermelha", "biome": "floresta", "color": Color(0.72, 0.29, 0.10), "size": 0.72, "ears": true, "antlers": false},
+        {"name": "Lobo-cinzento", "biome": "floresta", "color": Color(0.40, 0.42, 0.43), "size": 1.02, "ears": true, "antlers": false},
+        {"name": "Urso-pardo", "biome": "floresta", "color": Color(0.34, 0.22, 0.13), "size": 1.52, "ears": true, "antlers": false},
+        {"name": "Alce", "biome": "floresta", "color": Color(0.38, 0.27, 0.18), "size": 1.48, "ears": true, "antlers": true},
+        {"name": "Guaxinim", "biome": "floresta", "color": Color(0.36, 0.37, 0.38), "size": 0.66, "ears": true, "antlers": false},
+        {"name": "Esquilo", "biome": "floresta", "color": Color(0.55, 0.30, 0.12), "size": 0.40, "ears": true, "antlers": false}
     ]
     for i in range(wildlife.size()):
         var info: Dictionary = wildlife[i]
