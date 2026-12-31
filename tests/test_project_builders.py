@@ -582,3 +582,9 @@ def test_survival_multiplayer_saves_shared_world_and_restores_buildings(tmp_path
     assert '"buildings": []' in script
     assert "RETOMAR MEU MUNDO SALVO" in script
     assert "world_save_timer >= 5.0" in script
+    assert "func _save_lan_world" in script
+    assert "func _load_lan_world" in script
+    assert 'user://nexora_lan_world.json' in script
+    assert 'func _receive_lan_world(snapshot: Dictionary)' in script
+    assert "if multiplayer.is_server():" in script
+    assert "Somente o anfitrião pode construir neste mundo." in script
