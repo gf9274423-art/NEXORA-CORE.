@@ -856,6 +856,11 @@ def test_survival_world_builds_deep_visible_soil_and_rock_strata():
     assert "Tunnel_Floor_%d" in source and "Cave_Floor_%d" in source
     assert "Underground_Lake_%d" in source
     assert "ore_area.body_entered.connect" in source
+    assert 'var mined: Array = site.get("mined_ores", [])' in source
+    assert 'excavation_sites[site_index]["mined_ores"] = updated_mined' in source
+    assert "if depth < 4.5:" in source
+    assert "underground_root: Node3D" in source
+    assert "CSGCombiner3D" not in source
     assert "world_terrain_mesh.mesh.create_trimesh_shape()" in source
     assert "excavation_sites" in source
     assert "safety_collision.disabled = str(design.get(\"genre\", \"\")) == \"sobrevivência\"" in source
