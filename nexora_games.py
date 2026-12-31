@@ -2272,6 +2272,18 @@ func _build_survival_environment() -> void:
         {"name": "Marmota", "biome": "montanha", "color": Color(0.55, 0.43, 0.31), "size": 0.58, "ears": true, "antlers": false},
         {"name": "Leopardo-das-neves", "biome": "montanha", "color": Color(0.72, 0.70, 0.66), "size": 1.02, "ears": true, "antlers": false}
     ]
+    # Textura compartilhada de pelagem: ruído fino em alta resolução sem criar
+    # uma textura independente para cada animal.
+    var fur_noise := FastNoiseLite.new()
+    fur_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    fur_noise.frequency = 0.075
+    fur_noise.fractal_octaves = 4
+    fur_noise.fractal_gain = 0.58
+    var fur_texture := NoiseTexture2D.new()
+    fur_texture.width = 512
+    fur_texture.height = 512
+    fur_texture.seamless = true
+    fur_texture.noise = fur_noise
     for i in range(wildlife.size()):
         var info: Dictionary = wildlife[i]
         var animal := Node3D.new()
@@ -2289,7 +2301,14 @@ func _build_survival_environment() -> void:
             spawn_z = rng.randf_range(12.0, 28.0)
         animal.position = Vector3(spawn_x, 0.0, spawn_z)
         var animal_size: float = float(info["size"])
-        var coat := _material(info["color"])
+        var animal_name := str(info["name"])
+        var has_fur := not (animal_name.contains("Tartaruga") or animal_name.contains("Lagarto") or animal_name.contains("Galinha") or animal_name.contains("Pato"))
+        var coat := _material(info["color"], 0.96)
+        if has_fur:
+            coat.albedo_texture = fur_texture
+            coat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+            coat.uv1_triplanar = true
+            coat.uv1_scale = Vector3(2.8, 2.8, 2.8)
         var torso := MeshInstance3D.new()
         var torso_mesh := CapsuleMesh.new()
         torso_mesh.radius = 0.42 * animal_size
@@ -2299,6 +2318,33 @@ func _build_survival_environment() -> void:
         torso.position.y = 0.78 * animal_size
         torso.material_override = coat
         animal.add_child(torso)
+
+        # Camada de pelos curtos em instancing: milhares de fios estilizados
+        # são desenhados em poucos lotes, acompanhando o volume do corpo.
+        if has_fur:
+            var fur_mesh := SphereMesh.new()
+            fur_mesh.radius = 0.035
+            fur_mesh.height = 0.14
+            var fur_multi := MultiMesh.new()
+            fur_multi.transform_format = MultiMesh.TRANSFORM_3D
+            fur_multi.use_colors = true
+            fur_multi.mesh = fur_mesh
+            fur_multi.instance_count = 72
+            for fur_i in range(fur_multi.instance_count):
+                var fur_x := rng.randf_range(-0.57, 0.57) * animal_size
+                var fur_angle := rng.randf_range(0.0, TAU)
+                var fur_radius := rng.randf_range(0.34, 0.405) * animal_size
+                var fur_y := 0.78 * animal_size + sin(fur_angle) * fur_radius
+                var fur_z := cos(fur_angle) * fur_radius
+                var fur_scale := Vector3(rng.randf_range(0.72, 1.18), rng.randf_range(0.72, 1.35), rng.randf_range(0.72, 1.18)) * animal_size
+                var fur_basis := Basis().scaled(fur_scale)
+                fur_multi.set_instance_transform(fur_i, Transform3D(fur_basis, Vector3(fur_x, fur_y, fur_z)))
+                var fur_shade := rng.randf_range(0.78, 1.16)
+                fur_multi.set_instance_color(fur_i, Color(fur_shade, fur_shade, fur_shade, 1.0))
+            var fur_layer := MultiMeshInstance3D.new()
+            fur_layer.multimesh = fur_multi
+            fur_layer.material_override = coat
+            animal.add_child(fur_layer)
 
         var head := MeshInstance3D.new()
         var head_mesh := SphereMesh.new()
