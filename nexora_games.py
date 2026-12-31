@@ -154,7 +154,7 @@ def make_design(data):
             "No gênero sobrevivência: coleta funcional de frutas, madeira e pedra; fome e sede diminuem com o tempo; comer frutas recupera fome e beber perto do rio recupera sede",
             "No gênero sobrevivência: temperatura corporal dinâmica afetada por bioma, noite, chuva, fogueira e proximidade da aldeia; frio e calor extremos causam dano",
             "Ciclo de tempo realista: 20 minutos de dia e 10 minutos de noite",
-            "Pesca funcional perto do rio: captura peixe cru e adiciona ao inventário",
+            "Pesca funcional no rio com 50 espécies identificáveis no inventário e preparo individual de cada espécie na fogueira",
             "Fogueira visual com ponto de preparo: consome madeira e transforma peixe cru em peixe assado",
             "Aldeia inicial com casas simples e moradores decorativos",
             "Sistema de construção: mesa de trabalho, paredes e telhados colocáveis",
@@ -3143,7 +3143,7 @@ Projeto 3D criado pela NEXORA CORE com Godot 4.
 - Multiplayer online experimental para até 2 jogadores, com lobby inicial, sala privada por código e sincronização de posição pelo servidor NEXORA.
 - Nos jogos de corrida, veículo dirigível com aceleração, marcha à ré, direção, colisão e controles touch.
 - Objetivos distribuídos pelo mapa para incentivar exploração.
-- No gênero sobrevivência: rio, lago e caverna rochosa explorável; animais selvagens caminham pelo mapa e fogem quando o jogador se aproxima; coleta de recursos, inventário visual, fome, sede, alimentação e água.
+- No gênero sobrevivência: rio, lago e caverna rochosa explorável; animais selvagens caminham pelo mapa e fogem quando o jogador se aproxima; coleta de recursos, inventário visual, fome, sede, alimentação, água e pesca com 50 espécies de peixes que podem ser preparadas na fogueira.
 - Cenário procedural com vegetação, construções ou formações rochosas conforme o bioma.
 - Cenário baseado no pedido: {data.description}
 
