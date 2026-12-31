@@ -352,7 +352,7 @@ var world_terrain_mesh: MeshInstance3D
 var world_terrain_material: Material
 var world_terrain_size := 90.0
 var world_terrain_segments := 320
-var underground_csg: Node3D
+var underground_root: Node3D
 
 func _ready() -> void:
     # O lobby sempre aparece ao abrir o aplicativo. O mundo é preparado
@@ -844,9 +844,8 @@ func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool 
     for excavation_data in snapshot.get("excavation_sites", []):
         if excavation_data is Dictionary:
             excavation_sites.append(excavation_data.duplicate(true))
-    if not excavation_sites.is_empty():
-        _rebuild_terrain_surface()
-        _rebuild_underground_system()
+    _rebuild_terrain_surface()
+    _rebuild_underground_system()
     day_clock = float(snapshot.get("day_clock", day_clock))
     weather_index = int(snapshot.get("weather_index", weather_index))
     for old_piece in get_tree().get_nodes_in_group("survival_buildings"):
@@ -1964,11 +1963,11 @@ func _add_underground_box(parent: Node3D, node_name: String, box_size: Vector3, 
     return body
 
 func _rebuild_underground_system() -> void:
-    if is_instance_valid(underground_csg):
-        underground_csg.queue_free()
-    underground_csg = Node3D.new()
-    underground_csg.name = "Underground_Caves"
-    add_child(underground_csg)
+    if is_instance_valid(underground_root):
+        underground_root.queue_free()
+    underground_root = Node3D.new()
+    underground_root.name = "Underground_Caves"
+    add_child(underground_root)
     var layer_depths := [0.0, 0.18, 0.55, 1.4, 4.0, 8.0, 13.0, 22.0, 34.0, 52.0, 72.0, 96.0, 125.0]
     var layer_colors := [
         Color(0.20, 0.30, 0.12), Color(0.16, 0.105, 0.055),
@@ -1997,14 +1996,14 @@ func _rebuild_underground_system() -> void:
             var segment_height := segment_bottom - segment_top
             var segment_y := surface_y - (segment_top + segment_bottom) * 0.5
             var layer_tint: Color = layer_colors[layer_index]
-            _add_underground_box(underground_csg, "Shaft_Wall_L_%d_%d" % [site_index, layer_index], Vector3(0.24, segment_height, shaft_width + 0.24), Vector3(center_x - half_shaft - 0.12, segment_y, center_z), layer_tint)
-            _add_underground_box(underground_csg, "Shaft_Wall_R_%d_%d" % [site_index, layer_index], Vector3(0.24, segment_height, shaft_width + 0.24), Vector3(center_x + half_shaft + 0.12, segment_y, center_z), layer_tint)
-            _add_underground_box(underground_csg, "Shaft_Wall_F_%d_%d" % [site_index, layer_index], Vector3(shaft_width, segment_height, 0.24), Vector3(center_x, segment_y, center_z - half_shaft - 0.12), layer_tint)
-            _add_underground_box(underground_csg, "Shaft_Wall_B_%d_%d" % [site_index, layer_index], Vector3(shaft_width, segment_height, 0.24), Vector3(center_x, segment_y, center_z + half_shaft + 0.12), layer_tint)
+            _add_underground_box(underground_root, "Shaft_Wall_L_%d_%d" % [site_index, layer_index], Vector3(0.24, segment_height, shaft_width + 0.24), Vector3(center_x - half_shaft - 0.12, segment_y, center_z), layer_tint)
+            _add_underground_box(underground_root, "Shaft_Wall_R_%d_%d" % [site_index, layer_index], Vector3(0.24, segment_height, shaft_width + 0.24), Vector3(center_x + half_shaft + 0.12, segment_y, center_z), layer_tint)
+            _add_underground_box(underground_root, "Shaft_Wall_F_%d_%d" % [site_index, layer_index], Vector3(shaft_width, segment_height, 0.24), Vector3(center_x, segment_y, center_z - half_shaft - 0.12), layer_tint)
+            _add_underground_box(underground_root, "Shaft_Wall_B_%d_%d" % [site_index, layer_index], Vector3(shaft_width, segment_height, 0.24), Vector3(center_x, segment_y, center_z + half_shaft + 0.12), layer_tint)
             segment_top = segment_bottom
 
         if depth < 4.5:
-            _add_underground_box(underground_csg, "Shaft_Bottom_%d" % site_index, Vector3(shaft_width, 0.24, shaft_width), Vector3(center_x, floor_y - 0.12, center_z), Color(0.34, 0.29, 0.23))
+            _add_underground_box(underground_root, "Shaft_Bottom_%d" % site_index, Vector3(shaft_width, 0.24, shaft_width), Vector3(center_x, floor_y - 0.12, center_z), Color(0.34, 0.29, 0.23))
             continue
 
         # Túnel de ligação entre o poço e a câmara subterrânea.
@@ -2016,21 +2015,21 @@ func _rebuild_underground_system() -> void:
         var tunnel_center_x := center_x + half_shaft + tunnel_length * 0.5
         var tunnel_y := floor_y + 1.35
         var rock_tint := Color(0.31, 0.29, 0.26)
-        _add_underground_box(underground_csg, "Tunnel_Floor_%d" % site_index, Vector3(tunnel_length + 0.4, 0.24, shaft_width), Vector3(tunnel_center_x, floor_y - 0.12, center_z), rock_tint)
-        _add_underground_box(underground_csg, "Tunnel_Roof_%d" % site_index, Vector3(tunnel_length + 0.4, 0.24, shaft_width), Vector3(tunnel_center_x, floor_y + 2.7, center_z), rock_tint)
-        _add_underground_box(underground_csg, "Tunnel_Wall_A_%d" % site_index, Vector3(tunnel_length, 2.7, 0.22), Vector3(tunnel_center_x, tunnel_y, center_z - half_shaft - 0.11), rock_tint)
-        _add_underground_box(underground_csg, "Tunnel_Wall_B_%d" % site_index, Vector3(tunnel_length, 2.7, 0.22), Vector3(tunnel_center_x, tunnel_y, center_z + half_shaft + 0.11), rock_tint)
+        _add_underground_box(underground_root, "Tunnel_Floor_%d" % site_index, Vector3(tunnel_length + 0.4, 0.24, shaft_width), Vector3(tunnel_center_x, floor_y - 0.12, center_z), rock_tint)
+        _add_underground_box(underground_root, "Tunnel_Roof_%d" % site_index, Vector3(tunnel_length + 0.4, 0.24, shaft_width), Vector3(tunnel_center_x, floor_y + 2.7, center_z), rock_tint)
+        _add_underground_box(underground_root, "Tunnel_Wall_A_%d" % site_index, Vector3(tunnel_length, 2.7, 0.22), Vector3(tunnel_center_x, tunnel_y, center_z - half_shaft - 0.11), rock_tint)
+        _add_underground_box(underground_root, "Tunnel_Wall_B_%d" % site_index, Vector3(tunnel_length, 2.7, 0.22), Vector3(tunnel_center_x, tunnel_y, center_z + half_shaft + 0.11), rock_tint)
 
         # Câmara de caverna com entrada aberta para o túnel.
         var chamber_center := Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z)
         var chamber_tint := Color(0.27, 0.26, 0.24)
-        _add_underground_box(underground_csg, "Cave_Floor_%d" % site_index, Vector3(chamber_width, 0.30, chamber_depth), Vector3(chamber_x, floor_y - 0.15, center_z), Color(0.25, 0.22, 0.18))
-        _add_underground_box(underground_csg, "Cave_Ceiling_%d" % site_index, Vector3(chamber_width, 0.30, chamber_depth), Vector3(chamber_x, floor_y + chamber_height, center_z), chamber_tint)
-        _add_underground_box(underground_csg, "Cave_Wall_Right_%d" % site_index, Vector3(0.28, chamber_height, chamber_depth), Vector3(chamber_x + chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z), chamber_tint)
-        _add_underground_box(underground_csg, "Cave_Wall_Front_%d" % site_index, Vector3(chamber_width, chamber_height, 0.28), Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z - chamber_depth * 0.5), chamber_tint)
-        _add_underground_box(underground_csg, "Cave_Wall_Back_%d" % site_index, Vector3(chamber_width, chamber_height, 0.28), Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z + chamber_depth * 0.5), chamber_tint)
-        _add_underground_box(underground_csg, "Cave_Entry_Left_A_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x - chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z - 2.8), chamber_tint)
-        _add_underground_box(underground_csg, "Cave_Entry_Left_B_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x - chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z + 2.8), chamber_tint)
+        _add_underground_box(underground_root, "Cave_Floor_%d" % site_index, Vector3(chamber_width, 0.30, chamber_depth), Vector3(chamber_x, floor_y - 0.15, center_z), Color(0.25, 0.22, 0.18))
+        _add_underground_box(underground_root, "Cave_Ceiling_%d" % site_index, Vector3(chamber_width, 0.30, chamber_depth), Vector3(chamber_x, floor_y + chamber_height, center_z), chamber_tint)
+        _add_underground_box(underground_root, "Cave_Wall_Right_%d" % site_index, Vector3(0.28, chamber_height, chamber_depth), Vector3(chamber_x + chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z), chamber_tint)
+        _add_underground_box(underground_root, "Cave_Wall_Front_%d" % site_index, Vector3(chamber_width, chamber_height, 0.28), Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z - chamber_depth * 0.5), chamber_tint)
+        _add_underground_box(underground_root, "Cave_Wall_Back_%d" % site_index, Vector3(chamber_width, chamber_height, 0.28), Vector3(chamber_x, floor_y + chamber_height * 0.5, center_z + chamber_depth * 0.5), chamber_tint)
+        _add_underground_box(underground_root, "Cave_Entry_Left_A_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x - chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z - 2.8), chamber_tint)
+        _add_underground_box(underground_root, "Cave_Entry_Left_B_%d" % site_index, Vector3(0.28, chamber_height, 2.4), Vector3(chamber_x - chamber_width * 0.5, floor_y + chamber_height * 0.5, center_z + 2.8), chamber_tint)
 
         # Lago subterrâneo raso, apenas visual, no canto da câmara.
         var lake := MeshInstance3D.new()
@@ -2047,7 +2046,7 @@ func _rebuild_underground_system() -> void:
         lake_material.metallic = 0.18
         lake_material.roughness = 0.12
         lake.material_override = lake_material
-        underground_csg.add_child(lake)
+        underground_root.add_child(lake)
 
         # Veios de minério coletáveis; o estado coletado acompanha o mundo salvo.
         var mined: Array = site.get("mined_ores", [])
@@ -2086,7 +2085,7 @@ func _rebuild_underground_system() -> void:
                 _refresh_inventory_ui()
                 _save_multiplayer_world()
             )
-            underground_csg.add_child(ore_area)
+            underground_root.add_child(ore_area)
 
         # Formações rochosas irregulares para quebrar a geometria retangular da câmara.
         var cave_rng := RandomNumberGenerator.new()
@@ -2100,7 +2099,7 @@ func _rebuild_underground_system() -> void:
             rock.mesh = rock_mesh
             rock.position = Vector3(chamber_x + cave_rng.randf_range(-3.5, 3.5), floor_y + cave_rng.randf_range(0.3, 3.7), center_z + cave_rng.randf_range(-3.5, 3.5))
             rock.material_override = _material(Color(0.30, 0.29, 0.27))
-            underground_csg.add_child(rock)
+            underground_root.add_child(rock)
 
 func _dig_ground() -> void:
     if not survival_enabled:
