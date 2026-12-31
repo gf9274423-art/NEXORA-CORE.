@@ -1240,6 +1240,7 @@ func _update_day_night(delta: float) -> void:
             if is_instance_valid(zombie) and zombie.has_method("set_night_active"):
                 zombie.call("set_night_active", night_state)
     var night_progress := clampf((day_clock - 1200.0) / 600.0, 0.0, 1.0) if night_state else 0.0
+    var daylight := 1.0 - smoothstep(0.0, 1.0, absf(day_clock - 600.0) / 600.0)
     if is_instance_valid(world_sun):
         world_sun.light_energy = 1.05 if not night_state else 0.10
         world_sun.light_color = Color(1.0, 0.91, 0.76) if not night_state else Color(0.30, 0.38, 0.58)
@@ -1249,7 +1250,6 @@ func _update_day_night(delta: float) -> void:
     if is_instance_valid(day_night_label):
         day_night_label.text = "NOITE" if night_state else "DIA"
     if is_instance_valid(world_sun):
-        var daylight := 1.0 - smoothstep(0.0, 1.0, absf(day_clock - 600.0) / 600.0)
         var sun_angle := lerpf(-8.0, -172.0, day_clock / 1800.0)
         world_sun.rotation_degrees.x = sun_angle
         if night_state:
