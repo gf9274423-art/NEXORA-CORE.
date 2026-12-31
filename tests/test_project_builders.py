@@ -318,29 +318,44 @@ def test_multiplayer_close_requires_host_capability(tmp_path, monkeypatch):
     assert closed.status_code == 200
     assert closed.json()["closed"] is True
 
-def test_multiplayer_room_supports_two_players_and_syncs_positions(tmp_path, monkeypatch):
+def test_multiplayer_room_supports_eight_players_and_syncs_positions(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "DB_PATH", tmp_path / "multiplayer-test.db")
     main.init_multiplayer_db()
 
     host = main.multiplayer_create_room()
-    guest = main.multiplayer_join_room(host["room_code"])
-    assert host["room_code"] == guest["room_code"]
+    guests = [main.multiplayer_join_room(host["room_code"]) for _ in range(7)]
+    guest = guests[0]
+    assert len(guests) == 7
+    assert len(host["room_code"]) == 10
 
     with pytest.raises(main.HTTPException) as full:
         main.multiplayer_join_room(host["room_code"])
     assert full.value.status_code == 409
     assert "8 jogadores" in full.value.detail
 
-    host_state = main.MultiplayerPlayerState(
-        player_id=host["player_id"], x=4, y=0, z=8, yaw=1.2
-    )
-    guest_state = main.MultiplayerPlayerState(
-        player_id=guest["player_id"], x=-3, y=0, z=6, yaw=0.4
-    )
-    # The host publishes first; the guest then sees the host's position.
+    host_state = main.MultiplayerPlayerState(player_id=host["player_id"], x=4, y=0, z=8, yaw=1.2)
+    guest_state = main.MultiplayerPlayerState(player_id=guest["player_id"], x=-3, y=0, z=6, yaw=0.4)
     main.multiplayer_update_state(host["room_code"], host_state)
     guest_view = main.multiplayer_update_state(host["room_code"], guest_state)
-    # On the next host update, it receives the guest's latest position.
     host_view = main.multiplayer_update_state(host["room_code"], host_state)
-    assert host_view["players"] == [{"x": -3.0, "y": 0.0, "z": 6.0, "yaw": 0.4}]
-    assert guest_view["players"] == [{"x": 4.0, "y": 0.0, "z": 8.0, "yaw": 1.2}]
+    assert host_view["players"][0] == {"player_id": guest["player_id"], "x": -3.0, "y": 0.0, "z": 6.0, "yaw": 0.4}
+    assert guest_view["players"][0] == {"player_id": host["player_id"], "x": 4.0, "y": 0.0, "z": 8.0, "yaw": 1.2}
+
+
+def test_multiplayer_close_requires_host_capability(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "multiplayer-close-test.db")
+    main.init_multiplayer_db()
+    host = main.multiplayer_create_room()
+    guest = main.multiplayer_join_room(host["room_code"])
+    client = TestClient(main.app)
+    denied = client.post(
+        f'/multiplayer/rooms/{host["room_code"]}/close',
+        json={"host_player_id": guest["player_id"]},
+    )
+    assert denied.status_code == 403
+    closed = client.post(
+        f'/multiplayer/rooms/{host["room_code"]}/close',
+        json={"host_player_id": host["player_id"]},
+    )
+    assert closed.status_code == 200
+    assert closed.json()["closed"] is True
