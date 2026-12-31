@@ -283,6 +283,16 @@ var axe_button: Button
 var pickaxe_button: Button
 var wall_button: Button
 var roof_button: Button
+var floor_button: Button
+var door_button: Button
+var car_button: Button
+var boat_button: Button
+var plane_button: Button
+var vehicle_button: Button
+var active_vehicle: Node3D
+var active_vehicle_type := ""
+var original_player_speed := 7.0
+var vehicle_durability := 100.0
 var civilization_button: Button
 var civilization_label: Label
 var civilization_level := 0
@@ -2187,6 +2197,138 @@ func _build_wall() -> void:
 func _build_roof() -> void:
     _place_building_piece("Telhado", Vector3(3.5, 0.22, 3.2), Color(0.22, 0.16, 0.12), 3)
 
+func _build_floor() -> void:
+    _place_building_piece("Piso", Vector3(3.5, 0.22, 3.5), Color(0.48, 0.32, 0.18), 5)
+
+func _build_door() -> void:
+    _place_building_piece("Porta", Vector3(1.1, 2.2, 0.16), Color(0.28, 0.16, 0.08), 3)
+
+func _craft_car() -> void:
+    _craft_vehicle("Carro", 14, 8)
+
+func _craft_boat() -> void:
+    _craft_vehicle("Barco", 10, 2)
+
+func _craft_plane() -> void:
+    _craft_vehicle("Avião de madeira", 20, 12)
+
+func _craft_vehicle(vehicle_type: String, wood_cost: int, stone_cost: int) -> void:
+    if inventory.call("get_count", "Madeira") < wood_cost or inventory.call("get_count", "Pedra") < stone_cost:
+        win_label.text = "%s exige %d madeiras e %d pedras." % [vehicle_type, wood_cost, stone_cost]
+        return
+    inventory.call("add_item", "Madeira", -wood_cost)
+    inventory.call("add_item", "Pedra", -stone_cost)
+    inventory.call("add_item", vehicle_type, 1)
+    win_label.text = "%s fabricado! Toque em MONTAR para usar." % vehicle_type
+    _refresh_inventory_ui()
+
+func _toggle_vehicle() -> void:
+    if not is_instance_valid(player):
+        return
+    if is_instance_valid(active_vehicle):
+        active_vehicle.queue_free()
+        active_vehicle = null
+        player.set("move_speed", original_player_speed)
+        player.set("jump_velocity", 5.0)
+        active_vehicle_type = ""
+        vehicle_durability = 100.0
+        win_label.text = "Você saiu do veículo."
+        return
+    for vehicle_type in ["Carro", "Barco", "Avião de madeira"]:
+        if inventory.call("get_count", vehicle_type) > 0:
+            active_vehicle_type = vehicle_type
+            inventory.call("add_item", vehicle_type, -1)
+            break
+    if active_vehicle_type.is_empty():
+        win_label.text = "Fabrique um carro, barco ou avião primeiro."
+        return
+    original_player_speed = float(player.get("move_speed"))
+    active_vehicle = _create_vehicle_visual(active_vehicle_type)
+    player.add_child(active_vehicle)
+    if active_vehicle_type == "Carro":
+        player.set("move_speed", 12.0)
+        player.set("jump_velocity", 3.0)
+    elif active_vehicle_type == "Barco":
+        player.set("move_speed", 8.0)
+        player.set("jump_velocity", 1.0)
+        win_label.text = "Barco pronto. Use-o perto da água."
+    else:
+        player.set("move_speed", 14.0)
+        player.set("jump_velocity", 8.0)
+        win_label.text = "Avião de madeira: lento, frágil e com voo limitado pelo salto."
+    if active_vehicle_type == "Carro":
+        win_label.text = "Carro montado! Controles de movimento agora dirigem o veículo."
+    _refresh_inventory_ui()
+
+func _create_vehicle_visual(vehicle_type: String) -> Node3D:
+    var root := Node3D.new()
+    root.name = "Veiculo_" + vehicle_type.replace(" ", "_")
+    if vehicle_type == "Barco":
+        var hull := MeshInstance3D.new()
+        var hull_mesh := BoxMesh.new()
+        hull_mesh.size = Vector3(1.35, 0.48, 2.8)
+        hull.mesh = hull_mesh
+        hull.material_override = _material(Color(0.36, 0.20, 0.10))
+        hull.position.y = 0.18
+        root.add_child(hull)
+        var bow := MeshInstance3D.new()
+        var bow_mesh := PrismMesh.new()
+        bow_mesh.size = Vector3(1.35, 0.48, 0.9)
+        bow.mesh = bow_mesh
+        bow.position = Vector3(0, 0.18, -1.65)
+        bow.material_override = _material(Color(0.42, 0.25, 0.12))
+        root.add_child(bow)
+    elif vehicle_type == "Avião de madeira":
+        var body := MeshInstance3D.new()
+        var fuselage := BoxMesh.new()
+        fuselage.size = Vector3(0.48, 0.48, 2.8)
+        body.mesh = fuselage
+        body.position.y = 1.0
+        body.material_override = _material(Color(0.48, 0.30, 0.16))
+        root.add_child(body)
+        var wings := MeshInstance3D.new()
+        var wing_mesh := BoxMesh.new()
+        wing_mesh.size = Vector3(4.0, 0.16, 0.85)
+        wings.mesh = wing_mesh
+        wings.position = Vector3(0, 1.05, -0.15)
+        wings.material_override = _material(Color(0.58, 0.42, 0.24))
+        root.add_child(wings)
+        var tail := MeshInstance3D.new()
+        var tail_mesh := BoxMesh.new()
+        tail_mesh.size = Vector3(1.25, 0.12, 0.5)
+        tail.mesh = tail_mesh
+        tail.position = Vector3(0, 1.45, 1.1)
+        tail.material_override = _material(Color(0.58, 0.42, 0.24))
+        root.add_child(tail)
+    else:
+        var body := MeshInstance3D.new()
+        var chassis := BoxMesh.new()
+        chassis.size = Vector3(1.6, 0.55, 2.8)
+        body.mesh = chassis
+        body.position.y = 0.62
+        body.material_override = _material(Color(0.20, 0.22, 0.24))
+        root.add_child(body)
+        var cabin := MeshInstance3D.new()
+        var cabin_mesh := BoxMesh.new()
+        cabin_mesh.size = Vector3(1.25, 0.72, 1.35)
+        cabin.mesh = cabin_mesh
+        cabin.position = Vector3(0, 1.22, 0.15)
+        cabin.material_override = _material(Color(0.28, 0.42, 0.48))
+        root.add_child(cabin)
+        for x in [-0.88, 0.88]:
+            for z in [-0.88, 0.88]:
+                var wheel := MeshInstance3D.new()
+                var wheel_mesh := CylinderMesh.new()
+                wheel_mesh.top_radius = 0.34
+                wheel_mesh.bottom_radius = 0.34
+                wheel_mesh.height = 0.22
+                wheel.mesh = wheel_mesh
+                wheel.rotation.z = PI * 0.5
+                wheel.position = Vector3(x, 0.35, z)
+                wheel.material_override = _material(Color(0.06, 0.06, 0.06))
+                root.add_child(wheel)
+    return root
+
 func _advance_civilization() -> void:
     var costs := [{"wood": 8, "stone": 5, "fruit": 3}, {"wood": 14, "stone": 10, "fruit": 6}, {"wood": 22, "stone": 18, "fruit": 10}]
     var names := ["Aldeia", "Povoado", "Vila fortificada", "Cidade inicial"]
@@ -2352,6 +2494,30 @@ func _build_hud() -> void:
         roof_button.text = "CONSTRUIR TELHADO"
         roof_button.pressed.connect(_build_roof)
         column.add_child(roof_button)
+        floor_button = Button.new()
+        floor_button.text = "CONSTRUIR PISO"
+        floor_button.pressed.connect(_build_floor)
+        column.add_child(floor_button)
+        door_button = Button.new()
+        door_button.text = "CONSTRUIR PORTA"
+        door_button.pressed.connect(_build_door)
+        column.add_child(door_button)
+        car_button = Button.new()
+        car_button.text = "FABRICAR CARRO"
+        car_button.pressed.connect(_craft_car)
+        column.add_child(car_button)
+        boat_button = Button.new()
+        boat_button.text = "FABRICAR BARCO"
+        boat_button.pressed.connect(_craft_boat)
+        column.add_child(boat_button)
+        plane_button = Button.new()
+        plane_button.text = "FABRICAR AVIÃO DE MADEIRA"
+        plane_button.pressed.connect(_craft_plane)
+        column.add_child(plane_button)
+        vehicle_button = Button.new()
+        vehicle_button.text = "MONTAR / SAIR DO VEÍCULO"
+        vehicle_button.pressed.connect(_toggle_vehicle)
+        column.add_child(vehicle_button)
         civilization_label = Label.new()
         civilization_label.text = "Civilização: Acampamento"
         column.add_child(civilization_label)
