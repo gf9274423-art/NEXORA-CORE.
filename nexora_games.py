@@ -2091,11 +2091,23 @@ func _rebuild_underground_system() -> void:
         lake_mesh.height = 0.06
         lake.mesh = lake_mesh
         lake.position = Vector3(chamber_x + 1.2, floor_y + 0.035, center_z + 2.0)
-        var lake_material := StandardMaterial3D.new()
-        lake_material.albedo_color = Color(0.035, 0.22, 0.30, 0.82)
-        lake_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-        lake_material.metallic = 0.18
-        lake_material.roughness = 0.12
+        var lake_shader := Shader.new()
+        lake_shader.code = """
+shader_type spatial;
+render_mode blend_mix, cull_disabled;
+uniform vec4 deep_water : source_color = vec4(0.025, 0.16, 0.22, 0.82);
+void fragment() {
+    float wave_a = sin(UV.x * 34.0 + TIME * 1.15 + UV.y * 8.0);
+    float wave_b = cos(UV.y * 29.0 - TIME * 0.82 + UV.x * 6.0);
+    float ripples = (wave_a + wave_b) * 0.035;
+    ALBEDO = deep_water.rgb + vec3(ripples * 0.35, ripples, ripples * 1.2);
+    METALLIC = 0.12;
+    ROUGHNESS = 0.16;
+    ALPHA = deep_water.a;
+}
+"""
+        var lake_material := ShaderMaterial.new()
+        lake_material.shader = lake_shader
         lake.material_override = lake_material
         underground_root.add_child(lake)
 
@@ -2103,8 +2115,11 @@ func _rebuild_underground_system() -> void:
         var mined: Array = site.get("mined_ores", [])
         var ore_names := ["Carvão", "Ferro", "Cobre", "Ouro", "Cristal"]
         var ore_colors := [Color(0.12, 0.12, 0.13), Color(0.62, 0.58, 0.52), Color(0.72, 0.34, 0.16), Color(0.92, 0.70, 0.18), Color(0.24, 0.72, 0.88)]
+        var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5]
         var ore_count := 5
         for ore_index in range(ore_count):
+            if depth < ore_depths[ore_index]:
+                continue
             var ore_id := "%d:%d" % [site_index, ore_index]
             if mined.has(ore_id):
                 continue
@@ -2142,8 +2157,9 @@ func _rebuild_underground_system() -> void:
         var cave_rng := RandomNumberGenerator.new()
         cave_rng.seed = int(design.get("world_seed", 731)) + site_index * 7919
         for rock_index in range(28):
+            var rock_body := StaticBody3D.new()
+            rock_body.name = "Cave_Rock_%d_%d" % [site_index, rock_index]
             var rock := MeshInstance3D.new()
-            rock.name = "Cave_Rock_%d_%d" % [site_index, rock_index]
             var rock_mesh := SphereMesh.new()
             rock_mesh.radius = cave_rng.randf_range(0.22, 0.78)
             rock_mesh.height = rock_mesh.radius * cave_rng.randf_range(1.2, 2.2)
@@ -2154,10 +2170,17 @@ func _rebuild_underground_system() -> void:
             var rock_center_x := chamber_x if not in_side_room else side_x
             var rock_span_x := 3.5 if not in_side_room else side_width * 0.42
             var rock_span_z := 3.5 if not in_side_room else side_depth * 0.42
-            rock.position = Vector3(rock_center_x + cave_rng.randf_range(-rock_span_x, rock_span_x), floor_y + cave_rng.randf_range(0.28, minf(3.6, side_height - 0.2)), center_z + cave_rng.randf_range(-rock_span_z, rock_span_z))
+            rock_body.position = Vector3(rock_center_x + cave_rng.randf_range(-rock_span_x, rock_span_x), floor_y + cave_rng.randf_range(0.28, minf(3.6, side_height - 0.2)), center_z + cave_rng.randf_range(-rock_span_z, rock_span_z))
             rock.scale = Vector3(cave_rng.randf_range(0.7, 1.6), cave_rng.randf_range(0.65, 1.35), cave_rng.randf_range(0.7, 1.5))
+            rock.rotation = Vector3(cave_rng.randf_range(-0.45, 0.45), cave_rng.randf_range(0.0, TAU), cave_rng.randf_range(-0.45, 0.45))
             rock.material_override = _material(Color(0.30, 0.29, 0.27))
-            underground_root.add_child(rock)
+            rock_body.add_child(rock)
+            var rock_collision := CollisionShape3D.new()
+            var rock_shape := SphereShape3D.new()
+            rock_shape.radius = rock_mesh.radius * 0.72
+            rock_collision.shape = rock_shape
+            rock_body.add_child(rock_collision)
+            underground_root.add_child(rock_body)
 
 func _dig_ground() -> void:
     if not survival_enabled:
