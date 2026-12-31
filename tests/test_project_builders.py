@@ -637,3 +637,6 @@ def test_survival_has_mobile_graphics_presets_animated_water_and_smooth_lighting
     assert "env.glow_enabled = graphics_quality >= 2" in script
     assert "world_sun.rotation_degrees.x = sun_angle" in script
     assert "smoothstep(0.0, 1.0, absf(day_clock - 600.0) / 600.0)" in script
+    assert 'leg.add_to_group("animal_leg")' in script
+    assert "func _animate_body(delta: float, moving: bool)" in script
+    assert "leg.rotation.z = lerpf" in script
