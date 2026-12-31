@@ -3393,72 +3393,201 @@ func _add_capsule(parent: Node3D, radius: float, height: float, color: Color, lo
     return part
 
 func _build_character() -> void:
-    var suit := Color(0.16, 0.22, 0.32)
-    var accent := Color(0.82, 0.86, 0.92)
-    outfit_material = StandardMaterial3D.new()
-    outfit_material.albedo_color = suit
-    outfit_material.roughness = 0.78
-    var torso := _add_capsule(self, 0.37, 0.88, suit, Vector3(0, 1.02, 0))
-    torso.material_override = outfit_material
-    var head := MeshInstance3D.new()
-    var head_mesh := SphereMesh.new()
-    head_mesh.radius = 0.27
-    head_mesh.height = 0.54
-    head.mesh = head_mesh
+    # Corpo humano estilizado com volumes anatômicos, roupa texturizada e detalhes faciais.
     var skin := StandardMaterial3D.new()
-    skin.albedo_color = Color(0.72, 0.58, 0.46)
+    skin.albedo_color = Color(0.72, 0.55, 0.42)
     skin.albedo_texture = load("res://assets/skin.svg")
-    skin.roughness = 0.82
+    skin.roughness = 0.88
     skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-    head.material_override = skin
-    head.position = Vector3(0, 1.72, 0)
-    add_child(head)
+
+    outfit_material = StandardMaterial3D.new()
+    outfit_material.albedo_color = Color(0.18, 0.27, 0.22)
+    outfit_material.albedo_texture = load("res://assets/fabric.svg")
+    outfit_material.roughness = 0.96
+    outfit_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+    pants_material = StandardMaterial3D.new()
+    pants_material.albedo_color = Color(0.13, 0.16, 0.18)
+    pants_material.albedo_texture = load("res://assets/denim.svg")
+    pants_material.roughness = 0.98
+    pants_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
     hair_material = StandardMaterial3D.new()
-    hair_material.albedo_color = Color(0.12, 0.075, 0.045)
-    hair_material.roughness = 0.88
+    hair_material.albedo_color = Color(0.10, 0.065, 0.04)
+    hair_material.roughness = 0.94
     hair_root = Node3D.new()
     hair_root.name = "HairSecondaryMotion"
     hair_root.position = Vector3(0, 1.72, 0)
     add_child(hair_root)
+
+    var torso := _add_capsule(self, 0.36, 0.92, Color.WHITE, Vector3(0, 1.02, 0))
+    torso.material_override = outfit_material
+    torso.scale = Vector3(1.12, 1.0, 0.78)
+
+    # Pescoço e cabeça com queixo, orelhas e traços do rosto.
+    var neck := MeshInstance3D.new()
+    var neck_mesh := CylinderMesh.new()
+    neck_mesh.top_radius = 0.105
+    neck_mesh.bottom_radius = 0.13
+    neck_mesh.height = 0.22
+    neck.mesh = neck_mesh
+    neck.position = Vector3(0, 1.52, 0)
+    neck.material_override = skin
+    add_child(neck)
+
+    var head := MeshInstance3D.new()
+    var head_mesh := SphereMesh.new()
+    head_mesh.radius = 0.255
+    head_mesh.height = 0.57
+    head.mesh = head_mesh
+    head.position = Vector3(0, 1.77, 0)
+    head.material_override = skin
+    head.scale = Vector3(0.92, 1.08, 0.92)
+    add_child(head)
+
+    for side in [-1.0, 1.0]:
+        var ear := MeshInstance3D.new()
+        var ear_mesh := SphereMesh.new()
+        ear_mesh.radius = 0.075
+        ear_mesh.height = 0.13
+        ear.mesh = ear_mesh
+        ear.position = Vector3(side * 0.245, 1.77, -0.005)
+        ear.material_override = skin
+        add_child(ear)
+
+        var eye_white := MeshInstance3D.new()
+        var eye_mesh := SphereMesh.new()
+        eye_mesh.radius = 0.045
+        eye_mesh.height = 0.052
+        eye_white.mesh = eye_mesh
+        eye_white.position = Vector3(side * 0.092, 1.80, -0.222)
+        eye_white.material_override = _face_material(Color(0.93, 0.91, 0.84), 0.42)
+        add_child(eye_white)
+
+        var pupil := MeshInstance3D.new()
+        var pupil_mesh := SphereMesh.new()
+        pupil_mesh.radius = 0.022
+        pupil_mesh.height = 0.028
+        pupil.mesh = pupil_mesh
+        pupil.position = Vector3(side * 0.092, 1.80, -0.261)
+        pupil.material_override = _face_material(Color(0.045, 0.032, 0.022), 0.24)
+        add_child(pupil)
+
+        var brow := MeshInstance3D.new()
+        var brow_mesh := BoxMesh.new()
+        brow_mesh.size = Vector3(0.105, 0.025, 0.035)
+        brow.mesh = brow_mesh
+        brow.position = Vector3(side * 0.092, 1.865, -0.235)
+        brow.rotation.z = -side * 0.08
+        brow.material_override = hair_material
+        add_child(brow)
+
+    var nose := MeshInstance3D.new()
+    var nose_mesh := SphereMesh.new()
+    nose_mesh.radius = 0.052
+    nose_mesh.height = 0.09
+    nose.mesh = nose_mesh
+    nose.position = Vector3(0, 1.745, -0.267)
+    nose.scale = Vector3(0.78, 1.0, 0.82)
+    nose.material_override = skin
+    add_child(nose)
+
+    var mouth := MeshInstance3D.new()
+    var mouth_mesh := BoxMesh.new()
+    mouth_mesh.size = Vector3(0.085, 0.014, 0.018)
+    mouth.mesh = mouth_mesh
+    mouth.position = Vector3(0, 1.675, -0.245)
+    mouth.material_override = _face_material(Color(0.30, 0.12, 0.10), 0.8)
+    add_child(mouth)
+
     var hair := MeshInstance3D.new()
     var hair_mesh := SphereMesh.new()
-    hair_mesh.radius = 0.285
+    hair_mesh.radius = 0.275
     hair_mesh.height = 0.30
     hair.mesh = hair_mesh
     hair.material_override = hair_material
-    hair.position = Vector3(0, 0.22, -0.015)
+    hair.position = Vector3(0, 0.22, -0.005)
     hair.scale = Vector3(1.0, 0.72, 1.0)
     hair_root.add_child(hair)
-    for lock_x in [-0.16, 0.0, 0.16]:
+    for lock_x in [-0.16, -0.08, 0.0, 0.08, 0.16]:
         var lock := MeshInstance3D.new()
         var lock_mesh := CapsuleMesh.new()
-        lock_mesh.radius = 0.075
-        lock_mesh.height = 0.25
+        lock_mesh.radius = 0.055
+        lock_mesh.height = 0.22
         lock.mesh = lock_mesh
         lock.material_override = hair_material
-        lock.position = Vector3(lock_x, 0.10, -0.19)
-        lock.rotation.x = -0.35
+        lock.position = Vector3(lock_x, 0.105, -0.205)
+        lock.rotation.x = -0.38
         hair_root.add_child(lock)
 
+    # Braços articulados, mangas, mãos e dedos simplificados.
     left_arm = Node3D.new()
-    left_arm.position = Vector3(-0.43, 1.38, 0)
+    left_arm.position = Vector3(-0.405, 1.38, 0)
     add_child(left_arm)
-    _add_capsule(left_arm, 0.15, 0.78, accent, Vector3(0, -0.34, 0))
-    right_arm = Node3D.new()
-    right_arm.position = Vector3(0.43, 1.38, 0)
-    add_child(right_arm)
-    _add_capsule(right_arm, 0.15, 0.78, accent, Vector3(0, -0.34, 0))
+    var left_sleeve := _add_capsule(left_arm, 0.145, 0.66, Color.WHITE, Vector3(0, -0.28, 0))
+    left_sleeve.material_override = outfit_material
+    var left_hand := _add_capsule(left_arm, 0.09, 0.22, Color.WHITE, Vector3(0, -0.66, -0.015))
+    left_hand.material_override = skin
 
+    right_arm = Node3D.new()
+    right_arm.position = Vector3(0.405, 1.38, 0)
+    add_child(right_arm)
+    var right_sleeve := _add_capsule(right_arm, 0.145, 0.66, Color.WHITE, Vector3(0, -0.28, 0))
+    right_sleeve.material_override = outfit_material
+    var right_hand := _add_capsule(right_arm, 0.09, 0.22, Color.WHITE, Vector3(0, -0.66, -0.015))
+    right_hand.material_override = skin
+
+    # Pernas com calça, joelhos e botas separadas para melhorar a silhueta ao andar.
     left_leg = Node3D.new()
-    left_leg.position = Vector3(-0.2, 0.68, 0)
+    left_leg.position = Vector3(-0.19, 0.68, 0)
     add_child(left_leg)
-    pants_material = StandardMaterial3D.new()
-    pants_material.albedo_color = Color(0.12, 0.15, 0.21)
-    _add_capsule(left_leg, 0.19, 0.82, Color(0.12, 0.15, 0.21), Vector3(0, -0.34, 0)).material_override = pants_material
+    var left_pant := _add_capsule(left_leg, 0.17, 0.78, Color.WHITE, Vector3(0, -0.31, 0))
+    left_pant.material_override = pants_material
+    var left_boot := _add_capsule(left_leg, 0.145, 0.28, Color.WHITE, Vector3(0, -0.69, -0.075))
+    left_boot.material_override = _face_material(Color(0.12, 0.085, 0.055), 0.9)
+    left_boot.scale = Vector3(1.0, 0.72, 1.45)
+
     right_leg = Node3D.new()
-    right_leg.position = Vector3(0.2, 0.68, 0)
+    right_leg.position = Vector3(0.19, 0.68, 0)
     add_child(right_leg)
-    _add_capsule(right_leg, 0.19, 0.82, Color(0.12, 0.15, 0.21), Vector3(0, -0.34, 0)).material_override = pants_material
+    var right_pant := _add_capsule(right_leg, 0.17, 0.78, Color.WHITE, Vector3(0, -0.31, 0))
+    right_pant.material_override = pants_material
+    var right_boot := _add_capsule(right_leg, 0.145, 0.28, Color.WHITE, Vector3(0, -0.69, -0.075))
+    right_boot.material_override = _face_material(Color(0.12, 0.085, 0.055), 0.9)
+    right_boot.scale = Vector3(1.0, 0.72, 1.45)
+
+    # Cinto, fivela e mochila de exploração.
+    var belt := MeshInstance3D.new()
+    var belt_mesh := CylinderMesh.new()
+    belt_mesh.top_radius = 0.285
+    belt_mesh.bottom_radius = 0.285
+    belt_mesh.height = 0.105
+    belt.mesh = belt_mesh
+    belt.position.y = 0.73
+    belt.material_override = _face_material(Color(0.16, 0.11, 0.07), 0.95)
+    add_child(belt)
+
+    var buckle := MeshInstance3D.new()
+    var buckle_mesh := BoxMesh.new()
+    buckle_mesh.size = Vector3(0.11, 0.075, 0.035)
+    buckle.mesh = buckle_mesh
+    buckle.position = Vector3(0, 0.73, -0.29)
+    buckle.material_override = _face_material(Color(0.62, 0.52, 0.30), 0.55)
+    add_child(buckle)
+
+    var backpack := MeshInstance3D.new()
+    var backpack_mesh := BoxMesh.new()
+    backpack_mesh.size = Vector3(0.46, 0.62, 0.22)
+    backpack.mesh = backpack_mesh
+    backpack.position = Vector3(0, 1.08, 0.31)
+    backpack.material_override = _face_material(Color(0.20, 0.25, 0.16), 0.98)
+    add_child(backpack)
+
+func _face_material(color: Color, roughness: float = 0.85) -> StandardMaterial3D:
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = roughness
+    return material
 
 func set_outfit(top_color: Color, leg_color: Color, hair_color: Color) -> void:
     if is_instance_valid(outfit_material):
@@ -4122,6 +4251,8 @@ TEXTURE_FILES = {
     "assets/leaves.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#29452b"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".11" numOctaves="3" seed="5"/><feColorMatrix values=".3 0 0 0 .1 .4 0 0 0 .18 .25 0 0 0 .08 0 0 0 .6 0"/></filter><rect width="256" height="256" filter="url(#n)"/><g fill="#66834a" opacity=".75"><ellipse cx="35" cy="40" rx="18" ry="8" transform="rotate(-32 35 40)"/><ellipse cx="113" cy="87" rx="22" ry="9" transform="rotate(25 113 87)"/><ellipse cx="208" cy="43" rx="19" ry="8" transform="rotate(-20 208 43)"/><ellipse cx="62" cy="190" rx="22" ry="9" transform="rotate(34 62 190)"/><ellipse cx="185" cy="207" rx="24" ry="9" transform="rotate(-28 185 207)"/></g></svg>""",
     "assets/skin.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#a97858"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".075" numOctaves="3" seed="23"/></filter><rect width="256" height="256" filter="url(#n)" opacity=".30"/></svg>""",
     "assets/zombie_skin.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#526348"/><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="4" seed="31"/></filter><rect width="256" height="256" filter="url(#n)" opacity=".55"/></svg>""",
+    "assets/fabric.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#53624a"/><filter id="f"><feTurbulence type="fractalNoise" baseFrequency=".16 .62" numOctaves="3" seed="42"/><feColorMatrix values=".5 0 0 0 .12 .5 0 0 0 .15 .5 0 0 0 .10 0 0 0 .36 0"/></filter><rect width="256" height="256" filter="url(#f)" opacity=".8"/><path d="M0 32H256M0 96H256M0 160H256M0 224H256" stroke="#d0d0b0" stroke-opacity=".10" stroke-width="2"/></svg>""",
+    "assets/denim.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#293b48"/><filter id="d"><feTurbulence type="fractalNoise" baseFrequency=".22 .8" numOctaves="3" seed="19"/><feColorMatrix values=".42 0 0 0 .08 .42 0 0 0 .12 .42 0 0 0 .16 0 0 0 .42 0"/></filter><rect width="256" height="256" filter="url(#d)" opacity=".75"/><path d="M0 0L256 256M-40 0L216 256M40 0L296 256" stroke="#a6b5bc" stroke-opacity=".12" stroke-width="2"/></svg>""",
     "assets/fish_scales.svg": """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#477d83"/><g fill="none" stroke="#b8d4c8" stroke-width="2" opacity=".7"><path d="M0 30q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0M0 78q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0M0 126q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0M0 174q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0M0 222q16 -16 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0"/></g></svg>"""
 }
 
