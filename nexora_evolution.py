@@ -53,9 +53,9 @@ def assess_upgrade(request: str) -> dict:
         priorities.append({"priority": 1, "task": "Criar pipeline de assets PBR, modelos otimizados e LOD", "status": "not_implemented"})
         priorities.append({"priority": 2, "task": "Adicionar animações avançadas e efeitos climáticos", "status": "not_implemented"})
     if any(term in text for term in ("multiplayer", "online", "multijogador")):
-        supported.append("Protótipo multiplayer ENet para 2 jogadores em rede local")
-        missing.extend(["Servidor público ou relay para jogar pela internet", "Autenticação e salas persistentes", "Sincronização completa de mundo, inventário e estado"])
-        priorities.append({"priority": 3, "task": "Criar servidor autoritativo e salas online", "status": "not_implemented"})
+        supported.append("Salas privadas online e em rede local para até 8 jogadores, com sincronização básica de posição")
+        missing.extend(["Servidor autoritativo para validar movimentos e ações", "Autenticação de jogadores vinculada a contas e aprovação de entrada pelo anfitrião", "Sincronização de construções, inventário, animais e salvamento compartilhado do mundo", "Reconexão e hospedagem persistente do mundo"])
+        priorities.append({"priority": 1, "task": "Criar servidor autoritativo e sincronizar o estado completo do mundo", "status": "not_implemented"})
     if any(term in text for term in ("física", "veículo", "carro", "corrida")):
         missing.extend(["Física veicular avançada", "Suspensão e colisões especializadas"])
         priorities.append({"priority": 2, "task": "Implementar física específica do gênero", "status": "not_implemented"})
@@ -64,10 +64,11 @@ def assess_upgrade(request: str) -> dict:
             "Ambiente 3D com rio, lago e terreno procedural",
             "Coleta de frutas, madeira e pedra",
             "Fome e sede com consumo ao longo do tempo",
-            "Comer frutas e beber perto do rio"
+            "Comer frutas e beber perto do rio",
+            "Pesca simples no rio e preparo de peixe na fogueira"
         ])
         missing.extend([
-            "Pesca com vara, isca e cozimento",
+            "Pesca avançada com varas, iscas e espécies diferentes",
             "Caça interativa e fauna com comportamento",
             "Plantio, colheita e crescimento de culturas",
             "Criação e manejo de animais",
