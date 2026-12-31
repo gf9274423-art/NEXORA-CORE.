@@ -329,6 +329,7 @@ var lan_ip_input: LineEdit
 var lan_status: Label
 var lan_start_button: Button
 var lan_sync_timer := 0.0
+var lan_world_save_timer := 0.0
 var weather_timer := 0.0
 var weather_index := 0
 var weather_label: Label
@@ -379,6 +380,12 @@ func _process(delta: float) -> void:
         if lan_sync_timer >= 0.10:
             lan_sync_timer = 0.0
             rpc("_receive_lan_state", multiplayer.get_unique_id(), player.global_position.x, player.global_position.y, player.global_position.z, player.rotation.y)
+        if multiplayer.is_server():
+            lan_world_save_timer += delta
+            if lan_world_save_timer >= 5.0:
+                lan_world_save_timer = 0.0
+                _save_lan_world()
+                rpc("_receive_lan_world", _capture_multiplayer_world())
     if room_code.is_empty() or network_player_id.is_empty() or not is_instance_valid(player):
         return
     network_sync_timer += delta
@@ -535,6 +542,7 @@ func _start_lan_host() -> void:
         lan_status.text = "Não foi possível abrir a rede local neste celular."
         return
     multiplayer.multiplayer_peer = peer
+    _load_lan_world()
     var addresses := IP.get_local_addresses()
     var local_ip := ""
     for address in addresses:
@@ -571,6 +579,53 @@ func _start_lan_game() -> void:
     multiplayer_panel.hide()
     multiplayer_shade.hide()
     lobby_layer.hide()
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_lan_world(snapshot: Dictionary) -> void:
+    _apply_multiplayer_world(snapshot, false)
+
+func _save_lan_world() -> void:
+    var file := FileAccess.open("user://nexora_lan_world.json", FileAccess.WRITE)
+    if file:
+        file.store_string(JSON.stringify(_capture_multiplayer_world()))
+
+func _load_lan_world() -> void:
+    if not FileAccess.file_exists("user://nexora_lan_world.json"):
+        return
+    var file := FileAccess.open("user://nexora_lan_world.json", FileAccess.READ)
+    if file == null:
+        return
+    var parsed = JSON.parse_string(file.get_as_text())
+    if parsed is Dictionary:
+        _apply_multiplayer_world(parsed)
+
+func _capture_multiplayer_world() -> Dictionary:
+    var snapshot: Dictionary = {
+        "player_position": [player.global_position.x, player.global_position.y, player.global_position.z] if is_instance_valid(player) else [0.0, 0.0, 0.0],
+        "player_yaw": player.rotation.y if is_instance_valid(player) else 0.0,
+        "inventory": inventory.call("to_dict") if is_instance_valid(inventory) else {},
+        "hunger": hunger,
+        "thirst": thirst,
+        "body_temperature": body_temperature,
+        "day_clock": day_clock,
+        "weather_index": weather_index,
+        "buildings": []
+    }
+    for piece in get_tree().get_nodes_in_group("survival_buildings"):
+        if not is_instance_valid(piece):
+            continue
+        var visual := piece.get_node_or_null("MeshInstance3D") as MeshInstance3D
+        var box: BoxMesh = null
+        if is_instance_valid(visual):
+            box = visual.mesh as BoxMesh
+        if box:
+            snapshot["buildings"].append({
+                "name": piece.name,
+                "position": [piece.global_position.x, piece.global_position.y, piece.global_position.z],
+                "rotation": piece.rotation.y,
+                "size": [box.size.x, box.size.y, box.size.z]
+            })
+    return snapshot
 
 @rpc("any_peer", "call_remote", "unreliable")
 func _receive_lan_state(peer_id: int, x: float, y: float, z: float, yaw: float) -> void:
@@ -710,37 +765,15 @@ func _resume_saved_world() -> void:
 func _save_multiplayer_world(next_action: String = "save_world") -> void:
     if not network_is_host or room_code.is_empty() or network_player_id.is_empty():
         return
-    var snapshot: Dictionary = {
-        "player_position": [player.global_position.x, player.global_position.y, player.global_position.z] if is_instance_valid(player) else [0.0, 0.0, 0.0],
-        "player_yaw": player.rotation.y if is_instance_valid(player) else 0.0,
-        "inventory": inventory.call("to_dict") if is_instance_valid(inventory) else {},
-        "hunger": hunger,
-        "thirst": thirst,
-        "body_temperature": body_temperature,
-        "day_clock": day_clock,
-        "weather_index": weather_index,
-        "buildings": []
-    }
-    for piece in get_tree().get_nodes_in_group("survival_buildings"):
-        if not is_instance_valid(piece):
-            continue
-        var visual := piece.get_node_or_null("MeshInstance3D") as MeshInstance3D
-        var box := visual.mesh as BoxMesh if is_instance_valid(visual) else null
-        if box:
-            snapshot["buildings"].append({
-                "name": piece.name,
-                "position": [piece.global_position.x, piece.global_position.y, piece.global_position.z],
-                "rotation": piece.rotation.y,
-                "size": [box.size.x, box.size.y, box.size.z]
-            })
+    var snapshot: Dictionary = _capture_multiplayer_world()
     _network_request("/multiplayer/rooms/%s/world" % room_code, HTTPClient.METHOD_POST,
         {"player_id": network_player_id, "world_data": snapshot}, next_action)
 
-func _apply_multiplayer_world(snapshot: Dictionary) -> void:
+func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool = true) -> void:
     if snapshot.is_empty():
         return
     var position_data: Array = snapshot.get("player_position", [])
-    if is_instance_valid(player) and position_data.size() >= 3:
+    if apply_player_position and is_instance_valid(player) and position_data.size() >= 3:
         player.global_position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
         player.rotation.y = float(snapshot.get("player_yaw", 0.0))
     if is_instance_valid(inventory):
@@ -2289,6 +2322,12 @@ func _craft_pickaxe() -> void:
     _refresh_inventory_ui()
 
 func _place_building_piece(piece_name: String, size: Vector3, color: Color, cost: int) -> void:
+    if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
+        win_label.text = "Somente o anfitrião pode construir neste mundo."
+        return
+    if not room_code.is_empty() and not network_is_host:
+        win_label.text = "Somente o anfitrião pode construir neste mundo."
+        return
     if inventory.call("get_count", "Madeira") < cost:
         win_label.text = "%s exige %d madeiras." % [piece_name, cost]
         return
