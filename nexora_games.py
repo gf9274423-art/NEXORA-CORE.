@@ -138,7 +138,7 @@ def make_design(data):
         "generator_version": "1.5.0",
         "implemented_features": [
             "Cenário 3D procedural", "Personagem com colisão e gravidade",
-            "Câmera em terceira pessoa", "Controles básicos para celular",
+            "Câmera fixa em primeira pessoa", "Controles básicos para celular",
             "Objetivos específicos por gênero com condição de vitória",
             "Personagem articulado com animação procedural de caminhada e inércia amortecida nos braços e pernas",
             "Cabelo procedural no personagem e vestiário no lobby com quatro conjuntos selecionáveis",
@@ -342,6 +342,8 @@ var dust_particles: GPUParticles3D
 var weather_names := ["CÉU LIMPO", "NUBLADO", "CHUVA", "TEMPESTADE"]
 var prepared_ground: Array[Vector2i] = []
 var cleared_vegetation := 0
+var game_world_ready := false
+var pending_world_entry := false
 
 func _ready() -> void:
     # O lobby sempre aparece ao abrir o aplicativo. O mundo é preparado
@@ -378,6 +380,9 @@ func _initialize_game_world() -> void:
     _apply_graphics_quality()
     _build_inventory_ui()
     _spawn_enemies()
+    game_world_ready = true
+    if pending_world_entry and is_instance_valid(lobby_layer):
+        lobby_layer.hide()
 
 func _process(delta: float) -> void:
     if survival_enabled:
@@ -1149,10 +1154,10 @@ func _select_survival_world(world_id: String, seed_value: int) -> void:
     var file := FileAccess.open("user://nexora_selected_world.json", FileAccess.WRITE)
     if file:
         file.store_string(JSON.stringify({"world_id": world_id, "world_seed": seed_value}))
-    # Não recarrega a cena: o mundo 3D já foi preparado atrás do lobby.
-    # Esconder o lobby revela imediatamente a partida, sem depender de
-    # arquivos de sinalização ou de um segundo carregamento da cena.
-    if is_instance_valid(lobby_layer):
+    # A seleção pode acontecer enquanto o mapa ainda está sendo montado.
+    # Nesse caso, aguarda a inicialização terminar antes de revelar a partida.
+    pending_world_entry = true
+    if game_world_ready and is_instance_valid(lobby_layer):
         lobby_layer.hide()
 
 
