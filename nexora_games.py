@@ -335,6 +335,8 @@ var lan_sync_timer := 0.0
 var lan_world_save_timer := 0.0
 var weather_timer := 0.0
 var weather_index := 0
+var wetness_level := 0.0
+var wet_surface_materials: Array[ShaderMaterial] = []
 var weather_label: Label
 var rain_particles: GPUParticles3D
 var leaf_particles: GPUParticles3D
@@ -1526,6 +1528,18 @@ func _setup_weather() -> void:
     weather_index = 0
 
 func _update_weather(delta: float) -> void:
+    # A superfície demora alguns segundos para molhar e seca gradualmente.
+    var target_wetness := 0.0
+    if weather_index == 1:
+        target_wetness = 0.08
+    elif weather_index == 2:
+        target_wetness = 0.72
+    elif weather_index >= 3:
+        target_wetness = 1.0
+    wetness_level = move_toward(wetness_level, target_wetness, delta * 0.12)
+    for wet_material in wet_surface_materials:
+        if is_instance_valid(wet_material):
+            wet_material.set_shader_parameter("wetness", wetness_level)
     weather_timer += delta
     if weather_timer >= 150.0:
         weather_timer = 0.0
@@ -1721,6 +1735,37 @@ void fragment() {
         material.set_shader_parameter("albedo_texture", texture)
     return material
 
+func _wet_surface_material(base_texture: Texture2D, tint: Color, dry_roughness: float = 0.96) -> ShaderMaterial:
+    # A chuva reduz a aspereza e aumenta o brilho especular de forma contínua.
+    var shader := Shader.new()
+    shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform sampler2D albedo_texture : source_color;
+uniform bool has_texture = false;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float dry_roughness : hint_range(0.0, 1.0) = 0.96;
+void fragment() {
+    vec4 texel = has_texture ? texture(albedo_texture, UV) : vec4(1.0);
+    ALBEDO = texel.rgb * tint.rgb;
+    float wet = smoothstep(0.02, 0.95, wetness);
+    ROUGHNESS = mix(dry_roughness, 0.17, wet);
+    SPECULAR = mix(0.24, 0.92, wet);
+    METALLIC = 0.0;
+}
+"""
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    material.set_shader_parameter("tint", tint)
+    material.set_shader_parameter("dry_roughness", dry_roughness)
+    material.set_shader_parameter("has_texture", base_texture != null)
+    if base_texture != null:
+        material.set_shader_parameter("albedo_texture", base_texture)
+    material.set_shader_parameter("wetness", wetness_level)
+    wet_surface_materials.append(material)
+    return material
+
 func _textured_material(color: Color, frequency: float, roughness := 0.92) -> StandardMaterial3D:
     # Reserva o ruído procedural para biomas sem uma textura de arquivo específica.
     var noise := FastNoiseLite.new()
@@ -1832,8 +1877,8 @@ func _build_world() -> void:
         "desert": ground_color = Color(0.65, 0.48, 0.25)
         "sci_fi": ground_color = Color(0.12, 0.16, 0.22)
         "city": ground_color = Color(0.28, 0.30, 0.34)
-    mesh.material_override = _textured_material(ground_color, 0.055, 0.98)
-    mesh.material_override.uv1_triplanar = true
+    var ground_base := _textured_material(ground_color, 0.055, 0.98)
+    mesh.material_override = _wet_surface_material(ground_base.albedo_texture, ground_color, 0.98)
     floor.add_child(mesh)
     var body := CollisionShape3D.new()
     body.shape = mesh.mesh.create_trimesh_shape()
@@ -2080,7 +2125,7 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
             stone.mesh = stone_mesh
             stone.scale = Vector3(rng.randf_range(1.0, 1.8), rng.randf_range(0.55, 0.9), rng.randf_range(0.8, 1.4))
             stone.position.y = stone_mesh.radius * 0.35
-            stone.material_override = _asset_material("res://assets/rock.svg", Color(0.38, 0.40, 0.37), 0.98)
+            stone.material_override = _wet_surface_material(load("res://assets/rock.svg") as Texture2D, Color(0.38, 0.40, 0.37), 0.98)
             detail.add_child(stone)
         add_child(detail)
 
@@ -2295,7 +2340,7 @@ func _build_survival_landmarks(size: float, rng: RandomNumberGenerator) -> void:
         var island_x := rng.randf_range(-half_size + 20.0, half_size - 20.0)
         var island_z := rng.randf_range(-half_size + 20.0, half_size - 20.0)
         rock_island.position = Vector3(island_x, _terrain_height(island_x, island_z) + 0.5, island_z)
-        rock_island.material_override = _asset_material("res://assets/rock.svg", Color(0.34, 0.36, 0.32), 0.98)
+        rock_island.material_override = _wet_surface_material(load("res://assets/rock.svg") as Texture2D, Color(0.34, 0.36, 0.32), 0.98)
         add_child(rock_island)
 
 
