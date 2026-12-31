@@ -1686,6 +1686,41 @@ func _asset_material(texture_path: String, color: Color, roughness := 0.92) -> S
     material.uv1_triplanar = true
     return material
 
+func _wind_material(texture_path: String, tint: Color, amplitude: float, frequency: float) -> ShaderMaterial:
+    # Vento procedural: desloca os vértices no eixo X com uma senoide baseada em TIME.
+    var shader := Shader.new()
+    shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D albedo_texture : source_color;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform bool use_texture = false;
+uniform float wind_amplitude = 0.10;
+uniform float wind_frequency = 1.2;
+void vertex() {
+    float height_weight = clamp((VERTEX.y + 0.24) / 0.48, 0.0, 1.0);
+    float phase = TIME * wind_frequency + float(INSTANCE_ID) * 0.17
+        + (MODEL_MATRIX[3].x + MODEL_MATRIX[3].z) * 0.035;
+    VERTEX.x += sin(phase + VERTEX.y * 2.8) * wind_amplitude * height_weight;
+}
+void fragment() {
+    vec4 texel = use_texture ? texture(albedo_texture, UV) : vec4(1.0);
+    ALBEDO = texel.rgb * tint.rgb;
+    ALPHA = texel.a * tint.a;
+    ROUGHNESS = 0.96;
+}
+"""
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    material.set_shader_parameter("tint", tint)
+    material.set_shader_parameter("wind_amplitude", amplitude)
+    material.set_shader_parameter("wind_frequency", frequency)
+    var texture := load(texture_path) as Texture2D if not texture_path.is_empty() else null
+    material.set_shader_parameter("use_texture", texture != null)
+    if texture != null:
+        material.set_shader_parameter("albedo_texture", texture)
+    return material
+
 func _textured_material(color: Color, frequency: float, roughness := 0.92) -> StandardMaterial3D:
     # Reserva o ruído procedural para biomas sem uma textura de arquivo específica.
     var noise := FastNoiseLite.new()
@@ -1976,10 +2011,7 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
     blade.bottom_radius = 0.035
     blade.height = 0.48
     blade.radial_segments = 4
-    var grass_material := StandardMaterial3D.new()
-    grass_material.albedo_color = Color(0.27, 0.43, 0.16)
-    grass_material.roughness = 1.0
-    grass_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    var grass_material := _wind_material("", Color(0.27, 0.43, 0.16), 0.13, 1.15)
     var grass_batch := MultiMesh.new()
     grass_batch.transform_format = MultiMesh.TRANSFORM_3D
     grass_batch.use_colors = true
@@ -2034,11 +2066,11 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
                 shrub.mesh = shrub_mesh
                 shrub.position = Vector3(rng.randf_range(-0.48, 0.48), shrub_mesh.radius * 0.55 + rng.randf_range(0.0, 0.22), rng.randf_range(-0.48, 0.48))
                 shrub.scale = Vector3(rng.randf_range(0.82, 1.22), rng.randf_range(0.75, 1.18), rng.randf_range(0.82, 1.22))
-                shrub.material_override = _asset_material("res://assets/leaves.svg", Color(
+                shrub.material_override = _wind_material("res://assets/leaves.svg", Color(
                     rng.randf_range(0.055, 0.15),
                     rng.randf_range(0.18, 0.36),
                     rng.randf_range(0.045, 0.12)
-                ), 0.96)
+                ), 0.10, 0.78)
                 detail.add_child(shrub)
         else:
             var stone := MeshInstance3D.new()
@@ -2096,7 +2128,7 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
                     cone.height = 1.35
                     pine.mesh = cone
                     pine.position.y = trunk_mesh.height * 0.55 + float(tier) * 0.72
-                    pine.material_override = _asset_material("res://assets/leaves.svg", Color(0.70, 0.82, 0.88), 0.9)
+                    pine.material_override = _wind_material("res://assets/leaves.svg", Color(0.70, 0.82, 0.88), 0.07, 0.62)
                     prop.add_child(pine)
             else:
                 if i % 3 == 0:
@@ -2164,7 +2196,7 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
                 var crown_angle := TAU * float(crown_index) / 10.0
                 crown.position = Vector3(cos(crown_angle) * rng.randf_range(0.35, 1.0), height * 0.70 + rng.randf_range(-0.15, 1.15), sin(crown_angle) * rng.randf_range(0.35, 1.0))
                 crown.scale = Vector3(rng.randf_range(0.82, 1.22), rng.randf_range(0.78, 1.28), rng.randf_range(0.82, 1.22))
-                crown.material_override = _asset_material("res://assets/leaves.svg", Color(rng.randf_range(0.035, 0.10), rng.randf_range(0.22, 0.39), rng.randf_range(0.055, 0.15)), 0.96)
+                crown.material_override = _wind_material("res://assets/leaves.svg", Color(rng.randf_range(0.035, 0.10), rng.randf_range(0.22, 0.39), rng.randf_range(0.055, 0.15)), 0.12, 0.72)
                 tree.add_child(crown)
             add_child(tree)
 
