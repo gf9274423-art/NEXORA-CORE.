@@ -1579,6 +1579,13 @@ func _apply_graphics_quality() -> void:
         env.adjustment_saturation = [1.06, 1.14, 1.19][graphics_quality]
         env.glow_enabled = graphics_quality >= 1
         env.glow_intensity = [0.0, 0.28, 0.48][graphics_quality]
+        # Névoa volumétrica somente no ULTRA para dar profundidade à mata
+        # sem impor esse custo aos modos Econômico e Alto.
+        env.volumetric_fog_enabled = graphics_quality >= 2
+        env.volumetric_fog_density = [0.0, 0.0, 0.018][graphics_quality]
+        env.volumetric_fog_length = [48.0, 72.0, 110.0][graphics_quality]
+        env.volumetric_fog_detail_spread = [0.12, 0.08, 0.055][graphics_quality]
+        env.volumetric_fog_albedo = Color(0.58, 0.66, 0.52)
     if is_instance_valid(rain_particles):
         rain_particles.amount = [260, 520, 900][graphics_quality]
     if is_instance_valid(leaf_particles):
