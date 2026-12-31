@@ -918,9 +918,38 @@ func _build_lobby() -> void:
     lobby_layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(lobby_layer)
     var shade := ColorRect.new()
-    shade.color = Color(0.025, 0.04, 0.055, 0.78)
+    # Fundo opaco: o mundo 3D não aparece atrás do lobby.
+    shade.color = Color(0.012, 0.022, 0.038, 1.0)
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     lobby_layer.add_child(shade)
+    # Marca NEXORA grande no topo, com gradiente animado por shader.
+    var brand := Label.new()
+    brand.text = "NEXORA"
+    brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    brand.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    brand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    brand.offset_top = 12.0
+    brand.offset_bottom = -500.0
+    brand.add_theme_font_size_override("font_size", 88)
+    brand.add_theme_color_override("font_color", Color.WHITE)
+    var brand_shader := Shader.new()
+    brand_shader.code = """
+shader_type canvas_item;
+void fragment() {
+    vec4 glyph = texture(TEXTURE, UV);
+    vec3 left_color = vec3(0.20, 0.88, 1.0);
+    vec3 middle_color = vec3(0.55, 0.38, 1.0);
+    vec3 right_color = vec3(1.0, 0.38, 0.72);
+    vec3 gradient_color = UV.x < 0.5
+        ? mix(left_color, middle_color, UV.x * 2.0)
+        : mix(middle_color, right_color, (UV.x - 0.5) * 2.0);
+    COLOR = vec4(gradient_color, glyph.a);
+}
+"""
+    var brand_material := ShaderMaterial.new()
+    brand_material.shader = brand_shader
+    brand.material = brand_material
+    lobby_layer.add_child(brand)
     var center := CenterContainer.new()
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     lobby_layer.add_child(center)
