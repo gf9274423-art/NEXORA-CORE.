@@ -251,7 +251,7 @@ def test_survival_game_generates_expanded_open_world_map(tmp_path, monkeypatch):
     assert result["design"]["world_size"] == 240
     assert result["design"]["map_profile"] == "open_world_survival"
     script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
-    assert "var segments := 256 if str(design.get(\"genre\", \"\")) == \"sobrevivência\" else 72" in script
+    assert "var segments := 320 if str(design.get(\"genre\", \"\")) == \"sobrevivência\" else 72" in script
     assert "Vector2(176.0, 12.0)" in script
     assert "range(64)" in script
     assert "Vector3(-88.0, 0.0, -82.0)" in script
