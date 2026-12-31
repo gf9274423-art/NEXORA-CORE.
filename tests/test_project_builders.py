@@ -583,6 +583,7 @@ def test_survival_multiplayer_saves_shared_world_and_restores_buildings(tmp_path
     assert '"farms": []' in script
     assert 'snapshot["farms"].append' in script
     assert 'snapshot.get("farms", [])' in script
+    assert "var apply_owner_state := network_is_host or (multiplayer.multiplayer_peer != null and multiplayer.is_server())" in script
     assert "RETOMAR MEU MUNDO SALVO" in script
     assert "world_save_timer >= 5.0" in script
     assert "func _save_lan_world" in script
