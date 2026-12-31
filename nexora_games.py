@@ -4284,7 +4284,7 @@ func _animate_body(delta: float, moving: bool) -> void:
         var phase := float(i % 2) * PI
         var target_angle := sin(gait_time + phase) * (0.48 if moving else 0.035)
         var current_pose := skeleton.get_bone_pose_rotation(bone_index)
-        var target_pose := Quaternion(Vector3.RIGHT, target_angle)
+        var target_pose := Quaternion(Vector3(0.0, 0.0, 1.0), target_angle)
         skeleton.set_bone_pose_rotation(bone_index, current_pose.slerp(target_pose, minf(1.0, delta * 8.0)))
 
 func _process(delta: float) -> void:
