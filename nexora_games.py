@@ -2157,7 +2157,7 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
         var slope_x := (_terrain_height(gx + sample_step, gz) - _terrain_height(gx - sample_step, gz)) / (sample_step * 2.0)
         var slope_z := (_terrain_height(gx, gz + sample_step) - _terrain_height(gx, gz - sample_step)) / (sample_step * 2.0)
         var ground_normal := Vector3(-slope_x, 1.0, -slope_z).normalized()
-        var grass_rotation := Basis(Vector3.UP, ground_normal) * Basis(Vector3.UP, rng.randf_range(0.0, TAU))
+        var grass_rotation := Basis(Quaternion(Vector3.UP, ground_normal)) * Basis(Vector3.UP, rng.randf_range(0.0, TAU))
         var blade_basis := grass_rotation.scaled(Vector3.ONE * height_scale)
         var ground_position := Vector3(gx, _terrain_height(gx, gz), gz) + ground_normal * (0.24 * height_scale)
         grass_batch.set_instance_transform(i, Transform3D(blade_basis, ground_position))
