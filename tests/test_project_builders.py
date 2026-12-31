@@ -634,7 +634,12 @@ def test_survival_has_mobile_graphics_presets_animated_water_and_smooth_lighting
     assert "float fresnel" in script
     assert "func _cycle_graphics_quality()" in script
     assert "ECONÔMICO" in script and "ULTRA" in script
-    assert "env.glow_enabled = graphics_quality >= 2" in script
+    assert "env.glow_enabled = graphics_quality >= 1" in script
+    assert "void vertex()" in script
+    assert "VERTEX.y += (wave_a + wave_b + long_wave) * wave_height" in script
+    assert "moving_glint" in script
+    assert "ocean_mesh.subdivide_width = 96" in script
+    assert "water_mesh.subdivide_width = 112" in script
     assert "world_sun.rotation_degrees.x = sun_angle" in script
     assert "smoothstep(0.0, 1.0, absf(day_clock - 600.0) / 600.0)" in script
     assert 'leg.add_to_group("animal_leg")' in script
