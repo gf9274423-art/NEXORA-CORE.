@@ -1926,21 +1926,38 @@ func _plant_crop() -> void:
     plot.global_position = player.global_position + -player.global_transform.basis.z * 3.0
     plot.global_position.y = 0.0
     add_child(plot)
-    farm_plots.append({"root": plot, "crop": crop, "timer": 0.0, "grown": false})
+    farm_plots.append({"root": plot, "crop": crop, "timer": 0.0, "moisture": 60.0, "grown": false})
     _refresh_inventory_ui()
-    win_label.text = "Semente plantada! A plantação cresce com o tempo."
+    win_label.text = "Semente plantada! Chuva ajuda a plantação; tempo seco exige cuidado."
 
 func _update_farms(delta: float) -> void:
     for plot_data in farm_plots:
         if bool(plot_data.get("grown", false)):
             continue
-        plot_data["timer"] = float(plot_data.get("timer", 0.0)) + delta
+        var moisture := float(plot_data.get("moisture", 60.0))
+        if weather_index >= 2:
+            moisture = minf(100.0, moisture + delta * 2.0)
+        elif weather_index == 0:
+            moisture = maxf(0.0, moisture - delta * 0.35)
+        else:
+            moisture = maxf(0.0, moisture - delta * 0.12)
+        plot_data["moisture"] = moisture
+        var growth_rate := 1.0
+        if moisture < 25.0:
+            growth_rate = 0.2
+        elif moisture < 40.0:
+            growth_rate = 0.55
+        elif moisture > 85.0:
+            growth_rate = 0.8
+        plot_data["timer"] = float(plot_data.get("timer", 0.0)) + delta * growth_rate
         var crop: MeshInstance3D = plot_data.get("crop")
         if is_instance_valid(crop):
             var progress: float = clamp(float(plot_data["timer"]) / 30.0, 0.0, 1.0)
             crop.scale = Vector3.ONE * (0.35 + progress * 1.4)
             crop.position.y = 0.25 + progress * 0.75
-            if progress >= 1.0:
+            if moisture < 25.0:
+                crop.material_override = _material(Color(0.55, 0.38, 0.16))
+            elif progress >= 1.0:
                 plot_data["grown"] = true
                 crop.material_override = _material(Color(0.72, 0.68, 0.20))
 
