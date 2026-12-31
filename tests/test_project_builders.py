@@ -433,3 +433,19 @@ def test_survival_game_has_temperature_and_requested_day_night_cycle(tmp_path, m
     assert "var should_be_night := day_clock >= 1200.0" in script
     assert "night_progress := clampf((day_clock - 1200.0) / 600.0" in script
     assert "_update_temperature(delta)" in script
+
+
+def test_survival_wildlife_has_grazing_resting_and_flee_behavior(tmp_path, monkeypatch):
+    monkeypatch.setattr(nexora_games, "GAMES_DIR", tmp_path)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    result = nexora_games.create_game(GameRequest(
+        title="Fauna Survival",
+        description="Sobrevivência em ilha com animais selvagens e fauna natural",
+        genre="sobrevivência",
+    ))
+    animal_script = (tmp_path / result["game"] / "scripts" / "animal.gd").read_text(encoding="utf-8")
+    assert "var is_grazing := false" in animal_script
+    assert "var is_resting := false" in animal_script
+    assert "if away.length() < 9.0:" in animal_script
+    assert "activity_timer = rng.randf_range(2.0, 5.0)" in animal_script
+    assert "global_position += escape * delta * 4.2" in animal_script
