@@ -580,6 +580,9 @@ def test_survival_multiplayer_saves_shared_world_and_restores_buildings(tmp_path
     assert '"/multiplayer/rooms/%s/world"' in script
     assert '"inventory": inventory.call("to_dict")' in script
     assert '"buildings": []' in script
+    assert '"farms": []' in script
+    assert 'snapshot["farms"].append' in script
+    assert 'snapshot.get("farms", [])' in script
     assert "RETOMAR MEU MUNDO SALVO" in script
     assert "world_save_timer >= 5.0" in script
     assert "func _save_lan_world" in script
