@@ -1925,6 +1925,7 @@ func _build_world() -> void:
     var size := float(design.get("world_size", 90))
     var floor := StaticBody3D.new()
     floor.name = "WorldFloor"
+    floor.set_meta("surface_type", "areia" if str(design.get("environment", "")) == "desert" else "terra")
     var mesh := MeshInstance3D.new()
     var terrain := SurfaceTool.new()
     terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
