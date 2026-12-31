@@ -2372,6 +2372,23 @@ func _build_survival_environment() -> void:
             spawn_z = rng.randf_range(12.0, 28.0)
         animal.position = Vector3(spawn_x, 0.0, spawn_z)
         var animal_size: float = float(info["size"])
+
+        # Esqueleto procedural real: ossos controlam as articulacoes por BoneAttachment3D.
+        var animal_skeleton := Skeleton3D.new()
+        animal_skeleton.name = "Skeleton3D"
+        animal.add_child(animal_skeleton)
+        var root_bone := animal_skeleton.add_bone("root")
+        var leg_bone_names := ["front_left", "front_right", "rear_left", "rear_right"]
+        var leg_bone_positions := [
+            Vector3(0.38, 0.62, -0.24),
+            Vector3(0.38, 0.62, 0.24),
+            Vector3(-0.38, 0.62, -0.24),
+            Vector3(-0.38, 0.62, 0.24)
+        ]
+        for bone_i in range(leg_bone_names.size()):
+            var bone_index := animal_skeleton.add_bone("leg_" + leg_bone_names[bone_i])
+            animal_skeleton.set_bone_parent(bone_index, root_bone)
+            animal_skeleton.set_bone_rest(bone_index, Transform3D(Basis(), leg_bone_positions[bone_i] * animal_size))
         var animal_name := str(info["name"])
         var has_fur := not (animal_name.contains("Tartaruga") or animal_name.contains("Lagarto") or animal_name.contains("Galinha") or animal_name.contains("Pato"))
         var coat := _material(info["color"], 0.96)
@@ -2426,27 +2443,29 @@ func _build_survival_environment() -> void:
         head.material_override = coat
         animal.add_child(head)
 
-        for leg_x in [-0.38, 0.38]:
-            for leg_z in [-0.24, 0.24]:
-                var leg := MeshInstance3D.new()
-                var leg_mesh := CylinderMesh.new()
-                leg_mesh.top_radius = 0.065 * animal_size
-                leg_mesh.bottom_radius = 0.085 * animal_size
-                leg_mesh.height = 0.62 * animal_size
-                leg.mesh = leg_mesh
-                leg.position = Vector3(leg_x * animal_size, 0.31 * animal_size, leg_z * animal_size)
-                leg.material_override = coat
-                leg.add_to_group("animal_leg")
-                animal.add_child(leg)
-                var hoof := MeshInstance3D.new()
-                var hoof_mesh := SphereMesh.new()
-                hoof_mesh.radius = 0.105 * animal_size
-                hoof_mesh.height = 0.16 * animal_size
-                hoof.mesh = hoof_mesh
-                hoof.position = Vector3(leg_x * animal_size, 0.055 * animal_size, leg_z * animal_size)
-                hoof.scale = Vector3(1.0, 0.72, 0.9)
-                hoof.material_override = _material(Color(0.16, 0.13, 0.10), 0.98)
-                animal.add_child(hoof)
+        for leg_i in range(leg_bone_names.size()):
+            var attachment := BoneAttachment3D.new()
+            attachment.name = "Attach_" + leg_bone_names[leg_i]
+            attachment.bone_name = "leg_" + leg_bone_names[leg_i]
+            animal_skeleton.add_child(attachment)
+            var leg := MeshInstance3D.new()
+            var leg_mesh := CylinderMesh.new()
+            leg_mesh.top_radius = 0.065 * animal_size
+            leg_mesh.bottom_radius = 0.085 * animal_size
+            leg_mesh.height = 0.62 * animal_size
+            leg.mesh = leg_mesh
+            leg.position = Vector3(0.0, -0.31 * animal_size, 0.0)
+            leg.material_override = coat
+            attachment.add_child(leg)
+            var hoof := MeshInstance3D.new()
+            var hoof_mesh := SphereMesh.new()
+            hoof_mesh.radius = 0.105 * animal_size
+            hoof_mesh.height = 0.16 * animal_size
+            hoof.mesh = hoof_mesh
+            hoof.position = Vector3(0.0, -0.565 * animal_size, 0.0)
+            hoof.scale = Vector3(1.0, 0.72, 0.9)
+            hoof.material_override = _material(Color(0.16, 0.13, 0.10), 0.98)
+            attachment.add_child(hoof)
 
         # Focinho, olhos e cauda dão leitura anatômica melhor às espécies.
         var muzzle := MeshInstance3D.new()
@@ -4241,23 +4260,32 @@ var activity_timer := 0.0
 var is_grazing := false
 var is_resting := false
 var rng := RandomNumberGenerator.new()
-var animated_legs: Array[Node3D] = []
+var skeleton: Skeleton3D
+var leg_bone_indices: Array[int] = []
 var gait_time := 0.0
 
 func _ready() -> void:
     rng.randomize()
     speed = rng.randf_range(1.1, 2.0)
-    for child in get_children():
-        if child.is_in_group("animal_leg"):
-            animated_legs.append(child)
+    skeleton = get_node_or_null("Skeleton3D") as Skeleton3D
+    if skeleton:
+        for bone_name in ["leg_front_left", "leg_front_right", "leg_rear_left", "leg_rear_right"]:
+            leg_bone_indices.append(skeleton.find_bone(bone_name))
     _choose_roam_target()
 
 func _animate_body(delta: float, moving: bool) -> void:
     gait_time += delta * (9.0 if moving else 2.0)
-    for i in range(animated_legs.size()):
-        var leg := animated_legs[i]
-        var target_angle := sin(gait_time + float(i % 2) * PI) * 0.28 if moving else 0.0
-        leg.rotation.z = lerpf(leg.rotation.z, target_angle, minf(1.0, delta * 9.0))
+    if not is_instance_valid(skeleton):
+        return
+    for i in range(leg_bone_indices.size()):
+        var bone_index := leg_bone_indices[i]
+        if bone_index < 0:
+            continue
+        var phase := float(i % 2) * PI
+        var target_angle := sin(gait_time + phase) * (0.48 if moving else 0.035)
+        var current_pose := skeleton.get_bone_pose_rotation(bone_index)
+        var target_pose := Quaternion(Vector3.RIGHT, target_angle)
+        skeleton.set_bone_pose_rotation(bone_index, current_pose.slerp(target_pose, minf(1.0, delta * 8.0)))
 
 func _process(delta: float) -> void:
     if not is_instance_valid(target):
