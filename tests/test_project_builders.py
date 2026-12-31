@@ -856,6 +856,8 @@ def test_survival_world_builds_deep_visible_soil_and_rock_strata():
     assert "Tunnel_Floor_%d" in source and "Cave_Floor_%d" in source
     assert "Branch_Floor_%d" in source and "Side_Cave_Floor_%d" in source
     assert "Side_Cave_Entry_A_%d" in source and "Side_Cave_Entry_B_%d" in source
+    assert "Cave_Light_Main_%d" in source and "Cave_Light_Side_%d" in source
+    assert "main_cave_light.shadow_enabled = false" in source
     assert "for rock_index in range(28):" in source
     assert "rock_mesh.radial_segments = 7" in source
     assert "Underground_Lake_%d" in source
