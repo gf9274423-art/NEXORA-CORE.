@@ -343,6 +343,13 @@ func _ready() -> void:
     var file := FileAccess.open("res://game_design.json", FileAccess.READ)
     if file:
         design = JSON.parse_string(file.get_as_text()) as Dictionary
+    if FileAccess.file_exists("user://nexora_selected_world.json"):
+        var selected_file := FileAccess.open("user://nexora_selected_world.json", FileAccess.READ)
+        if selected_file:
+            var selected_world = JSON.parse_string(selected_file.get_as_text())
+            if selected_world is Dictionary:
+                design["world_id"] = str(selected_world.get("world_id", "main"))
+                design["world_seed"] = int(selected_world.get("world_seed", 0))
     goal_label = str(design.get("goal_label", "Cristais"))
     goal_interaction = str(design.get("goal_interaction", "touch"))
     # Mostra o lobby antes de construir o mundo 3D pesado.
@@ -979,6 +986,18 @@ func _build_lobby() -> void:
     _style_lobby_button(main_world, true)
     main_world.pressed.connect(func(): _select_survival_world("main", 0))
     worlds.add_child(main_world)
+    for saved_world in _load_survival_world_catalog():
+        if not saved_world is Dictionary or str(saved_world.get("id", "main")) == "main":
+            continue
+        var saved_id := str(saved_world.get("id", ""))
+        var saved_seed := int(saved_world.get("seed", 0))
+        var saved_button := Button.new()
+        saved_button.text = "🌲  " + str(saved_world.get("name", "Mundo salvo"))
+        saved_button.custom_minimum_size.y = 66
+        saved_button.add_theme_font_size_override("font_size", 18)
+        _style_lobby_button(saved_button, false)
+        saved_button.pressed.connect(_select_survival_world.bind(saved_id, saved_seed))
+        worlds.add_child(saved_button)
     var create_world := Button.new()
     create_world.text = "＋  CRIAR NOVO MAPA"
     create_world.custom_minimum_size.y = 66
