@@ -3942,6 +3942,10 @@ var vehicle_velocity := 0.0
 var health := 100
 @export var coyote_time_duration := 0.14
 var coyote_time_remaining := 0.0
+var footstep_dust_timer := 0.0
+var footstep_previous_position := Vector3.ZERO
+var footstep_surface := "terra"
+
 var grounded := false
 
 func _add_capsule(parent: Node3D, radius: float, height: float, color: Color, local_position: Vector3) -> MeshInstance3D:
@@ -4349,7 +4353,98 @@ func _physics_process(delta: float) -> void:
         hair_angular_velocity *= exp(-6.5 * delta)
         hair_root.rotation.x += hair_angular_velocity.x * delta
         hair_root.rotation.z += hair_angular_velocity.y * delta
+    _update_footstep_dust(delta)
     touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
+
+
+var footstep_dust_timer := 0.0
+var footstep_previous_position := Vector3.ZERO
+var footstep_surface := "terra"
+
+func _detect_ground_surface() -> String:
+    var space := get_world_3d().direct_space_state
+    var query := PhysicsRayQueryParameters3D.create(
+        global_position + Vector3.UP * 0.28,
+        global_position + Vector3.DOWN * 1.15
+    )
+    query.exclude = [self]
+    query.collide_with_areas = true
+    var hit := space.intersect_ray(query)
+    if hit.is_empty():
+        return "terra"
+    var collider = hit.get("collider")
+    if collider is Node:
+        var node := collider as Node
+        if node.is_in_group("dry_leaves") or node.is_in_group("folha_seca"):
+            return "folha_seca"
+        if node.is_in_group("sand") or node.is_in_group("areia"):
+            return "areia"
+        var surface_name := str(node.get_meta("surface_type", ""))
+        if surface_name in ["terra", "areia", "folha_seca"]:
+            return surface_name
+        var node_name := node.name.to_lower()
+        if "leaf" in node_name or "folha" in node_name:
+            return "folha_seca"
+        if "sand" in node_name or "areia" in node_name:
+            return "areia"
+    return "terra"
+
+func _update_footstep_dust(delta: float) -> void:
+    var current_position := global_position
+    if footstep_previous_position == Vector3.ZERO:
+        footstep_previous_position = current_position
+        return
+    var movement_speed := Vector2(
+        current_position.x - footstep_previous_position.x,
+        current_position.z - footstep_previous_position.z
+    ).length() / maxf(delta, 0.0001)
+    footstep_previous_position = current_position
+    footstep_dust_timer = maxf(0.0, footstep_dust_timer - delta)
+    if movement_speed < 0.65 or footstep_dust_timer > 0.0:
+        return
+    var surface := _detect_ground_surface()
+    if surface == "areia":
+        footstep_surface = surface
+    elif surface == "folha_seca":
+        footstep_surface = surface
+    else:
+        footstep_surface = "terra"
+    var speed_factor := clampf(movement_speed / 7.0, 0.15, 1.8)
+    var burst_amount := int(round(lerpf(3.0, 18.0, clampf(speed_factor / 1.8, 0.0, 1.0))))
+    var puff := GPUParticles3D.new()
+    puff.name = "FootstepDust_" + footstep_surface
+    puff.amount = burst_amount
+    puff.lifetime = 0.72 if footstep_surface == "folha_seca" else 1.05
+    puff.one_shot = true
+    puff.explosiveness = 0.92
+    puff.emitting = true
+    puff.position = Vector3(0.0, 0.12, 0.0)
+    var process := ParticleProcessMaterial.new()
+    process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+    process.emission_sphere_radius = 0.12
+    process.direction = Vector3(0.0, 1.0, 0.0)
+    process.spread = 38.0 if footstep_surface == "areia" else 24.0
+    process.gravity = Vector3(0.0, 0.18 if footstep_surface == "areia" else 0.32, 0.0)
+    process.initial_velocity_min = 0.22 * speed_factor
+    process.initial_velocity_max = 0.75 * speed_factor
+    process.scale_min = 0.45
+    process.scale_max = 1.35 * speed_factor
+    puff.process_material = process
+    var particle_mesh := SphereMesh.new()
+    particle_mesh.radius = 0.035 if footstep_surface == "areia" else 0.026
+    particle_mesh.height = particle_mesh.radius * 2.0
+    var particle_material := StandardMaterial3D.new()
+    particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    particle_material.albedo_color = Color(0.70, 0.56, 0.38, 0.34) if footstep_surface == "areia" else Color(0.43, 0.34, 0.23, 0.30)
+    if footstep_surface == "folha_seca":
+        particle_material.albedo_color = Color(0.48, 0.30, 0.12, 0.52)
+    particle_mesh.material = particle_material
+    puff.draw_pass_1 = particle_mesh
+    get_tree().current_scene.add_child(puff)
+    puff.global_position = global_position + Vector3(0.0, 0.12, 0.0)
+    puff.finished.connect(puff.queue_free)
+    footstep_dust_timer = lerpf(0.32, 0.10, clampf(speed_factor / 1.8, 0.0, 1.0))
 
 func _physics_process_survival_vehicle(input: Vector2, delta: float) -> void:
     var forward_input := -input.y
@@ -4548,6 +4643,10 @@ var animal_eyes: Array[MeshInstance3D] = []
 var animal_pupils: Array[MeshInstance3D] = []
 var eye_blink_timer := 0.0
 var blink_remaining := 0.0
+var footstep_dust_timer := 0.0
+var footstep_previous_position := Vector3.ZERO
+var footstep_surface := "terra"
+
 var blink_cooldown := 0.0
 
 func _ready() -> void:
@@ -4606,6 +4705,7 @@ func _animate_body(delta: float, moving: bool) -> void:
         var target_pose := Quaternion(Vector3(0.0, 0.0, 1.0), target_angle)
         skeleton.set_bone_pose_rotation(bone_index, current_pose.slerp(target_pose, minf(1.0, delta * 8.0)))
 
+    _update_footstep_dust(delta)
 func _process(delta: float) -> void:
     _update_eye_behavior(delta)
     if not is_instance_valid(target):
@@ -4661,6 +4761,96 @@ func _process(delta: float) -> void:
     elif think_timer <= 0.0:
         _choose_roam_target()
     _animate_body(delta, direction.length() > 0.2)
+
+
+var footstep_dust_timer := 0.0
+var footstep_previous_position := Vector3.ZERO
+var footstep_surface := "terra"
+
+func _detect_ground_surface() -> String:
+    var space := get_world_3d().direct_space_state
+    var query := PhysicsRayQueryParameters3D.create(
+        global_position + Vector3.UP * 0.28,
+        global_position + Vector3.DOWN * 1.15
+    )
+    query.exclude = [self]
+    query.collide_with_areas = true
+    var hit := space.intersect_ray(query)
+    if hit.is_empty():
+        return "terra"
+    var collider = hit.get("collider")
+    if collider is Node:
+        var node := collider as Node
+        if node.is_in_group("dry_leaves") or node.is_in_group("folha_seca"):
+            return "folha_seca"
+        if node.is_in_group("sand") or node.is_in_group("areia"):
+            return "areia"
+        var surface_name := str(node.get_meta("surface_type", ""))
+        if surface_name in ["terra", "areia", "folha_seca"]:
+            return surface_name
+        var node_name := node.name.to_lower()
+        if "leaf" in node_name or "folha" in node_name:
+            return "folha_seca"
+        if "sand" in node_name or "areia" in node_name:
+            return "areia"
+    return "terra"
+
+func _update_footstep_dust(delta: float) -> void:
+    var current_position := global_position
+    if footstep_previous_position == Vector3.ZERO:
+        footstep_previous_position = current_position
+        return
+    var movement_speed := Vector2(
+        current_position.x - footstep_previous_position.x,
+        current_position.z - footstep_previous_position.z
+    ).length() / maxf(delta, 0.0001)
+    footstep_previous_position = current_position
+    footstep_dust_timer = maxf(0.0, footstep_dust_timer - delta)
+    if movement_speed < 0.65 or footstep_dust_timer > 0.0:
+        return
+    var surface := _detect_ground_surface()
+    if surface == "areia":
+        footstep_surface = surface
+    elif surface == "folha_seca":
+        footstep_surface = surface
+    else:
+        footstep_surface = "terra"
+    var speed_factor := clampf(movement_speed / 7.0, 0.15, 1.8)
+    var burst_amount := int(round(lerpf(3.0, 18.0, clampf(speed_factor / 1.8, 0.0, 1.0))))
+    var puff := GPUParticles3D.new()
+    puff.name = "FootstepDust_" + footstep_surface
+    puff.amount = burst_amount
+    puff.lifetime = 0.72 if footstep_surface == "folha_seca" else 1.05
+    puff.one_shot = true
+    puff.explosiveness = 0.92
+    puff.emitting = true
+    puff.position = Vector3(0.0, 0.12, 0.0)
+    var process := ParticleProcessMaterial.new()
+    process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+    process.emission_sphere_radius = 0.12
+    process.direction = Vector3(0.0, 1.0, 0.0)
+    process.spread = 38.0 if footstep_surface == "areia" else 24.0
+    process.gravity = Vector3(0.0, 0.18 if footstep_surface == "areia" else 0.32, 0.0)
+    process.initial_velocity_min = 0.22 * speed_factor
+    process.initial_velocity_max = 0.75 * speed_factor
+    process.scale_min = 0.45
+    process.scale_max = 1.35 * speed_factor
+    puff.process_material = process
+    var particle_mesh := SphereMesh.new()
+    particle_mesh.radius = 0.035 if footstep_surface == "areia" else 0.026
+    particle_mesh.height = particle_mesh.radius * 2.0
+    var particle_material := StandardMaterial3D.new()
+    particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    particle_material.albedo_color = Color(0.70, 0.56, 0.38, 0.34) if footstep_surface == "areia" else Color(0.43, 0.34, 0.23, 0.30)
+    if footstep_surface == "folha_seca":
+        particle_material.albedo_color = Color(0.48, 0.30, 0.12, 0.52)
+    particle_mesh.material = particle_material
+    puff.draw_pass_1 = particle_mesh
+    get_tree().current_scene.add_child(puff)
+    puff.global_position = global_position + Vector3(0.0, 0.12, 0.0)
+    puff.finished.connect(puff.queue_free)
+    footstep_dust_timer = lerpf(0.32, 0.10, clampf(speed_factor / 1.8, 0.0, 1.0))
 
 func _choose_roam_target() -> void:
     think_timer = rng.randf_range(2.0, 5.0)
