@@ -891,3 +891,11 @@ def test_survival_caves_use_animated_water_depth_gated_ores_and_collidable_rock_
     assert "var rock_body := StaticBody3D.new()" in source
     assert "var rock_collision := CollisionShape3D.new()" in source
     assert "rock_shape.radius = rock_mesh.radius * 0.72" in source
+
+def test_survival_cave_formations_preserve_exploration_paths_and_add_stalactites():
+    source = Path(nexora_games.__file__).read_text(encoding="utf-8")
+    assert "Mantém o corredor central livre" in source
+    assert "var edge_side := rock_index % 4" in source
+    assert 'formation.name = "Cave_Stalactite_%d_%d"' in source
+    assert "formation.rotation.x = PI" in source
+    assert "formation_mesh.radial_segments = 7" in source
