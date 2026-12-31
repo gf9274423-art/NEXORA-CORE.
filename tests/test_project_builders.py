@@ -596,3 +596,25 @@ def test_survival_multiplayer_saves_shared_world_and_restores_buildings(tmp_path
     assert 'func _receive_lan_world(snapshot: Dictionary)' in script
     assert "if multiplayer.is_server():" in script
     assert "Somente o anfitrião pode construir neste mundo." in script
+
+
+def test_multiplayer_automatically_pauses_and_preserves_world_when_host_disconnects(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "multiplayer-host-offline.db")
+    main.init_multiplayer_db()
+    host = main.multiplayer_create_room()
+    guest = main.multiplayer_join_room(host["room_code"])
+    now = main.datetime.now(main.timezone.utc).timestamp()
+    with main.db_connect() as db:
+        db.execute(
+            "UPDATE multiplayer_players SET updated_at=? WHERE player_id=?",
+            (now - 60, host["player_id"]),
+        )
+    with pytest.raises(main.HTTPException) as paused:
+        main.multiplayer_join_room(host["room_code"])
+    assert paused.value.status_code == 409
+    saved = main.multiplayer_load_world(host["room_code"], host["player_id"])
+    assert saved["host_online"] is False
+    assert saved["world_data"] == {}
+    with pytest.raises(main.HTTPException) as removed_guest:
+        main.multiplayer_load_world(host["room_code"], guest["player_id"])
+    assert removed_guest.value.status_code == 403
