@@ -2741,6 +2741,18 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
 
 func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     # Árvores tropicais altas e copas sobrepostas formam mata fechada nas duas margens.
+    # Folhas individuais são agrupadas em um único MultiMesh para manter o custo baixo no Android.
+    var leaf_mesh := SphereMesh.new()
+    leaf_mesh.radius = 0.24
+    leaf_mesh.height = 0.13
+    leaf_mesh.radial_segments = 6
+    leaf_mesh.rings = 4
+    var leaf_batch := MultiMesh.new()
+    leaf_batch.transform_format = MultiMesh.TRANSFORM_3D
+    leaf_batch.use_colors = true
+    leaf_batch.mesh = leaf_mesh
+    leaf_batch.instance_count = 4096
+    var leaf_cursor := 0
     for side in [-1.0, 1.0]:
         for i in range(64):
             var tree := Node3D.new()
@@ -2799,6 +2811,29 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
                 crown.material_override = _wind_material("res://assets/leaves.svg", Color(rng.randf_range(0.035, 0.10), rng.randf_range(0.22, 0.39), rng.randf_range(0.055, 0.15)), 0.19, 0.58)
                 tree.add_child(crown)
             add_child(tree)
+
+            # Pequenas folhas elípticas dão textura de folhagem à copa sem criar nós extras.
+            for leaf_index in range(32):
+                var leaf_angle := rng.randf_range(0.0, TAU)
+                var leaf_radius := rng.randf_range(0.55, 2.0)
+                var leaf_y := height * rng.randf_range(0.58, 0.92) + rng.randf_range(-0.45, 0.85)
+                var leaf_position := tree.position + Vector3(cos(leaf_angle) * leaf_radius, leaf_y, sin(leaf_angle) * leaf_radius)
+                var leaf_scale := Vector3(rng.randf_range(0.72, 1.42), rng.randf_range(0.72, 1.18), rng.randf_range(1.05, 1.85))
+                var leaf_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(leaf_scale)
+                leaf_batch.set_instance_transform(leaf_cursor, Transform3D(leaf_basis, leaf_position))
+                leaf_batch.set_instance_color(leaf_cursor, Color(
+                    rng.randf_range(0.72, 1.08),
+                    rng.randf_range(0.82, 1.12),
+                    rng.randf_range(0.68, 0.98),
+                    1.0
+                ))
+                leaf_cursor += 1
+
+    var leaf_instance := MultiMeshInstance3D.new()
+    leaf_instance.name = "Folhas_Individuais_GPU"
+    leaf_instance.multimesh = leaf_batch
+    leaf_instance.material_override = _wind_material("res://assets/leaves.svg", Color(0.075, 0.29, 0.095), 0.19, 0.58)
+    add_child(leaf_instance)
 
     # Flores silvestres em lotes MultiMesh: variedade de cor sem centenas de nós extras.
     var flower_mesh := SphereMesh.new()
