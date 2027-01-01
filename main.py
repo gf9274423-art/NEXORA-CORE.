@@ -351,7 +351,8 @@ def multiplayer_load_world(code: str, player_id: str):
         with db_connect() as db:
             room = db.execute("SELECT host_player_id, host_online, world_state FROM multiplayer_rooms WHERE code=?", (code,)).fetchone()
             if room is None:
-                raise HTTPException(status_code=404, detail="Mundo salvo não encontrado.")            member = db.execute("SELECT 1 FROM multiplayer_players WHERE room_code=? AND player_id=?", (code, player_id)).fetchone()
+                raise HTTPException(status_code=404, detail="Mundo salvo não encontrado.")
+            member = db.execute("SELECT 1 FROM multiplayer_players WHERE room_code=? AND player_id=?", (code, player_id)).fetchone()
             if not member and not (not room["host_online"] and player_id == room["host_player_id"]):
                 raise HTTPException(status_code=403, detail="Você não participa deste mundo.")
             return {"success": True, "host_online": bool(room["host_online"]), "world_data": json.loads(room["world_state"] or "{}")}
