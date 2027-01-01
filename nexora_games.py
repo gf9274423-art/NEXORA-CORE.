@@ -2123,7 +2123,7 @@ void fragment() {
             var ore_id := "%d:%d" % [site_index, ore_index]
             if mined.has(ore_id):
                 continue
-            var ore_name := ore_names[mini(ore_index, ore_names.size() - 1)]
+            var ore_name: String = str(ore_names[mini(ore_index, ore_names.size() - 1)])
             var ore_area := Area3D.new()
             ore_area.name = "Ore_%s_%s" % [site_index, ore_name]
             ore_area.position = Vector3(chamber_x + (1.0 if ore_index % 2 == 0 else -1.0), floor_y + 1.0 + float(ore_index % 3) * 0.55, center_z + (3.1 if ore_index < 3 else -3.1))
