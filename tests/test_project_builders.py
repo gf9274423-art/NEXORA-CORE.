@@ -913,9 +913,12 @@ def test_survival_caves_use_animated_water_depth_gated_ores_and_collidable_rock_
     source = Path(nexora_games.__file__).read_text(encoding="utf-8")
     assert "var lake_shader := Shader.new()" in source
     assert "TIME * 1.15" in source
-    assert "var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5, 13.0, 16.0, 20.0]" in source
+    assert "var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5, 13.0, 16.0, 20.0, 22.0]" in source
     assert "var ore_count := ore_names.size()" in source
     assert '"Diamante"' in source
+    assert '"Petróleo"' in source
+    assert 'Color(0.035, 0.028, 0.022)' in source
+    assert '22.0]' in source
     assert 'var depth := clampf(float(site.get("depth", 1.5)), 1.0, 24.0)' in source
     assert "if depth < ore_depths[ore_index]:" in source
     assert "var rock_body := StaticBody3D.new()" in source
