@@ -442,12 +442,12 @@ def test_multiplayer_close_requires_host_capability(tmp_path, monkeypatch):
     client = TestClient(main.app)
     denied = client.post(
         f'/multiplayer/rooms/{host["room_code"]}/close',
-        json={"host_player_id": guest["player_id"]},
+        json={"host_player_id": guest["player_id"], "host_token": host["host_token"]},
     )
     assert denied.status_code == 403
     closed = client.post(
         f'/multiplayer/rooms/{host["room_code"]}/close',
-        json={"host_player_id": host["player_id"]},
+        json={"host_player_id": host["player_id"], "host_token": host["host_token"]},
     )
     assert closed.status_code == 200
     assert closed.json()["closed"] is True
@@ -484,12 +484,12 @@ def test_multiplayer_close_requires_host_capability(tmp_path, monkeypatch):
     client = TestClient(main.app)
     denied = client.post(
         f'/multiplayer/rooms/{host["room_code"]}/close',
-        json={"host_player_id": guest["player_id"]},
+        json={"host_player_id": guest["player_id"], "host_token": host["host_token"]},
     )
     assert denied.status_code == 403
     closed = client.post(
         f'/multiplayer/rooms/{host["room_code"]}/close',
-        json={"host_player_id": host["player_id"]},
+        json={"host_player_id": host["player_id"], "host_token": host["host_token"]},
     )
     assert closed.status_code == 200
     assert closed.json()["closed"] is True
@@ -608,14 +608,14 @@ def test_multiplayer_world_is_saved_paused_and_resumed_by_original_host(tmp_path
 
     snapshot = {"inventory": {"items": {"Madeira": 12}}, "day_clock": 420.0}
     saved = main.multiplayer_save_world(code, main.MultiplayerWorldState(
-        player_id=host["player_id"], world_data=snapshot
+        player_id=host["player_id"], host_token=host["host_token"], world_data=snapshot
     ))
     assert saved["saved"] is True
 
     guest = main.multiplayer_join_room(code)
     with pytest.raises(main.HTTPException) as guest_save:
         main.multiplayer_save_world(code, main.MultiplayerWorldState(
-            player_id=guest["player_id"], world_data={"hacked": True}
+            player_id=guest["player_id"], host_token=host["host_token"], world_data={"hacked": True}
         ))
     assert guest_save.value.status_code == 403
 
