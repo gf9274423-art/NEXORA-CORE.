@@ -948,148 +948,188 @@ func _build_lobby() -> void:
     lobby_layer.layer = 20
     lobby_layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(lobby_layer)
+
+    # Lobby cinematográfico monocromático, leve e adaptável ao celular.
     var shade := ColorRect.new()
-    # Fundo opaco: o mundo 3D não aparece atrás do lobby.
-    shade.color = Color(0.012, 0.022, 0.038, 1.0)
+    shade.color = Color(0.018, 0.022, 0.024, 1.0)
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     lobby_layer.add_child(shade)
-    # Marca NEXORA grande no topo, com gradiente animado por shader.
+
+    var backdrop := ColorRect.new()
+    backdrop.color = Color(0.055, 0.064, 0.065, 0.72)
+    backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    backdrop.offset_left = 12.0
+    backdrop.offset_top = 12.0
+    backdrop.offset_right = -12.0
+    backdrop.offset_bottom = -12.0
+    lobby_layer.add_child(backdrop)
+
+    var root := VBoxContainer.new()
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.offset_left = 22.0
+    root.offset_top = 24.0
+    root.offset_right = -22.0
+    root.offset_bottom = -24.0
+    root.add_theme_constant_override("separation", 12)
+    lobby_layer.add_child(root)
+
+    var top_line := HBoxContainer.new()
+    top_line.alignment = BoxContainer.ALIGNMENT_CENTER
+    root.add_child(top_line)
+
     var brand := Label.new()
-    brand.text = "NEXORA"
+    brand.text = "N E X O R A"
     brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    brand.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    brand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    brand.offset_top = 12.0
-    brand.offset_bottom = -500.0
-    brand.add_theme_font_size_override("font_size", 88)
-    brand.add_theme_color_override("font_color", Color.WHITE)
-    var brand_shader := Shader.new()
-    brand_shader.code = """
-shader_type canvas_item;
-void fragment() {
-    vec4 glyph = texture(TEXTURE, UV);
-    vec3 left_color = vec3(0.20, 0.88, 1.0);
-    vec3 middle_color = vec3(0.55, 0.38, 1.0);
-    vec3 right_color = vec3(1.0, 0.38, 0.72);
-    vec3 gradient_color = UV.x < 0.5
-        ? mix(left_color, middle_color, UV.x * 2.0)
-        : mix(middle_color, right_color, (UV.x - 0.5) * 2.0);
-    COLOR = vec4(gradient_color, glyph.a);
-}
-"""
-    var brand_material := ShaderMaterial.new()
-    brand_material.shader = brand_shader
-    brand.material = brand_material
-    lobby_layer.add_child(brand)
+    brand.add_theme_font_size_override("font_size", 22)
+    brand.add_theme_color_override("font_color", Color(0.94, 0.95, 0.93))
+    top_line.add_child(brand)
+
+    var spacer_top := Control.new()
+    spacer_top.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    root.add_child(spacer_top)
+
     var center := CenterContainer.new()
-    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    lobby_layer.add_child(center)
+    center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    root.add_child(center)
+
     var panel := PanelContainer.new()
     var screen_width := get_viewport().get_visible_rect().size.x
-    panel.custom_minimum_size = Vector2(minf(560.0, screen_width - 28.0), 0)
+    panel.custom_minimum_size = Vector2(minf(520.0, screen_width - 36.0), 0)
     var panel_style := StyleBoxFlat.new()
-    panel_style.bg_color = Color(0.035, 0.055, 0.065, 0.97)
-    panel_style.border_color = Color(0.48, 0.62, 0.50, 0.9)
-    panel_style.set_border_width_all(2)
+    panel_style.bg_color = Color(0.035, 0.043, 0.045, 0.98)
+    panel_style.border_color = Color(0.31, 0.34, 0.34, 1.0)
+    panel_style.set_border_width_all(1)
     panel_style.set_corner_radius_all(18)
     panel_style.content_margin_left = 22.0
     panel_style.content_margin_right = 22.0
-    panel_style.content_margin_top = 24.0
+    panel_style.content_margin_top = 25.0
     panel_style.content_margin_bottom = 22.0
     panel.add_theme_stylebox_override("panel", panel_style)
     center.add_child(panel)
+
     var pages := VBoxContainer.new()
-    pages.add_theme_constant_override("separation", 14)
+    pages.add_theme_constant_override("separation", 13)
     panel.add_child(pages)
+
+    var eyebrow := Label.new()
+    eyebrow.text = "SOBREVIVÊNCIA • MUNDO ABERTO"
+    eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    eyebrow.add_theme_font_size_override("font_size", 11)
+    eyebrow.add_theme_color_override("font_color", Color(0.62, 0.66, 0.65))
+    pages.add_child(eyebrow)
+
     var title := Label.new()
     title.text = str(design.get("title", "NEXORA SURVIVAL")).to_upper()
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.add_theme_font_size_override("font_size", 34)
-    title.add_theme_color_override("font_color", Color(0.93, 0.96, 0.88))
+    title.add_theme_font_size_override("font_size", 31)
+    title.add_theme_color_override("font_color", Color(0.97, 0.97, 0.94))
     pages.add_child(title)
+
     var subtitle := Label.new()
-    subtitle.text = "MUNDO ABERTO • SOBREVIVA • EXPLORE • CONSTRUA"
+    subtitle.text = "EXPLORE. CONSTRUA. SOBREVIVA."
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    subtitle.add_theme_font_size_override("font_size", 13)
-    subtitle.add_theme_color_override("font_color", Color(0.65, 0.76, 0.67))
+    subtitle.add_theme_font_size_override("font_size", 12)
+    subtitle.add_theme_color_override("font_color", Color(0.69, 0.72, 0.70))
     pages.add_child(subtitle)
     pages.add_child(HSeparator.new())
+
     var home := VBoxContainer.new()
-    home.add_theme_constant_override("separation", 12)
+    home.add_theme_constant_override("separation", 10)
     pages.add_child(home)
+
     var play := Button.new()
     play.text = "JOGAR"
-    play.custom_minimum_size = Vector2(0, 104)
-    play.add_theme_font_size_override("font_size", 36)
+    play.custom_minimum_size = Vector2(0, 76)
+    play.add_theme_font_size_override("font_size", 27)
     _style_lobby_button(play, true)
     home.add_child(play)
+
     var wardrobe := Button.new()
     wardrobe.text = "VESTIÁRIO"
-    wardrobe.custom_minimum_size.y = 58
-    wardrobe.add_theme_font_size_override("font_size", 20)
+    wardrobe.custom_minimum_size.y = 52
+    wardrobe.add_theme_font_size_override("font_size", 17)
     _style_lobby_button(wardrobe, false)
     wardrobe.pressed.connect(_open_outfit_menu)
     home.add_child(wardrobe)
+
     var friends := Button.new()
     friends.text = "MULTIPLAYER"
-    friends.custom_minimum_size.y = 54
+    friends.custom_minimum_size.y = 52
+    friends.add_theme_font_size_override("font_size", 17)
     _style_lobby_button(friends, false)
     home.add_child(friends)
+
     var worlds := VBoxContainer.new()
-    worlds.add_theme_constant_override("separation", 10)
+    worlds.add_theme_constant_override("separation", 9)
     worlds.visible = false
     pages.add_child(worlds)
+
     var world_title := Label.new()
     world_title.text = "SELECIONAR MUNDO"
     world_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    world_title.add_theme_font_size_override("font_size", 24)
+    world_title.add_theme_font_size_override("font_size", 22)
+    world_title.add_theme_color_override("font_color", Color(0.95, 0.96, 0.93))
     worlds.add_child(world_title)
+
     var world_hint := Label.new()
-    world_hint.text = "Escolha um mundo salvo ou crie um novo."
+    world_hint.text = "Continue sua aventura ou crie um novo mapa."
     world_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    world_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    world_hint.add_theme_color_override("font_color", Color(0.68, 0.71, 0.69))
     worlds.add_child(world_hint)
+
     var main_world := Button.new()
-    main_world.text = "🌎  MUNDO PRINCIPAL\nContinuar sua aventura"
-    main_world.custom_minimum_size.y = 78
-    main_world.add_theme_font_size_override("font_size", 19)
+    main_world.text = "MUNDO PRINCIPAL\nContinuar aventura"
+    main_world.custom_minimum_size.y = 68
+    main_world.add_theme_font_size_override("font_size", 17)
     _style_lobby_button(main_world, true)
     main_world.pressed.connect(func(): _select_survival_world("main", 0))
     worlds.add_child(main_world)
+
     for saved_world in _load_survival_world_catalog():
         if not saved_world is Dictionary or str(saved_world.get("id", "main")) == "main":
             continue
         var saved_id := str(saved_world.get("id", ""))
         var saved_seed := int(saved_world.get("seed", 0))
         var saved_button := Button.new()
-        saved_button.text = "🌲  " + str(saved_world.get("name", "Mundo salvo"))
-        saved_button.custom_minimum_size.y = 66
-        saved_button.add_theme_font_size_override("font_size", 18)
+        saved_button.text = str(saved_world.get("name", "Mundo salvo"))
+        saved_button.custom_minimum_size.y = 58
+        saved_button.add_theme_font_size_override("font_size", 16)
         _style_lobby_button(saved_button, false)
         saved_button.pressed.connect(_select_survival_world.bind(saved_id, saved_seed))
         worlds.add_child(saved_button)
+
     var create_world := Button.new()
-    create_world.text = "＋  CRIAR NOVO MAPA"
-    create_world.custom_minimum_size.y = 66
-    create_world.add_theme_font_size_override("font_size", 20)
+    create_world.text = "+  CRIAR NOVO MAPA"
+    create_world.custom_minimum_size.y = 58
+    create_world.add_theme_font_size_override("font_size", 17)
     _style_lobby_button(create_world, false)
     create_world.pressed.connect(_create_survival_world)
     worlds.add_child(create_world)
+
     var world_status := Label.new()
-    world_status.text = "O mundo principal permanece preservado."
+    world_status.text = "Seu mundo principal permanece salvo."
     world_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     world_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    world_status.add_theme_font_size_override("font_size", 11)
+    world_status.add_theme_color_override("font_color", Color(0.62, 0.66, 0.64))
     worlds.add_child(world_status)
+
     var modes := VBoxContainer.new()
-    modes.add_theme_constant_override("separation", 12)
+    modes.add_theme_constant_override("separation", 10)
     modes.visible = false
     pages.add_child(modes)
+
     var multiplayer_title := Label.new()
     multiplayer_title.text = "JOGAR COM AMIGOS"
     multiplayer_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    multiplayer_title.add_theme_font_size_override("font_size", 22)
+    multiplayer_title.add_theme_color_override("font_color", Color(0.95, 0.96, 0.93))
     modes.add_child(multiplayer_title)
+
     var host := Button.new()
     host.text = "CRIAR MUNDO MULTIPLAYER"
-    host.custom_minimum_size.y = 64
+    host.custom_minimum_size.y = 60
     _style_lobby_button(host, true)
     host.pressed.connect(func():
         lobby_layer.show()
@@ -1102,9 +1142,10 @@ void fragment() {
         _create_online_room()
     )
     modes.add_child(host)
+
     var join := Button.new()
     join.text = "ENTRAR COM CÓDIGO"
-    join.custom_minimum_size.y = 60
+    join.custom_minimum_size.y = 56
     _style_lobby_button(join, false)
     join.pressed.connect(func():
         lobby_layer.show()
@@ -1116,16 +1157,48 @@ void fragment() {
         multiplayer_start_button.disabled = true
     )
     modes.add_child(join)
+
     var back_modes := Button.new()
     back_modes.text = "VOLTAR"
+    _style_lobby_button(back_modes, false)
     back_modes.pressed.connect(func(): modes.hide(); home.show())
     modes.add_child(back_modes)
+
     var back_worlds := Button.new()
     back_worlds.text = "VOLTAR"
+    _style_lobby_button(back_worlds, false)
     back_worlds.pressed.connect(func(): worlds.hide(); home.show())
     worlds.add_child(back_worlds)
+
     play.pressed.connect(_switch_lobby_page.bind(home, worlds))
     friends.pressed.connect(_switch_lobby_page.bind(home, modes))
+
+    var footer := Label.new()
+    footer.text = "NEXORA SURVIVAL  •  SOBREVIVA AO SEU MUNDO"
+    footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    footer.add_theme_font_size_override("font_size", 10)
+    footer.add_theme_color_override("font_color", Color(0.48, 0.52, 0.51))
+    root.add_child(footer)
+
+
+func _style_lobby_button(button: Button, primary: bool) -> void:
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.88, 0.89, 0.86, 1.0) if primary else Color(0.09, 0.105, 0.105, 1.0)
+    normal.border_color = Color(0.96, 0.97, 0.94, 1.0) if primary else Color(0.28, 0.31, 0.30, 1.0)
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(11)
+    normal.content_margin_left = 16.0
+    normal.content_margin_right = 16.0
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = Color(1.0, 1.0, 0.97, 1.0) if primary else Color(0.16, 0.18, 0.18, 1.0)
+    var pressed := normal.duplicate() as StyleBoxFlat
+    pressed.bg_color = Color(0.70, 0.73, 0.70, 1.0) if primary else Color(0.055, 0.065, 0.065, 1.0)
+    button.add_theme_stylebox_override("normal", normal)
+    button.add_theme_stylebox_override("hover", hover)
+    button.add_theme_stylebox_override("pressed", pressed)
+    button.add_theme_color_override("font_color", Color(0.045, 0.052, 0.05) if primary else Color(0.93, 0.94, 0.91))
+    button.add_theme_color_override("font_hover_color", Color(0.025, 0.03, 0.03) if primary else Color.WHITE)
+    button.add_theme_color_override("font_pressed_color", Color(0.08, 0.09, 0.08) if primary else Color(0.82, 0.84, 0.81))
 
 
 func _switch_lobby_page(current_page: Control, next_page: Control) -> void:
