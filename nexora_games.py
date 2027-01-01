@@ -1753,8 +1753,8 @@ func _material(color: Color, roughness := 0.85) -> StandardMaterial3D:
 func _asset_material(texture_path: String, color: Color, roughness := 0.92) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()
     material.albedo_color = color
-    var texture := load(texture_path) as Texture2D
-    if texture:
+    var texture := load(texture_path) as Texture2D if not texture_path.is_empty() else null
+    if texture != null:
         material.albedo_texture = texture
     material.roughness = roughness
     material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
