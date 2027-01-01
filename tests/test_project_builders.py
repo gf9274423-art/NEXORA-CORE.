@@ -966,3 +966,17 @@ def test_survival_petroleum_can_be_refined_into_gasoline_and_diesel():
     assert 'gasoline_button.pressed.connect(_refine_petroleum.bind("Gasolina"))' in source
     assert 'diesel_button.pressed.connect(_refine_petroleum.bind("Diesel"))' in source
     assert 'inventory.call("get_count", "Refinaria") <= 0' in source
+
+
+def test_survival_ores_require_pickaxe_targeting_and_persist_after_mining():
+    source = Path(nexora_games.__file__).read_text(encoding="utf-8")
+    assert 'ore_area.add_to_group("mineable_ores")' in source
+    assert 'ore_area.set_meta("ore_name", ore_name)' in source
+    assert 'ore_area.set_meta("ore_id", ore_id)' in source
+    assert "func _mine_targeted_ore() -> void:" in source
+    assert 'inventory.call("get_count", "Picareta") <= 0' in source
+    assert "query.collide_with_areas = true" in source
+    assert 'target.is_in_group("mineable_ores")' in source
+    assert 'excavation_sites[site_index]["mined_ores"] = updated_mined' in source
+    assert "_save_multiplayer_world()" in source
+    assert "mine_button.pressed.connect(_mine_targeted_ore)" in source
