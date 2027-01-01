@@ -128,6 +128,13 @@ jobs:
         shell: bash
         run: |
           godot --headless --editor --path "$PROJECT_PATH" --quit
+      - name: Diagnosticar scripts individuais do jogador e fauna
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path "$PROJECT_PATH" --check-only --script res://scripts/player.gd
+          godot --headless --path "$PROJECT_PATH" --check-only --script res://scripts/animal.gd
+
       - name: Executar teste do mundo 3D com renderizador OpenGL
         shell: bash
         run: |
