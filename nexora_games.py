@@ -5060,6 +5060,9 @@ func _unhandled_input(event: InputEvent) -> void:
         look_delta += event.relative
     elif event is InputEventKey and event.pressed and not event.echo:
         if event.keycode == KEY_ESCAPE:
+            var game_root := get_tree().current_scene
+            if is_instance_valid(game_root) and game_root.has_method("_toggle_pause"):
+                game_root.call("_toggle_pause")
             get_viewport().set_input_as_handled()
 
 
