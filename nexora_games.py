@@ -2011,7 +2011,8 @@ func _rebuild_terrain_surface() -> void:
                     carved = true
                     break
             if carved:
-                continue            var a := Vector3(x0, _terrain_height(x0, z0), z0)
+                continue
+            var a := Vector3(x0, _terrain_height(x0, z0), z0)
             var b := Vector3(x1, _terrain_height(x1, z0), z0)
             var c := Vector3(x0, _terrain_height(x0, z1), z1)
             var d := Vector3(x1, _terrain_height(x1, z1), z1)
