@@ -3882,14 +3882,23 @@ func _build_survival_environment() -> void:
     var cave_material := _asset_material("res://assets/rock.svg", Color(0.19, 0.20, 0.19), 0.98)
     for side in [-1.0, 1.0]:
         for j in range(5):
+            var boulder_body := StaticBody3D.new()
+            boulder_body.position = Vector3(side * (2.2 + float(j % 2) * 0.3), 1.2 + float(j) * 0.72, -float(j) * 1.6)
             var boulder := MeshInstance3D.new()
             var boulder_mesh := SphereMesh.new()
             boulder_mesh.radius = 1.65 if j % 2 == 0 else 1.25
             boulder_mesh.height = boulder_mesh.radius * 1.5
             boulder.mesh = boulder_mesh
-            boulder.position = Vector3(side * (2.2 + float(j % 2) * 0.3), 1.2 + float(j) * 0.72, -float(j) * 1.6)
             boulder.material_override = cave_material
-            cave.add_child(boulder)
+            boulder_body.add_child(boulder)
+            var boulder_collision := CollisionShape3D.new()
+            var boulder_shape := SphereShape3D.new()
+            boulder_shape.radius = boulder_mesh.radius * 0.88
+            boulder_collision.shape = boulder_shape
+            boulder_collision.scale = Vector3(1.0, 0.75, 1.0)
+            boulder_body.add_child(boulder_collision)
+            cave.add_child(boulder_body)
+    var roof_body := StaticBody3D.new()
     var roof := MeshInstance3D.new()
     var roof_mesh := SphereMesh.new()
     roof_mesh.radius = 3.5
@@ -3898,14 +3907,30 @@ func _build_survival_environment() -> void:
     roof.scale = Vector3(1.0, 0.7, 2.4)
     roof.position = Vector3(0, 3.5, -4.0)
     roof.material_override = cave_material
-    cave.add_child(roof)
+    roof_body.add_child(roof)
+    var roof_collision := CollisionShape3D.new()
+    var roof_shape := SphereShape3D.new()
+    roof_shape.radius = 3.35
+    roof_collision.shape = roof_shape
+    roof_collision.scale = Vector3(1.0, 0.7, 2.4)
+    roof_collision.position = roof.position
+    roof_body.add_child(roof_collision)
+    cave.add_child(roof_body)
+    var floor_body := StaticBody3D.new()
     var inner := MeshInstance3D.new()
     var inner_mesh := BoxMesh.new()
     inner_mesh.size = Vector3(3.4, 0.15, 15.0)
     inner.mesh = inner_mesh
     inner.position = Vector3(0, 0.04, -8.0)
     inner.material_override = _material(Color(0.12, 0.12, 0.11))
-    cave.add_child(inner)
+    floor_body.add_child(inner)
+    var floor_collision := CollisionShape3D.new()
+    var floor_shape := BoxShape3D.new()
+    floor_shape.size = inner_mesh.size
+    floor_collision.shape = floor_shape
+    floor_collision.position = inner.position
+    floor_body.add_child(floor_collision)
+    cave.add_child(floor_body)
     var cave_light := OmniLight3D.new()
     cave_light.position = Vector3(0, 2.0, -5.0)
     cave_light.light_color = Color(0.72, 0.78, 0.88)
