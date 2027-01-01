@@ -351,8 +351,7 @@ def multiplayer_load_world(code: str, player_id: str):
         with db_connect() as db:
             room = db.execute("SELECT host_player_id, host_online, world_state FROM multiplayer_rooms WHERE code=?", (code,)).fetchone()
             if room is None:
-                raise HTTPException(status_code=404, detail="Mundo salvo não encontrado.")
-            member = db.execute("SELECT 1 FROM multiplayer_players WHERE room_code=? AND player_id=?", (code, player_id)).fetchone()
+                raise HTTPException(status_code=404, detail="Mundo salvo não encontrado.")            member = db.execute("SELECT 1 FROM multiplayer_players WHERE room_code=? AND player_id=?", (code, player_id)).fetchone()
             if not member and not (not room["host_online"] and player_id == room["host_player_id"]):
                 raise HTTPException(status_code=403, detail="Você não participa deste mundo.")
             return {"success": True, "host_online": bool(room["host_online"]), "world_data": json.loads(room["world_state"] or "{}")}
@@ -419,15 +418,7 @@ def detect_project_request(message: str):
 
 @app.get("/ai/providers")
 def ai_provider_status():
-    """Expose provider readiness without ever returning secret credentials."""
-    return {
-        "active_provider": AI_PROVIDER if AI_PROVIDER in ("gemini", "claude") else "invalid",
-        "providers": {
-            "gemini": {"configured": bool(API_KEY), "model": MODEL_NAME},
-            "claude": {"configured": bool(ANTHROPIC_API_KEY and ANTHROPIC_MODEL),
-                       "model": ANTHROPIC_MODEL or None},
-        },
-    }
+    return {"active_provider": AI_PROVIDER if AI_PROVIDER in ("gemini", "claude") else "invalid", "providers": {"gemini": {"configured": bool(API_KEY), "model": MODEL_NAME}, "claude": {"configured": bool(ANTHROPIC_API_KEY and ANTHROPIC_MODEL), "model": ANTHROPIC_MODEL or None}}}
 
 
 @app.post("/chat")
@@ -546,21 +537,13 @@ MENSAGEM:
         if AI_PROVIDER == "claude":
             response = httpx.post(
                 "https://api.anthropic.com/v1/messages",
-                headers={
-                    "x-api-key": ANTHROPIC_API_KEY,
-                    "anthropic-version": "2023-06-01",
-                    "content-type": "application/json",
-                },
-                json={"model": ANTHROPIC_MODEL, "max_tokens": 2048,
-                      "messages": [{"role": "user", "content": prompt}]},
+                headers={"x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                json={"model": ANTHROPIC_MODEL, "max_tokens": 2048, "messages": [{"role": "user", "content": prompt}]},
                 timeout=60.0,
             )
             response.raise_for_status()
             payload = response.json()
-            answer = "\\n".join(
-                item.get("text", "") for item in payload.get("content", [])
-                if item.get("type") == "text"
-            ).strip() or "Não consegui gerar uma resposta desta vez."
+            answer = "\\n".join(item.get("text", "") for item in payload.get("content", []) if item.get("type") == "text").strip() or "Não consegui gerar uma resposta desta vez."
         else:
             result = genai.Client(api_key=API_KEY).models.generate_content(model=MODEL_NAME, contents=prompt)
             answer = (getattr(result, "text", None) or "").strip() or "Não consegui gerar uma resposta desta vez."
@@ -738,8 +721,7 @@ button.action:hover,.action:hover{background:#242f40;border-color:#68778d}
 #authPanel>.item{background:linear-gradient(145deg,#171e2a,#0f131b)!important;border:1px solid #354052!important;border-radius:22px!important;box-shadow:0 22px 70px #0008}
 #authHeading{font-size:25px;letter-spacing:-.03em}
 #chatStatus{padding:8px 4px}
-a{color:#dce7f8;text-underline-offset:3px}
-a:hover{color:#fff}
+a{color:#dce7f8;text-underline-offset:3px}a:hover{color:#fff}
 ::selection{background:#dce7f8;color:#111827}
 @keyframes nxFade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:480px){main{padding:12px 12px 22px}.panel h2{font-size:20px}.composer{border-radius:15px;padding:9px}#messages{gap:10px}.msg{padding:13px 14px}}
@@ -939,3 +921,79 @@ function applyGlobalTheme(theme){
  const radius=theme.radius+'px';
  style.textContent=':root{--nexora-accent:'+theme.accent+';--nexora-surface:'+theme.surface+';--nexora-bg:'+theme.background+'} body{background:var(--nexora-bg)} header{background:var(--nexora-bg);border-color:'+theme.surface+'} nav button{border-radius:'+(theme.tabs_style==='pills'?radius:'4px 4px 0 0')+';background:'+theme.surface+';color:'+theme.accent+';border-color:'+theme.surface+'} nav button.active{background:'+theme.accent+';color:'+theme.background+'} .msg.ai,.item{background:'+theme.surface+';border-color:'+theme.surface+';border-radius:'+(theme.chat_style==='square'?'6px':radius)+'} .msg.user{border-radius:'+(theme.chat_style==='square'?'6px':radius)+'} input,textarea{border-radius:'+radius+'}';
 }
+function showStudioTheme(theme){
+ const mock=$('studioMock');
+ mock.style.background=theme.background;mock.style.color=theme.accent;
+ mock.style.borderRadius=theme.radius+'px';
+ mock.innerHTML='';
+ const tabs=document.createElement('div');
+ tabs.style.display='flex';tabs.style.gap='8px';tabs.style.marginBottom='12px';
+ ['Chat IA','Criar jogos','Training Lab','Sistema'].forEach(label=>{
+  const chip=document.createElement('span');chip.textContent=label;
+  chip.style.cssText='padding:9px 12px;border-radius:'+theme.radius+'px;background:'+theme.surface+';color:'+theme.accent+';font-size:12px';
+  if(theme.tabs_style==='underline')chip.style.borderBottom='2px solid '+theme.accent;
+  tabs.append(chip);
+ });
+ const bubble=document.createElement('div');bubble.textContent='Olá! Vamos criar algo incrível?';
+ bubble.style.cssText='padding:14px;background:'+theme.surface+';border-radius:'+(theme.chat_style==='square'?'6px':theme.radius+'px')+';margin-bottom:8px';
+ const user=document.createElement('div');user.textContent='Deixe o nosso app mais bonito.';
+ user.style.cssText='padding:12px;background:'+theme.surface+';border-radius:'+(theme.chat_style==='square'?'6px':theme.radius+'px')+';text-align:right;margin-left:18%';
+ mock.append(tabs,bubble,user);
+}
+async function loadStudioConfig(){
+ try{const d=await api('/studio/config');studioCurrent=d.theme;showStudioTheme(studioCurrent);applyGlobalTheme(studioCurrent)}
+ catch(e){$('studioStatus').textContent=e.message}
+}
+$('studioForm').addEventListener('submit',async e=>{
+ e.preventDefault();$('studioPreview').disabled=true;$('studioStatus').textContent='A NEXORA está preparando sua prévia...';
+ try{const d=await api('/studio/preview',{method:'POST',body:JSON.stringify({instruction:$('studioPrompt').value})});studioDraft=d.theme;showStudioTheme(studioDraft);$('studioPreviewArea').style.display='block';$('studioStatus').textContent=d.message}
+ catch(err){$('studioStatus').textContent=err.message}
+ finally{$('studioPreview').disabled=false}
+});
+$('studioApply').addEventListener('click',async()=>{
+ if(!studioDraft)return;$('studioApply').disabled=true;
+ try{const d=await api('/studio/apply',{method:'POST',body:JSON.stringify({theme:studioDraft})});studioCurrent=d.theme;studioDraft=null;showStudioTheme(studioCurrent);applyGlobalTheme(studioCurrent);$('studioStatus').textContent=d.message}
+ catch(e){$('studioStatus').textContent=e.message}
+ finally{$('studioApply').disabled=false}
+});
+$('studioUndo').addEventListener('click',async()=>{
+ $('studioUndo').disabled=true;
+ try{const d=await api('/studio/undo',{method:'POST'});studioCurrent=d.theme;studioDraft=null;showStudioTheme(studioCurrent);applyGlobalTheme(studioCurrent);$('studioStatus').textContent=d.message}
+ catch(e){$('studioStatus').textContent=e.message}
+ finally{$('studioUndo').disabled=false}
+});
+async function loadSystemStatus(){
+ try{const d=await api('/system/status');$('systemStatus').textContent='Online · versão '+d.version+' · Gemini '+(d.gemini_configured?'conectado':'não configurado')+' · ativo há '+d.uptime_seconds+'s'}
+ catch(e){$('systemStatus').textContent='Não foi possível consultar: '+e.message}
+}
+$('refreshSystem').addEventListener('click',loadSystemStatus);
+$('terminalForm').addEventListener('submit',async e=>{
+ e.preventDefault();const command=$('terminalCommand').value.trim();if(!command)return;
+ const out=$('terminalOutput');out.textContent+='\\n> '+command+'\\n';$('terminalCommand').value='';
+ try{const d=await api('/system/terminal',{method:'POST',body:JSON.stringify({command})});out.textContent+=d.output+'\\n'}
+ catch(err){out.textContent+='Erro: '+err.message+'\\n'}
+ out.scrollTop=out.scrollHeight;
+});
+let nexoraProjects=[];
+function renderMyProjects(){
+ const q=($('projectSearchInput')?.value||'').trim().toLocaleLowerCase('pt-BR');
+ const filtered=nexoraProjects.filter(x=>(x.name+' '+x.project_type).toLocaleLowerCase('pt-BR').includes(q));
+ $('projectItems').replaceChildren();
+ $('projectSearchStatus').textContent=filtered.length+' de '+nexoraProjects.length+' projeto(s)';
+ if(!filtered.length){$('projectItems').textContent=q?'Nenhum projeto encontrado com esse nome.':'Você ainda não criou projetos. Peça no Chat IA para criar seu primeiro projeto.';return;}
+ filtered.forEach(x=>{
+  const el=document.createElement('article');el.className='item projectCard';
+  const title=document.createElement('strong');title.textContent=x.name;
+  const type=document.createElement('p');type.className='muted';type.textContent=x.project_type;
+  const date=document.createElement('small');date.textContent='Criado em '+new Date(x.created_at).toLocaleString('pt-BR');
+  const actions=document.createElement('div');actions.className='projectActions';
+  const link=document.createElement('a');link.href=x.download_url;link.textContent='Abrir / baixar projeto';link.className='projectOpen';link.setAttribute('aria-label','Abrir ou baixar '+x.name);
+  actions.append(link);el.append(title,type,date,actions);$('projectItems').append(el);
+ });
+}
+$('projectSearchInput').addEventListener('input',renderMyProjects);
+async function loadMyProjects(){try{const d=await api('/my-projects');nexoraProjects=d.projects||[];renderMyProjects()}catch(e){$('projectSearchStatus').textContent='Não foi possível carregar os projetos: '+e.message}}
+async function loadHistory(){try{const d=await api('/history');$('historyItems').replaceChildren();d.history.forEach(x=>{const el=document.createElement('div');el.className='item';const q=document.createElement('strong');q.textContent='Você: '+x.question;const a=document.createElement('p');a.textContent='NEXORA: '+x.answer;el.append(q,a);$('historyItems').append(el)})}catch(e){$('historyItems').textContent=e.message}}
+api('/health').then(d=>$('status').textContent=d.gemini_configured?'Online':'Online · configure a chave Gemini').catch(()=>$('status').textContent='Verifique o servidor');
+</script>
+</body></html>"""
