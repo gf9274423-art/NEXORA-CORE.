@@ -4898,10 +4898,6 @@ func _physics_process(delta: float) -> void:
     touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
 
 
-var footstep_dust_timer := 0.0
-var footstep_previous_position := Vector3.ZERO
-var footstep_surface := "terra"
-
 func _detect_ground_surface() -> String:
     var space := get_world_3d().direct_space_state
     var query := PhysicsRayQueryParameters3D.create(
