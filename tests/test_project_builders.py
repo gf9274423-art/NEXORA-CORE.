@@ -257,6 +257,10 @@ def test_survival_game_generates_expanded_open_world_map(tmp_path, monkeypatch):
     assert "var river_segments := 112" in script
     assert "_river_center_z(x0)" in script and "_river_center_z(x1)" in script
     assert "for i in range(10 if OS.has_environment(\"NEXORA_CI_SMOKE_TEST\") else 64):" in script
+    assert "terrain_noise = FastNoiseLite.new()" in script
+    assert "_build_mountain_outcrops(rng)" in script
+    assert "Afloramentos_Montanhosos_GPU" in script
+    assert "_terrain_height(spawn_x, spawn_z)" in script
     assert "Vector3(-88.0, 0.0, -82.0)" in script
 
 
