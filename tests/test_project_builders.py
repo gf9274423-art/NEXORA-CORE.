@@ -777,6 +777,11 @@ def test_survival_realism_upgrade_adds_dense_detailed_environment_and_animal_ana
     assert "elif tree_species == 3:" in script
     assert "var cone := CylinderMesh.new()" in script
     assert "var palm_leaf := CylinderMesh.new()" in script
+    assert "var leaf_mesh := SphereMesh.new()" in script
+    assert 'leaf_instance.name = "Folhas_Individuais"' in script
+    assert "leaf_batch.instance_count = individual_leaf_count" in script
+    assert 'leaf_instance.material_override = _asset_material("res://assets/foliage_pbr.jpg", Color.WHITE, 0.94)' in script
+    assert 'trunk.material_override = _asset_material("res://assets/bark_pbr.jpg"' in script
     assert "var muzzle := MeshInstance3D.new()" in script
     assert "var hoof := MeshInstance3D.new()" in script
     assert "var eye := MeshInstance3D.new()" in script
