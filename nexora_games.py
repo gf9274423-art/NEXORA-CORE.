@@ -1264,26 +1264,6 @@ func _select_survival_world(world_id: String, seed_value: int) -> void:
         lobby_layer.hide()
 
 
-func _style_lobby_button(button: Button, primary: bool) -> void:
-    var normal := StyleBoxFlat.new()
-    normal.bg_color = Color(0.34, 0.49, 0.34, 1.0) if primary else Color(0.10, 0.16, 0.16, 1.0)
-    normal.border_color = Color(0.76, 0.86, 0.67, 1.0) if primary else Color(0.35, 0.49, 0.39, 1.0)
-    normal.set_border_width_all(2)
-    normal.set_corner_radius_all(10)
-    normal.content_margin_left = 18.0
-    normal.content_margin_right = 18.0
-    var hover := normal.duplicate() as StyleBoxFlat
-    hover.bg_color = Color(0.43, 0.59, 0.41, 1.0) if primary else Color(0.16, 0.24, 0.21, 1.0)
-    var pressed := normal.duplicate() as StyleBoxFlat
-    pressed.bg_color = Color(0.24, 0.36, 0.25, 1.0) if primary else Color(0.07, 0.11, 0.12, 1.0)
-    button.add_theme_stylebox_override("normal", normal)
-    button.add_theme_stylebox_override("hover", hover)
-    button.add_theme_stylebox_override("pressed", pressed)
-    button.add_theme_color_override("font_color", Color(0.97, 0.98, 0.93))
-    button.add_theme_color_override("font_hover_color", Color.WHITE)
-    button.add_theme_color_override("font_pressed_color", Color(0.88, 0.94, 0.85))
-
-
 func _open_outfit_menu() -> void:
     var menu := AcceptDialog.new()
     menu.title = "VESTIÁRIO • ESCOLHA SUA ROUPA"
