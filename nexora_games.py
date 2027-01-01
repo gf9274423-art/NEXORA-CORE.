@@ -2758,6 +2758,10 @@ func _build_world() -> void:
             tree_collision.add_child(tree_shape)
             prop.add_child(tree_collision)
             trunk.material_override = _asset_material("res://assets/bark_pbr.jpg", Color(0.28, 0.19, 0.12), 0.98)
+            # Godot já aplica frustum culling por GeometryInstance3D;
+            # visibility_range_end acrescenta descarte por distância no Android.
+            trunk.visibility_range_end = 82.0
+            trunk.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
             prop.add_child(trunk)
             # Seis espécies visuais distintas: copa arredondada, conífera,
             # copa larga, palmeira, árvore alta e copa em camadas.
@@ -2803,6 +2807,8 @@ func _build_world() -> void:
                 var leaf_color: Color = leaf_tones[tree_species]
                 leaf_color = leaf_color.lightened(rng.randf_range(0.0, 0.12))
                 crown.material_override = _asset_material("res://assets/foliage_pbr.jpg", leaf_color, 0.96)
+                crown.visibility_range_end = 58.0
+                crown.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
                 prop.add_child(crown)
 
             # Folhas individuais em forma oval, com textura PBR e variação
@@ -2845,6 +2851,8 @@ func _build_world() -> void:
             leaf_instance.name = "Folhas_Individuais"
             leaf_instance.multimesh = leaf_batch
             leaf_instance.material_override = _asset_material("res://assets/foliage_pbr.jpg", Color.WHITE, 0.94)
+            leaf_instance.visibility_range_end = 52.0
+            leaf_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
             prop.add_child(leaf_instance)
         elif str(design.get("environment", "nature")) == "city":
             var building := MeshInstance3D.new()
