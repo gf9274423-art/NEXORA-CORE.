@@ -3945,7 +3945,7 @@ func _eat_food() -> void:
     win_label.text = "Você comeu frutas."
 
 func _drink_water() -> void:
-    if not is_instance_valid(player) or absf(player.global_position.z - _river_center_z(player.global_position.x)) > 12.0:
+    if not is_instance_valid(player) or absf(player.global_position.x) > 92.0 or absf(player.global_position.z - _river_center_z(player.global_position.x)) > 12.0:
         win_label.text = "Chegue perto do rio para beber."
         return
     thirst = min(100.0, thirst + 35.0)
@@ -3953,7 +3953,7 @@ func _drink_water() -> void:
     win_label.text = "Você bebeu água do rio."
 
 func _fish() -> void:
-    if not is_instance_valid(player) or player.global_position.distance_to(Vector3(0, 0, -22)) > 12.0:
+    if not is_instance_valid(player) or absf(player.global_position.x) > 92.0 or absf(player.global_position.z - _river_center_z(player.global_position.x)) > 12.0:
         win_label.text = "Chegue à margem do rio para pescar."
         return
     var rng := RandomNumberGenerator.new()
