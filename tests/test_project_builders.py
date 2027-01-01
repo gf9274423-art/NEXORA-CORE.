@@ -882,7 +882,8 @@ def test_survival_world_builds_deep_visible_soil_and_rock_strata():
     assert "for rock_index in range(28):" in source
     assert "rock_mesh.radial_segments = 7" in source
     assert "Underground_Lake_%d" in source
-    assert "ore_area.body_entered.connect" in source
+    assert 'ore_area.add_to_group("mineable_ores")' in source
+    assert "func _mine_targeted_ore() -> void:" in source
     assert 'var mined: Array = site.get("mined_ores", [])' in source
     assert 'excavation_sites[site_index]["mined_ores"] = updated_mined' in source
     assert "if depth < 4.5:" in source
