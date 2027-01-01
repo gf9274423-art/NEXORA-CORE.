@@ -5992,7 +5992,8 @@ def download_game(slug: str, request: Request):
     return FileResponse(archive, filename=archive.name, media_type="application/zip")
 
 
-@router.post("/games/build-apk/{slug}")def build_android_apk(slug: str, request: Request):
+@router.post("/games/build-apk/{slug}")
+def build_android_apk(slug: str, request: Request):
     user = current_user(request)
     with connect() as db:
         owned = db.execute("SELECT 1 FROM projects WHERE user_id = ? AND name = ? AND project_type = 'game'", (user["id"], safe_slug(slug))).fetchone()
