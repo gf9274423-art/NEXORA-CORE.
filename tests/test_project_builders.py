@@ -886,6 +886,10 @@ def test_survival_world_builds_deep_visible_soil_and_rock_strata():
     assert 'var mined: Array = site.get("mined_ores", [])' in source
     assert 'excavation_sites[site_index]["mined_ores"] = updated_mined' in source
     assert "if depth < 4.5:" in source
+    assert 'Shaft_Ladder_Rail_A_%d' in source
+    assert 'Shaft_Ladder_Rail_B_%d' in source
+    assert 'Shaft_Ladder_Rung_%d_%d' in source
+    assert "var rung_count := maxi(2, int(depth / 0.42))" in source
     assert "underground_root: Node3D" in source
     assert "CSGCombiner3D" not in source
     assert "world_terrain_mesh.mesh.create_trimesh_shape()" in source
