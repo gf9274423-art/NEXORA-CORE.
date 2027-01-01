@@ -1987,7 +1987,7 @@ func _terrain_height(x: float, z: float) -> float:
     for peak in peaks:
         var dx: float = (x - peak.x) / 10.5
         var dz: float = (z - peak.z) / 13.0
-        var peak_noise := abs(terrain_noise.get_noise_2d(peak.x + x * 0.22, peak.z + z * 0.22)) if str(design.get("genre", "")) == "sobrevivência" and is_instance_valid(terrain_noise) else 0.0
+        var peak_noise: float = absf(terrain_noise.get_noise_2d(peak.x + x * 0.22, peak.z + z * 0.22)) if str(design.get("genre", "")) == "sobrevivência" and is_instance_valid(terrain_noise) else 0.0
         mountains += (12.0 + peak_noise * 3.2) * exp(-((dx * dx) + (dz * dz)) * 0.5)
     var river_flatten: float = clampf((abs(z - _river_center_z(x)) - 6.0) / 8.0, 0.0, 1.0)
     var terrain_height: float = (rolling + ridge * 0.28 + mountains) * river_flatten
