@@ -134,11 +134,12 @@ def format_recent_history(rows):
 # quando o banco está em um volume persistente.
 class MultiplayerHostAction(BaseModel):
     host_player_id: str = Field(min_length=16, max_length=80)
-    host_token: str = Field(default="", max_length=100)
+    host_token: str = Field(min_length=24, max_length=100)
 
 
 class MultiplayerWorldState(BaseModel):
     player_id: str = Field(min_length=8, max_length=80)
+    host_token: str = Field(min_length=24, max_length=100)
     world_data: dict = Field(default_factory=dict)
 
 
@@ -333,11 +334,13 @@ def multiplayer_save_world(code: str, data: MultiplayerWorldState):
         raise HTTPException(status_code=413, detail="O salvamento do mundo excede o limite de 512 KB.")
     with DB_LOCK:
         with db_connect() as db:
-            room = db.execute("SELECT host_player_id FROM multiplayer_rooms WHERE code=?", (code,)).fetchone()
+            room = db.execute("SELECT host_player_id, host_token FROM multiplayer_rooms WHERE code=?", (code,)).fetchone()
             if room is None:
                 raise HTTPException(status_code=404, detail="Mundo não encontrado.")
             if room["host_player_id"] != data.player_id:
                 raise HTTPException(status_code=403, detail="Somente o anfitrião pode salvar o mundo compartilhado.")
+            if not room["host_token"] or not secrets.compare_digest(str(room["host_token"]), data.host_token):
+                raise HTTPException(status_code=403, detail="Autorização do anfitrião inválida.")
             db.execute("UPDATE multiplayer_rooms SET world_state=?, updated_at=? WHERE code=?",
                        (encoded, datetime.now(timezone.utc).timestamp(), code))
     return {"success": True, "saved": True}
@@ -370,7 +373,7 @@ def multiplayer_close_room(code: str, data: MultiplayerHostAction):
                 raise HTTPException(status_code=404, detail="Sala não encontrada.")
             if not secrets.compare_digest(str(room["host_player_id"]), data.host_player_id):
                 raise HTTPException(status_code=403, detail="Somente quem criou o mundo pode pausá-lo.")
-            if data.host_token and room["host_token"] and not secrets.compare_digest(str(room["host_token"]), data.host_token):
+            if not room["host_token"] or not secrets.compare_digest(str(room["host_token"]), data.host_token):
                 raise HTTPException(status_code=403, detail="Código de anfitrião inválido.")
             db.execute("UPDATE multiplayer_rooms SET host_online=0 WHERE code=?", (code,))
             db.execute("DELETE FROM multiplayer_players WHERE room_code=? AND player_id != ?", (code, data.host_player_id))
