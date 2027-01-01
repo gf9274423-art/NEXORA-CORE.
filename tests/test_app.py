@@ -210,3 +210,58 @@ def test_game_preview_is_generated_with_mobile_controls(tmp_path, monkeypatch):
     assert "pointermove" in preview
     assert "touch-action:none" in preview
     assert "OBJETIVO CONCLUÍDO!" in preview
+
+
+
+def test_multiplayer_world_save_requires_host_token_and_persists_snapshot():
+    client = TestClient(main.app)
+    created = client.post("/multiplayer/rooms")
+    assert created.status_code == 200
+    room = created.json()
+    code = room["room_code"]
+    player_id = room["player_id"]
+    token = room["host_token"]
+    snapshot = {"schema_version": 2, "inventory": {"madeira": 12}, "day_clock": 123.5}
+
+    denied = client.post(
+        f"/multiplayer/rooms/{code}/world",
+        json={"player_id": player_id, "host_token": "x" * 24, "world_data": snapshot},
+    )
+    assert denied.status_code == 403
+
+    saved = client.post(
+        f"/multiplayer/rooms/{code}/world",
+        json={"player_id": player_id, "host_token": token, "world_data": snapshot},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["saved"] is True
+
+    loaded = client.get(f"/multiplayer/rooms/{code}/world", params={"player_id": player_id})
+    assert loaded.status_code == 200
+    assert loaded.json()["world_data"] == snapshot
+
+
+def test_multiplayer_guest_cannot_save_or_pause_host_world():
+    client = TestClient(main.app)
+    created = client.post("/multiplayer/rooms")
+    room = created.json()
+    joined = client.post(f"/multiplayer/rooms/{room['room_code']}/join")
+    assert joined.status_code == 200
+
+    guest_save = client.post(
+        f"/multiplayer/rooms/{room['room_code']}/world",
+        json={"player_id": joined.json()["player_id"], "host_token": room["host_token"], "world_data": {"bad": True}},
+    )
+    assert guest_save.status_code == 403
+
+    guest_pause = client.post(
+        f"/multiplayer/rooms/{room['room_code']}/close",
+        json={"host_player_id": joined.json()["player_id"], "host_token": room["host_token"]},
+    )
+    assert guest_pause.status_code == 403
+
+    host_pause_without_token = client.post(
+        f"/multiplayer/rooms/{room['room_code']}/close",
+        json={"host_player_id": room["player_id"]},
+    )
+    assert host_pause_without_token.status_code == 422
