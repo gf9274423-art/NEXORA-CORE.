@@ -1802,7 +1802,7 @@ func _fur_shell_material(noise_texture: Texture2D, base_color: Color, tip_color:
     var shader := Shader.new()
     shader.code = """
 shader_type spatial;
-render_mode cull_disabled, depth_draw_alpha_prepass;
+render_mode cull_disabled, depth_prepass_alpha;
 uniform sampler2D fur_noise : source_color;
 uniform vec4 base_tint : source_color = vec4(1.0);
 uniform vec4 tip_tint : source_color = vec4(1.0);
