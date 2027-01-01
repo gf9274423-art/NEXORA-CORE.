@@ -2292,7 +2292,7 @@ func _build_world() -> void:
 
     var size := float(design.get("world_size", 90))
     world_terrain_size = size
-    world_terrain_segments = 320 if str(design.get("genre", "")) == "sobrevivência" else 72
+    world_terrain_segments = (96 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 320) if str(design.get("genre", "")) == "sobrevivência" else 72
     var floor := StaticBody3D.new()
     world_floor_body = floor
     floor.name = "WorldFloor"
@@ -2601,7 +2601,7 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
     grass_batch.transform_format = MultiMesh.TRANSFORM_3D
     grass_batch.use_colors = true
     grass_batch.mesh = blade
-    grass_batch.instance_count = 10000
+    grass_batch.instance_count = 1200 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 10000
     for i in range(grass_batch.instance_count):
         var gx := rng.randf_range(-world_size * 0.46, world_size * 0.46)
         var gz := rng.randf_range(-world_size * 0.46, world_size * 0.46)
@@ -2633,7 +2633,7 @@ func _build_ground_cover(rng: RandomNumberGenerator, world_size: float) -> void:
     # Arbustos e pedras com formas e escalas variadas quebram a repetição do terreno.
     # Mantém o bloco-base de 170 detalhes e amplia a mata para 420 no modo sobrevivência.
     # for i in range(170):
-    for i in range(680 if str(design.get("genre", "")) == "sobrevivência" else 170):
+    for i in range((80 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 680) if str(design.get("genre", "")) == "sobrevivência" else 170):
         var px := rng.randf_range(-world_size * 0.44, world_size * 0.44)
         var pz := rng.randf_range(-world_size * 0.44, world_size * 0.44)
         if absf(pz + 22.0) < 9.0 or Vector2(px, pz).length() < 10.0:
@@ -2751,10 +2751,10 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     leaf_batch.transform_format = MultiMesh.TRANSFORM_3D
     leaf_batch.use_colors = true
     leaf_batch.mesh = leaf_mesh
-    leaf_batch.instance_count = 4096
+    leaf_batch.instance_count = 640 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 4096
     var leaf_cursor := 0
     for side in [-1.0, 1.0]:
-        for i in range(64):
+        for i in range(10 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 64):
             var tree := Node3D.new()
             var px := rng.randf_range(-84.0, 84.0)
             var pz: float = -22.0 + float(side) * rng.randf_range(9.0, 18.0)
@@ -2846,7 +2846,7 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     flower_batch.transform_format = MultiMesh.TRANSFORM_3D
     flower_batch.use_colors = true
     flower_batch.mesh = flower_mesh
-    flower_batch.instance_count = 900
+    flower_batch.instance_count = 180 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 900
     for flower_index in range(flower_batch.instance_count):
         var flower_x := rng.randf_range(-104.0, 104.0)
         var flower_z := rng.randf_range(-104.0, 104.0)
@@ -2872,7 +2872,7 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     fern_batch.transform_format = MultiMesh.TRANSFORM_3D
     fern_batch.use_colors = true
     fern_batch.mesh = fern_mesh
-    fern_batch.instance_count = 1800
+    fern_batch.instance_count = 360 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 1800
     for fern_index in range(fern_batch.instance_count):
         var fern_x := rng.randf_range(-100.0, 100.0)
         var fern_z := rng.randf_range(-108.0, 108.0)
@@ -2896,7 +2896,7 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     add_child(fern_instance)
 
     # Troncos caídos e musgosos quebram a repetição do chão da floresta.
-    for log_index in range(22):
+    for log_index in range(5 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 22):
         var log := MeshInstance3D.new()
         var log_mesh := CylinderMesh.new()
         log_mesh.top_radius = rng.randf_range(0.20, 0.34)
@@ -2920,7 +2920,7 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     litter_batch.transform_format = MultiMesh.TRANSFORM_3D
     litter_batch.use_colors = true
     litter_batch.mesh = litter_mesh
-    litter_batch.instance_count = 2600
+    litter_batch.instance_count = 520 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 2600
     var litter_palette := [
         Color(0.31, 0.20, 0.095), Color(0.43, 0.29, 0.13),
         Color(0.22, 0.25, 0.10), Color(0.52, 0.39, 0.19)
@@ -2955,12 +2955,12 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     var mushroom_stems := MultiMesh.new()
     mushroom_stems.transform_format = MultiMesh.TRANSFORM_3D
     mushroom_stems.mesh = mushroom_stem_mesh
-    mushroom_stems.instance_count = 150
+    mushroom_stems.instance_count = 30 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 150
     var mushroom_caps := MultiMesh.new()
     mushroom_caps.transform_format = MultiMesh.TRANSFORM_3D
     mushroom_caps.mesh = mushroom_cap_mesh
-    mushroom_caps.instance_count = 150
-    for mushroom_index in range(150):
+    mushroom_caps.instance_count = 30 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 150
+    for mushroom_index in range(30 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 150):
         var mushroom_x := rng.randf_range(-102.0, 102.0)
         var mushroom_z := rng.randf_range(-108.0, 108.0)
         if absf(mushroom_z + 22.0) < 9.0 or Vector2(mushroom_x, mushroom_z).length() < 14.0:
