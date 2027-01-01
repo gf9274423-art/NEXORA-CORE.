@@ -360,6 +360,7 @@ var world_terrain_material: Material
 var world_terrain_size := 90.0
 var world_terrain_segments := 320
 var underground_root: Node3D
+var terrain_noise: FastNoiseLite
 
 func _ready() -> void:
     # O lobby sempre aparece ao abrir o aplicativo. O mundo é preparado
@@ -1972,16 +1973,23 @@ func _textured_material(color: Color, frequency: float, roughness := 0.92) -> St
     material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     return material
 
+func _river_center_z(x: float) -> float:
+    return -22.0 + sin(x * 0.025) * 1.6 + sin(x * 0.061 + 0.7) * 0.55
+
 func _terrain_height(x: float, z: float) -> float:
     var rolling := sin(x * 0.075) * cos(z * 0.068) * 1.05 + sin((x + z) * 0.038) * 0.62 + sin(x * 0.31 + cos(z * 0.19)) * 0.11 + cos(z * 0.27 - sin(x * 0.16)) * 0.08
+    if str(design.get("genre", "")) == "sobrevivência" and is_instance_valid(terrain_noise):
+        rolling += terrain_noise.get_noise_2d(x, z) * 2.35
+        rolling += terrain_noise.get_noise_2d(x * 2.7, z * 2.7) * 0.42
     var ridge: float = abs(sin(x * 0.052 + z * 0.031)) * 1.15
     var mountains := 0.0
     var peaks := [Vector3(-36.0, 0.0, -34.0), Vector3(35.0, 0.0, -36.0), Vector3(-37.0, 0.0, 34.0), Vector3(36.0, 0.0, 35.0), Vector3(0.0, 0.0, 41.0), Vector3(-88.0, 0.0, -82.0), Vector3(88.0, 0.0, -78.0), Vector3(-92.0, 0.0, 78.0), Vector3(90.0, 0.0, 88.0)]
     for peak in peaks:
         var dx: float = (x - peak.x) / 10.5
         var dz: float = (z - peak.z) / 13.0
-        mountains += 12.0 * exp(-((dx * dx) + (dz * dz)) * 0.5)
-    var river_flatten: float = clampf((abs(z + 22.0) - 6.0) / 8.0, 0.0, 1.0)
+        var peak_noise := abs(terrain_noise.get_noise_2d(peak.x + x * 0.22, peak.z + z * 0.22)) if str(design.get("genre", "")) == "sobrevivência" and is_instance_valid(terrain_noise) else 0.0
+        mountains += (12.0 + peak_noise * 3.2) * exp(-((dx * dx) + (dz * dz)) * 0.5)
+    var river_flatten: float = clampf((abs(z - _river_center_z(x)) - 6.0) / 8.0, 0.0, 1.0)
     var terrain_height: float = (rolling + ridge * 0.28 + mountains) * river_flatten
     # A borda do continente desce suavemente até o nível do mar.
     var half_size: float = float(design.get("world_size", 240.0)) * 0.5
@@ -2379,6 +2387,13 @@ func _build_world() -> void:
 
     var size := float(design.get("world_size", 90))
     world_terrain_size = size
+    terrain_noise = FastNoiseLite.new()
+    terrain_noise.seed = hash(str(design.get("title", "NEXORA")) + str(design.get("world_seed", 0)))
+    terrain_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    terrain_noise.frequency = 0.018
+    terrain_noise.fractal_octaves = 5
+    terrain_noise.fractal_gain = 0.48
+    terrain_noise.fractal_lacunarity = 2.05
     world_terrain_segments = (96 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 320) if str(design.get("genre", "")) == "sobrevivência" else 72
     var floor := StaticBody3D.new()
     world_floor_body = floor
@@ -3078,7 +3093,7 @@ func _update_biome_hud() -> void:
         return
     var x := player.global_position.x
     var z := player.global_position.z
-    if absf(z + 22.0) < 17.0 and absf(x) < 35.0:
+    if absf(z - _river_center_z(x)) < 17.0 and absf(x) < 35.0:
         biome_label.text = "Bioma: Mata Amazônica • Rio"
     elif x < -14.0:
         biome_label.text = "Bioma: Tundra gelada • Inverno"
@@ -3176,14 +3191,37 @@ func _build_survival_environment() -> void:
     # Rio navegável visualmente, margens rochosas e água com material translúcido.
     var water := MeshInstance3D.new()
     water.name = "Rio"
-    var water_mesh := PlaneMesh.new()
-    water_mesh.size = Vector2(176.0, 12.0)
-    water_mesh.subdivide_width = 112
-    water_mesh.subdivide_depth = 12
-    water.mesh = water_mesh
-    var water_material := _water_material(Color(0.10, 0.39, 0.55), 0.86)
+    var water_surface := SurfaceTool.new()
+    water_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var river_segments := 112
+    var river_width_steps := 8
+    for river_x in range(river_segments):
+        var x0 := -88.0 + 176.0 * float(river_x) / float(river_segments)
+        var x1 := -88.0 + 176.0 * float(river_x + 1) / float(river_segments)
+        for width_i in range(river_width_steps):
+            var side0 := float(width_i) / float(river_width_steps) - 0.5
+            var side1 := float(width_i + 1) / float(river_width_steps) - 0.5
+            var a := Vector3(x0, 0.09, _river_center_z(x0) + side0 * 12.0)
+            var b := Vector3(x1, 0.09, _river_center_z(x1) + side0 * 12.0)
+            var c := Vector3(x0, 0.09, _river_center_z(x0) + side1 * 12.0)
+            var d := Vector3(x1, 0.09, _river_center_z(x1) + side1 * 12.0)
+            water_surface.set_uv(Vector2(float(river_x) / river_segments, float(width_i) / river_width_steps))
+            water_surface.add_vertex(a)
+            water_surface.set_uv(Vector2(float(river_x) / river_segments, float(width_i + 1) / river_width_steps))
+            water_surface.add_vertex(c)
+            water_surface.set_uv(Vector2(float(river_x + 1) / river_segments, float(width_i) / river_width_steps))
+            water_surface.add_vertex(b)
+            water_surface.set_uv(Vector2(float(river_x + 1) / river_segments, float(width_i) / river_width_steps))
+            water_surface.add_vertex(b)
+            water_surface.set_uv(Vector2(float(river_x) / river_segments, float(width_i + 1) / river_width_steps))
+            water_surface.add_vertex(c)
+            water_surface.set_uv(Vector2(float(river_x + 1) / river_segments, float(width_i + 1) / river_width_steps))
+            water_surface.add_vertex(d)
+    water_surface.generate_normals()
+    water.name = "Rio_Meandrante"
+    water.mesh = water_surface.commit()
+    var water_material := _water_material(Color(0.08, 0.36, 0.52), 0.82)
     water.material_override = water_material
-    water.position = Vector3(0, 0.09, -22.0)
     add_child(water)
 
     for bank_z in [-27.2, -16.8]:
@@ -3517,7 +3555,8 @@ func _build_survival_environment() -> void:
     for i in range(7):
         var fish := Node3D.new()
         fish.name = "Peixe_Rio_%d" % i
-        fish.position = Vector3(-27.0 + float(i) * 8.5, 0.34 + float(i % 2) * 0.08, -22.0 + float(i % 3) * 1.8)
+        var fish_x := -27.0 + float(i) * 8.5
+        fish.position = Vector3(fish_x, 0.34 + float(i % 2) * 0.08, _river_center_z(fish_x) + float(i % 3) * 1.8 - 1.8)
         fish.rotation.y = float(i % 2) * PI
         var fish_body := MeshInstance3D.new()
         var fish_mesh := SphereMesh.new()
@@ -3858,7 +3897,7 @@ func _eat_food() -> void:
     win_label.text = "Você comeu frutas."
 
 func _drink_water() -> void:
-    if not is_instance_valid(player) or player.global_position.distance_to(Vector3(0, 0, -22)) > 12.0:
+    if not is_instance_valid(player) or absf(player.global_position.z - _river_center_z(player.global_position.x)) > 12.0:
         win_label.text = "Chegue perto do rio para beber."
         return
     thirst = min(100.0, thirst + 35.0)
