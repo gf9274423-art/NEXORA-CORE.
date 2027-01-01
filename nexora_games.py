@@ -2751,8 +2751,10 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     leaf_batch.transform_format = MultiMesh.TRANSFORM_3D
     leaf_batch.use_colors = true
     leaf_batch.mesh = leaf_mesh
-    leaf_batch.instance_count = 4096
+    # Folhas da copa e pequenos folíolos das lianas tropicais.
+    leaf_batch.instance_count = 4608
     var leaf_cursor := 0
+    var vine_material := _wind_material("", Color(0.10, 0.24, 0.075), 0.035, 0.72)
     for side in [-1.0, 1.0]:
         for i in range(64):
             var tree := Node3D.new()
@@ -2828,6 +2830,45 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
                     1.0
                 ))
                 leaf_cursor += 1
+
+            # Lianas pendentes quebram a repetição das copas e acrescentam
+            # vegetação vertical entre os troncos da mata tropical.
+            if i % 2 == 0:
+                var vine_length := rng.randf_range(1.7, 3.4)
+                var vine := MeshInstance3D.new()
+                var vine_mesh := CylinderMesh.new()
+                vine_mesh.top_radius = 0.012
+                vine_mesh.bottom_radius = 0.028
+                vine_mesh.height = vine_length
+                vine_mesh.radial_segments = 5
+                vine.mesh = vine_mesh
+                var vine_x := rng.randf_range(-1.35, 1.35)
+                var vine_z := rng.randf_range(-1.25, 1.25)
+                vine.position = Vector3(vine_x, height * 0.76 - vine_length * 0.5, vine_z)
+                vine.rotation.z = rng.randf_range(-0.13, 0.13)
+                vine.rotation.x = rng.randf_range(-0.13, 0.13)
+                vine.material_override = vine_material
+                tree.add_child(vine)
+
+                # Folíolos instanciados em GPU acompanham cada liana.
+                for leaflet_index in range(8):
+                    var leaflet_y := height * 0.76 - vine_length * (float(leaflet_index) + 0.5) / 8.0
+                    var leaflet_angle := rng.randf_range(0.0, TAU)
+                    var leaflet_position := tree.position + Vector3(
+                        vine_x + cos(leaflet_angle) * 0.075,
+                        leaflet_y,
+                        vine_z + sin(leaflet_angle) * 0.075
+                    )
+                    var leaflet_scale := Vector3(0.34, 0.24, 0.58)
+                    var leaflet_basis := Basis(Vector3.UP, leaflet_angle).scaled(leaflet_scale)
+                    leaf_batch.set_instance_transform(leaf_cursor, Transform3D(leaflet_basis, leaflet_position))
+                    leaf_batch.set_instance_color(leaf_cursor, Color(
+                        rng.randf_range(0.68, 0.92),
+                        rng.randf_range(0.82, 1.12),
+                        rng.randf_range(0.62, 0.88),
+                        1.0
+                    ))
+                    leaf_cursor += 1
 
     var leaf_instance := MultiMeshInstance3D.new()
     leaf_instance.name = "Folhas_Individuais_GPU"
