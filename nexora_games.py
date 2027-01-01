@@ -2083,7 +2083,7 @@ func _rebuild_underground_system() -> void:
         var center_x := float(site.get("x", 0.0))
         var center_z := float(site.get("z", 0.0))
         var surface_y := float(site.get("surface_y", _terrain_height(center_x, center_z)))
-        var depth := clampf(float(site.get("depth", 1.5)), 1.0, 12.0)
+        var depth := clampf(float(site.get("depth", 1.5)), 1.0, 24.0)
         var shaft_width := clampf(float(site.get("radius", 1.4)) * 2.0, 2.6, 3.2)
         var half_shaft := shaft_width * 0.5
         var floor_y := surface_y - depth
@@ -2218,10 +2218,10 @@ void fragment() {
 
         # Veios de minério coletáveis; o estado coletado acompanha o mundo salvo.
         var mined: Array = site.get("mined_ores", [])
-        var ore_names := ["Carvão", "Ferro", "Cobre", "Ouro", "Cristal"]
-        var ore_colors := [Color(0.12, 0.12, 0.13), Color(0.62, 0.58, 0.52), Color(0.72, 0.34, 0.16), Color(0.92, 0.70, 0.18), Color(0.24, 0.72, 0.88)]
-        var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5]
-        var ore_count := 5
+        var ore_names := ["Carvão", "Ferro", "Cobre", "Ouro", "Cristal", "Prata", "Enxofre", "Diamante"]
+        var ore_colors := [Color(0.12, 0.12, 0.13), Color(0.62, 0.58, 0.52), Color(0.72, 0.34, 0.16), Color(0.92, 0.70, 0.18), Color(0.24, 0.72, 0.88), Color(0.72, 0.76, 0.82), Color(0.88, 0.76, 0.22), Color(0.35, 0.92, 0.95)]
+        var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5, 13.0, 16.0, 20.0]
+        var ore_count := ore_names.size()
         for ore_index in range(ore_count):
             if depth < ore_depths[ore_index]:
                 continue
@@ -2338,14 +2338,14 @@ func _dig_ground() -> void:
             existing_depth = float(site.get("depth", 0.0))
             site_index = index
             break
-    if existing_depth >= 12.0:
-        win_label.text = "Esta escavação chegou a 12 m. Amplie a entrada antes de aprofundar."
+    if existing_depth >= 24.0:
+        win_label.text = "Esta escavação chegou a 24 m, o limite seguro desta área."
         return
     var surface_y := _terrain_height(ground_x, ground_z)
     if site_index < 0:
         excavation_sites.append({"x": ground_x, "z": ground_z, "surface_y": surface_y, "depth": 1.5, "radius": 1.4, "mined_ores": []})
     else:
-        excavation_sites[site_index]["depth"] = minf(existing_depth + 1.5, 12.0)
+        excavation_sites[site_index]["depth"] = minf(existing_depth + 1.5, 24.0)
     inventory.call("add_item", "Terra", 2)
     var layer_depth := existing_depth + 1.5
     var material_name := "Húmus" if layer_depth < 0.55 else ("Terra" if layer_depth < 4.0 else ("Argila" if layer_depth < 8.0 else "Cascalho"))
