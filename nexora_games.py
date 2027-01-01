@@ -2840,12 +2840,37 @@ func _build_survival_biomes(size: float, rng: RandomNumberGenerator) -> void:
         {"name": "DESERTO DAS DUNAS", "center": Vector3(size * 0.29, 0.035, 0.0), "color": Color(0.72, 0.56, 0.31), "kind": "desert"}
     ]
     for region in regions:
+        # O revestimento do bioma acompanha o relevo real; evita placas planas
+        # atravessando morros e depressões do terreno.
         var ground := MeshInstance3D.new()
-        var patch := PlaneMesh.new()
-        patch.size = Vector2(size * 0.24, size * 0.92)
-        ground.mesh = patch
-        ground.position = region["center"]
-        ground.material_override = _material(region["color"])
+        ground.name = "Solo_Bioma_" + str(region["kind"])
+        var patch_surface := SurfaceTool.new()
+        patch_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+        var patch_x_steps := 20
+        var patch_z_steps := 40
+        var patch_width := size * 0.24
+        var patch_length := size * 0.92
+        var patch_center: Vector3 = region["center"]
+        for patch_x in range(patch_x_steps):
+            for patch_z in range(patch_z_steps):
+                var x0 := patch_center.x - patch_width * 0.5 + patch_width * float(patch_x) / float(patch_x_steps)
+                var x1 := patch_center.x - patch_width * 0.5 + patch_width * float(patch_x + 1) / float(patch_x_steps)
+                var z0 := -patch_length * 0.5 + patch_length * float(patch_z) / float(patch_z_steps)
+                var z1 := -patch_length * 0.5 + patch_length * float(patch_z + 1) / float(patch_z_steps)
+                var p0 := Vector3(x0, _terrain_height(x0, z0) + 0.045, z0)
+                var p1 := Vector3(x1, _terrain_height(x1, z0) + 0.045, z0)
+                var p2 := Vector3(x0, _terrain_height(x0, z1) + 0.045, z1)
+                var p3 := Vector3(x1, _terrain_height(x1, z1) + 0.045, z1)
+                for vertex in [p0, p2, p1, p1, p2, p3]:
+                    patch_surface.set_color(region["color"])
+                    patch_surface.add_vertex(vertex)
+        patch_surface.generate_normals()
+        ground.mesh = patch_surface.commit()
+        var patch_material := StandardMaterial3D.new()
+        patch_material.vertex_color_use_as_albedo = true
+        patch_material.roughness = 1.0
+        patch_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+        ground.material_override = patch_material
         add_child(ground)
         var sign := Label3D.new()
         sign.text = str(region["name"])
@@ -2969,7 +2994,7 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
                 crown_mesh.radius = rng.randf_range(1.05, 1.95)
                 crown_mesh.height = crown_mesh.radius * rng.randf_range(1.2, 1.8)
                 crown.mesh = crown_mesh
-                var crown_angle := TAU * float(crown_index) / 10.0
+                var crown_angle := TAU * float(crown_index) / 12.0
                 crown.position = Vector3(cos(crown_angle) * rng.randf_range(0.35, 1.0), height * 0.70 + rng.randf_range(-0.15, 1.15), sin(crown_angle) * rng.randf_range(0.35, 1.0))
                 crown.scale = Vector3(rng.randf_range(0.82, 1.22), rng.randf_range(0.78, 1.28), rng.randf_range(0.82, 1.22))
                 crown.material_override = _wind_material("res://assets/foliage_pbr.jpg", Color(rng.randf_range(0.035, 0.10), rng.randf_range(0.22, 0.39), rng.randf_range(0.055, 0.15)), 0.19, 0.58)
@@ -3162,7 +3187,7 @@ func _update_biome_hud() -> void:
     elif x > 14.0:
         biome_label.text = "Bioma: Deserto das dunas"
     else:
-        biome_label.text = "Bioma: Floresta temperada"
+        biome_label.text = "Bioma: Floresta tropical"
 
 
 func _build_survival_landmarks(size: float, rng: RandomNumberGenerator) -> void:
