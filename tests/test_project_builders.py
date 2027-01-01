@@ -886,6 +886,8 @@ def test_survival_world_builds_deep_visible_soil_and_rock_strata():
     assert 'var mined: Array = site.get("mined_ores", [])' in source
     assert 'excavation_sites[site_index]["mined_ores"] = updated_mined' in source
     assert "if depth < 4.5:" in source
+    assert "if existing_depth >= 24.0:" in source
+    assert "minf(existing_depth + 1.5, 24.0)" in source
     assert 'Shaft_Ladder_Rail_A_%d' in source
     assert 'Shaft_Ladder_Rail_B_%d' in source
     assert 'Shaft_Ladder_Rung_%d_%d' in source
@@ -911,7 +913,10 @@ def test_survival_caves_use_animated_water_depth_gated_ores_and_collidable_rock_
     source = Path(nexora_games.__file__).read_text(encoding="utf-8")
     assert "var lake_shader := Shader.new()" in source
     assert "TIME * 1.15" in source
-    assert "var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5]" in source
+    assert "var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5, 13.0, 16.0, 20.0]" in source
+    assert "var ore_count := ore_names.size()" in source
+    assert '"Diamante"' in source
+    assert 'var depth := clampf(float(site.get("depth", 1.5)), 1.0, 24.0)' in source
     assert "if depth < ore_depths[ore_index]:" in source
     assert "var rock_body := StaticBody3D.new()" in source
     assert "var rock_collision := CollisionShape3D.new()" in source
