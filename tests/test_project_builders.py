@@ -770,8 +770,13 @@ def test_survival_realism_upgrade_adds_dense_detailed_environment_and_animal_ana
     assert "grass_batch.instance_count = 1200 if OS.has_environment(\"NEXORA_CI_SMOKE_TEST\") else 10000" in script
     assert "for i in range(170):" in script
     assert "for clump in range(5):" in script
-    assert "for crown_index in range(12):" in script
-    assert "for branch_index in range(8):" in script
+    assert "var tree_species := rng.randi_range(0, 5)" in script
+    assert "var leaf_tones := [" in script
+    assert "var crown_count := 10 if tree_species == 2 else (7 if tree_species == 3 else 12)" in script
+    assert "if tree_species == 1 or tree_species == 5:" in script
+    assert "elif tree_species == 3:" in script
+    assert "var cone := CylinderMesh.new()" in script
+    assert "var palm_leaf := CylinderMesh.new()" in script
     assert "var muzzle := MeshInstance3D.new()" in script
     assert "var hoof := MeshInstance3D.new()" in script
     assert "var eye := MeshInstance3D.new()" in script
