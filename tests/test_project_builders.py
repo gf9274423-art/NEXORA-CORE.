@@ -953,3 +953,16 @@ def test_survival_generator_packages_photographic_bark_and_foliage_textures(tmp_
     assert "res://assets/foliage_pbr.jpg" in script
     assert "assets/bark_pbr.jpg" in result["files"]
     assert "assets/foliage_pbr.jpg" in result["files"]
+
+
+def test_survival_petroleum_can_be_refined_into_gasoline_and_diesel():
+    source = Path(nexora_games.__file__).read_text(encoding="utf-8")
+    assert "func _craft_refinery() -> void:" in source
+    assert "func _refine_petroleum(fuel_type: String) -> void:" in source
+    assert 'inventory.call("get_count", "Petróleo") < 2' in source
+    assert 'inventory.call("add_item", "Gasolina", 3)' in source
+    assert 'inventory.call("add_item", "Diesel", 3)' in source
+    assert 'refinery_button.pressed.connect(_craft_refinery)' in source
+    assert 'gasoline_button.pressed.connect(_refine_petroleum.bind("Gasolina"))' in source
+    assert 'diesel_button.pressed.connect(_refine_petroleum.bind("Diesel"))' in source
+    assert 'inventory.call("get_count", "Refinaria") <= 0' in source
