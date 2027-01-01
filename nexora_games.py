@@ -272,6 +272,7 @@ var network_is_host := false
 var network_host_token := ""
 var world_save_timer := 0.0
 var world_load_timer := 0.0
+var local_save_timer := 0.0
 var resume_world_button: Button
 var close_room_button: Button
 var survival_enabled := false
@@ -396,11 +397,17 @@ func _initialize_game_world() -> void:
     _build_inventory_ui()
     _spawn_enemies()
     game_world_ready = true
+    if survival_enabled:
+        _load_local_survival_world()
     if pending_world_entry and is_instance_valid(lobby_layer):
         lobby_layer.hide()
 
 func _process(delta: float) -> void:
     if survival_enabled:
+        local_save_timer += delta
+        if local_save_timer >= 10.0:
+            local_save_timer = 0.0
+            _save_local_survival_world()
         _update_survival(delta)
         _update_temperature(delta)
         _update_farms(delta)
@@ -803,6 +810,7 @@ func _close_online_room() -> void:
     if not network_is_host or room_code.is_empty() or network_player_id.is_empty():
         network_status.text = "Somente o anfitrião pode pausar o mundo."
         return
+    _save_local_survival_world()
     _save_multiplayer_world("save_before_pause")
 
 func _resume_saved_world() -> void:
@@ -830,7 +838,7 @@ func _save_multiplayer_world(next_action: String = "save_world") -> void:
 func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool = true) -> void:
     if snapshot.is_empty():
         return
-    var apply_owner_state := network_is_host or (multiplayer.multiplayer_peer != null and multiplayer.is_server())
+    var apply_owner_state := (room_code.is_empty() and multiplayer.multiplayer_peer == null) or network_is_host or (multiplayer.multiplayer_peer != null and multiplayer.is_server())
     var position_data: Array = snapshot.get("player_position", [])
     if apply_player_position and apply_owner_state and is_instance_valid(player) and position_data.size() >= 3:
         player.global_position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
@@ -1508,6 +1516,32 @@ func _setup_gameplay_systems() -> void:
     var previous := SAVE_SCRIPT.load_session(active_world_id)
     if previous.get("game_title", "") == design.get("title", ""):
         inventory.call("load_items", previous.get("inventory", {}))
+
+func _local_survival_save_path() -> String:
+    var world_id := str(design.get("world_id", "main")).replace("/", "_").replace("\\", "_")
+    return "user://nexora_survival_%s_world.json" % world_id
+
+func _save_local_survival_world() -> void:
+    if not survival_enabled or not game_world_ready:
+        return
+    var snapshot := _capture_multiplayer_world()
+    snapshot["world_id"] = str(design.get("world_id", "main"))
+    snapshot["game_title"] = str(design.get("title", "NEXORA SURVIVAL"))
+    snapshot["saved_at"] = Time.get_unix_time_from_system()
+    var file := FileAccess.open(_local_survival_save_path(), FileAccess.WRITE)
+    if file:
+        file.store_string(JSON.stringify(snapshot))
+
+func _load_local_survival_world() -> void:
+    var path := _local_survival_save_path()
+    if not FileAccess.file_exists(path):
+        return
+    var file := FileAccess.open(path, FileAccess.READ)
+    if file == null:
+        return
+    var parsed = JSON.parse_string(file.get_as_text())
+    if parsed is Dictionary and str(parsed.get("world_id", "")) == str(design.get("world_id", "main")):
+        _apply_multiplayer_world(parsed)
 
 func _spawn_enemies() -> void:
     # Sobrevivência usa fauna natural; não deve gerar zumbis ou inimigos artificiais.
