@@ -2103,6 +2103,16 @@ func _rebuild_underground_system() -> void:
             _add_underground_box(underground_root, "Shaft_Wall_B_%d_%d" % [site_index, layer_index], Vector3(shaft_width, segment_height, 0.24), Vector3(center_x, segment_y, center_z + half_shaft + 0.12), layer_tint)
             segment_top = segment_bottom
 
+        # Escada fixa de madeira para entrar e sair do poço com segurança.
+        var ladder_x := center_x - half_shaft + 0.34
+        var ladder_height := maxf(depth - 0.25, 0.5)
+        _add_underground_box(underground_root, "Shaft_Ladder_Rail_A_%d" % site_index, Vector3(0.12, ladder_height, 0.12), Vector3(ladder_x, surface_y - ladder_height * 0.5 - 0.12, center_z - 0.48), Color(0.30, 0.19, 0.10))
+        _add_underground_box(underground_root, "Shaft_Ladder_Rail_B_%d" % site_index, Vector3(0.12, ladder_height, 0.12), Vector3(ladder_x, surface_y - ladder_height * 0.5 - 0.12, center_z + 0.48), Color(0.30, 0.19, 0.10))
+        var rung_count := maxi(2, int(depth / 0.42))
+        for rung_index in range(rung_count):
+            var rung_y := surface_y - 0.30 - float(rung_index) * 0.42
+            _add_underground_box(underground_root, "Shaft_Ladder_Rung_%d_%d" % [site_index, rung_index], Vector3(0.10, 0.09, 1.02), Vector3(ladder_x + 0.08, rung_y, center_z), Color(0.43, 0.29, 0.16))
+
         if depth < 4.5:
             _add_underground_box(underground_root, "Shaft_Bottom_%d" % site_index, Vector3(shaft_width, 0.24, shaft_width), Vector3(center_x, floor_y - 0.12, center_z), Color(0.34, 0.29, 0.23))
             continue
