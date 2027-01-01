@@ -2675,12 +2675,14 @@ func _build_world() -> void:
     # triangular apresente falha de colisão em algum dispositivo Android.
     var safety_floor := StaticBody3D.new()
     safety_floor.name = "WorldSafetyFloor"
-    safety_floor.position = Vector3(0.0, -0.65, 0.0)
+    # Piso de recuperação fica abaixo da profundidade máxima de escavação.
+    # Ele permanece ativo também no modo sobrevivência para impedir quedas infinitas
+    # caso a colisão da malha do terreno falhe em algum aparelho Android.
+    safety_floor.position = Vector3(0.0, -30.5, 0.0)
     var safety_collision := CollisionShape3D.new()
     var safety_shape := BoxShape3D.new()
     safety_shape.size = Vector3(size + 8.0, 1.0, size + 8.0)
     safety_collision.shape = safety_shape
-    safety_collision.disabled = str(design.get("genre", "")) == "sobrevivência"
     safety_floor.add_child(safety_collision)
     add_child(safety_floor)
 
