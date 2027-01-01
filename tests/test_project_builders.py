@@ -252,7 +252,7 @@ def test_survival_game_generates_expanded_open_world_map(tmp_path, monkeypatch):
     assert result["design"]["world_size"] == 240
     assert result["design"]["map_profile"] == "open_world_survival"
     script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
-    assert "world_terrain_segments = 320 if str(design.get(\"genre\", \"\")) == \"sobrevivência\" else 72" in script
+    assert "world_terrain_segments = (96 if OS.has_environment(\"NEXORA_CI_SMOKE_TEST\") else 320) if str(design.get(\"genre\", \"\")) == \"sobrevivência\" else 72" in script
     assert "Vector2(176.0, 12.0)" in script
     assert "range(64)" in script
     assert "Vector3(-88.0, 0.0, -82.0)" in script
@@ -756,7 +756,7 @@ def test_survival_local_saves_are_isolated_per_world():
 
 def test_survival_realism_upgrade_adds_dense_detailed_environment_and_animal_anatomy():
     script = nexora_games.MAIN_SCRIPT
-    assert "grass_batch.instance_count = 10000" in script
+    assert "grass_batch.instance_count = 1200 if OS.has_environment(\"NEXORA_CI_SMOKE_TEST\") else 10000" in script
     assert "for i in range(170):" in script
     assert "for clump in range(5):" in script
     assert "for crown_index in range(12):" in script
