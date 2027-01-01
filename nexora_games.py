@@ -1469,6 +1469,38 @@ func _on_inventory_slot_pressed(slot_index: int) -> void:
     else:
         inventory_label.text = item_name + "  •  quantidade: " + str(inventory.call("get_count", item_name))
 
+func _craft_refinery() -> void:
+    if inventory.call("get_count", "Refinaria") > 0:
+        win_label.text = "Você já possui uma refinaria."
+        return
+    if inventory.call("get_count", "Ferro") < 8 or inventory.call("get_count", "Pedra") < 12 or inventory.call("get_count", "Madeira") < 6:
+        win_label.text = "Para montar a refinaria: 8 ferros, 12 pedras e 6 madeiras."
+        return
+    inventory.call("add_item", "Ferro", -8)
+    inventory.call("add_item", "Pedra", -12)
+    inventory.call("add_item", "Madeira", -6)
+    inventory.call("add_item", "Refinaria", 1)
+    win_label.text = "Refinaria montada! Agora você pode processar petróleo."
+    _refresh_inventory_ui()
+    _save_multiplayer_world()
+
+func _refine_petroleum(fuel_type: String) -> void:
+    if inventory.call("get_count", "Refinaria") <= 0:
+        win_label.text = "Monte uma refinaria primeiro."
+        return
+    if inventory.call("get_count", "Petróleo") < 2:
+        win_label.text = "Você precisa de 2 unidades de petróleo."
+        return
+    inventory.call("add_item", "Petróleo", -2)
+    if fuel_type == "Gasolina":
+        inventory.call("add_item", "Gasolina", 3)
+        win_label.text = "Refino concluído: 3 unidades de gasolina."
+    else:
+        inventory.call("add_item", "Diesel", 3)
+        win_label.text = "Refino concluído: 3 unidades de diesel."
+    _refresh_inventory_ui()
+    _save_multiplayer_world()
+
 func _craft_armor_set() -> void:
     if inventory.call("get_count", "Pedra") < 8 or inventory.call("get_count", "Madeira") < 4:
         inventory_label.text = "Precisa de 8 pedras e 4 madeiras para fabricar o conjunto."
@@ -4707,6 +4739,18 @@ func _build_hud() -> void:
         harvest_button.text = "COLHER PLANTAÇÕES"
         harvest_button.pressed.connect(_harvest_crop)
         column.add_child(harvest_button)
+        var refinery_button := Button.new()
+        refinery_button.text = "MONTAR REFINARIA"
+        refinery_button.pressed.connect(_craft_refinery)
+        column.add_child(refinery_button)
+        var gasoline_button := Button.new()
+        gasoline_button.text = "REFINAR GASOLINA • 2 PETRÓLEOS"
+        gasoline_button.pressed.connect(_refine_petroleum.bind("Gasolina"))
+        column.add_child(gasoline_button)
+        var diesel_button := Button.new()
+        diesel_button.text = "REFINAR DIESEL • 2 PETRÓLEOS"
+        diesel_button.pressed.connect(_refine_petroleum.bind("Diesel"))
+        column.add_child(diesel_button)
         craft_table_button = Button.new()
         craft_table_button.text = "CRIAR MESA DE TRABALHO"
         craft_table_button.pressed.connect(_craft_table)
