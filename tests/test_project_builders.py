@@ -912,8 +912,8 @@ def test_survival_generator_packages_photographic_bark_and_foliage_textures(tmp_
     assets = tmp_path / result["game"] / "assets"
     bark = assets / "bark_pbr.jpg"
     foliage = assets / "foliage_pbr.jpg"
-    assert bark.is_file() and bark.read_bytes().startswith(b"\\xff\\xd8")
-    assert foliage.is_file() and foliage.read_bytes().startswith(b"\\xff\\xd8")
+    assert bark.is_file() and bark.read_bytes().startswith(b"\xff\xd8")
+    assert foliage.is_file() and foliage.read_bytes().startswith(b"\xff\xd8")
     assert bark.stat().st_size > 10000 and foliage.stat().st_size > 10000
     script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
     assert "res://assets/bark_pbr.jpg" in script
