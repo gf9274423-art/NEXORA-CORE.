@@ -3187,6 +3187,53 @@ func _build_survival_landmarks(size: float, rng: RandomNumberGenerator) -> void:
         add_child(rock_island)
 
 
+func _build_mountain_outcrops(rng: RandomNumberGenerator) -> void:
+    # Afloramentos rochosos instanciados em lote para preservar o desempenho móvel.
+    var rock_mesh := SphereMesh.new()
+    rock_mesh.radius = 1.0
+    rock_mesh.height = 1.42
+    rock_mesh.radial_segments = 10
+    rock_mesh.rings = 6
+    var batch := MultiMesh.new()
+    batch.transform_format = MultiMesh.TRANSFORM_3D
+    batch.use_colors = true
+    batch.mesh = rock_mesh
+    batch.instance_count = 48 if OS.has_environment("NEXORA_CI_SMOKE_TEST") else 144
+    var peaks := [
+        Vector2(-36.0, -34.0), Vector2(35.0, -36.0),
+        Vector2(-37.0, 34.0), Vector2(36.0, 35.0),
+        Vector2(0.0, 41.0), Vector2(-88.0, -82.0),
+        Vector2(88.0, -78.0), Vector2(-92.0, 78.0),
+        Vector2(90.0, 88.0)
+    ]
+    for i in range(batch.instance_count):
+        var peak: Vector2 = peaks[i % peaks.size()]
+        var angle := rng.randf_range(0.0, TAU)
+        var radius := rng.randf_range(7.0, 17.0)
+        var rock_x := clampf(peak.x + cos(angle) * radius, -112.0, 112.0)
+        var rock_z := clampf(peak.y + sin(angle) * radius, -112.0, 112.0)
+        var rock_scale := Vector3(
+            rng.randf_range(1.1, 2.8),
+            rng.randf_range(0.75, 1.8),
+            rng.randf_range(1.0, 2.6)
+        )
+        var rock_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(rock_scale)
+        var rock_position := Vector3(rock_x, _terrain_height(rock_x, rock_z) + rock_scale.y * 0.70, rock_z)
+        batch.set_instance_transform(i, Transform3D(rock_basis, rock_position))
+        var shade := rng.randf_range(0.78, 1.12)
+        batch.set_instance_color(i, Color(shade, shade * rng.randf_range(0.96, 1.04), shade * rng.randf_range(0.90, 1.02), 1.0))
+    var outcrops := MultiMeshInstance3D.new()
+    outcrops.name = "Afloramentos_Montanhosos_GPU"
+    outcrops.multimesh = batch
+    var stone_material := StandardMaterial3D.new()
+    stone_material.albedo_color = Color(0.39, 0.40, 0.38)
+    stone_material.vertex_color_use_as_albedo = true
+    stone_material.roughness = 0.96
+    stone_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    outcrops.material_override = stone_material
+    add_child(outcrops)
+
+
 func _build_survival_environment() -> void:
     # Rio navegável visualmente, margens rochosas e água com material translúcido.
     var water := MeshInstance3D.new()
@@ -3236,6 +3283,7 @@ func _build_survival_environment() -> void:
     var rng := RandomNumberGenerator.new()
     rng.randomize()
     _build_survival_landmarks(float(design.get("world_size", 240.0)), rng)
+    _build_mountain_outcrops(rng)
     for i in range(22):
         var rock := MeshInstance3D.new()
         var rock_mesh := SphereMesh.new()
@@ -3320,7 +3368,7 @@ func _build_survival_environment() -> void:
         elif info["biome"] == "fazenda":
             spawn_x = rng.randf_range(-9.0, 9.0)
             spawn_z = rng.randf_range(12.0, 28.0)
-        animal.position = Vector3(spawn_x, 0.0, spawn_z)
+        animal.position = Vector3(spawn_x, _terrain_height(spawn_x, spawn_z) + 0.04, spawn_z)
         var animal_size: float = float(info["size"])
 
         # Esqueleto procedural real: ossos controlam as articulacoes por BoneAttachment3D.
