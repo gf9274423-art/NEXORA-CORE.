@@ -4951,7 +4951,7 @@ func _build_hud() -> void:
         diesel_button.pressed.connect(_refine_petroleum.bind("Diesel"))
         column.add_child(diesel_button)
         var recipe_hint := Label.new()
-        recipe_hint.text = "RECEITAS • Mesa: 4 madeiras + 2 pedras | Machado: 3 madeiras + 2 pedras | Picareta: 2 madeiras + 3 pedras | Foice: 2 madeiras + 2 pedras | Enxada: 3 madeiras + 1 pedra"
+        recipe_hint.text = "RECEITAS E CUSTOS\\nMesa de trabalho: 4 madeiras + 2 pedras\\nMachado: 3 madeiras + 2 pedras (mesa)\\nPicareta: 2 madeiras + 3 pedras (mesa)\\nFoice: 2 madeiras + 2 pedras (mesa)\\nEnxada: 3 madeiras + 1 pedra (mesa)\\nConjunto de couro: 4 madeiras + 8 pedras\\nParede: 4 madeiras • Telhado: 3 • Piso: 5 • Porta: 3\\nCarro: 14 madeiras + 8 pedras • Barco: 10 + 2 • Avião: 20 + 12\\nRefinaria: 6 madeiras + 12 pedras + 8 ferros\\nCombustível: 2 petróleos = 3 gasolinas ou 3 diesels"
         recipe_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         column.add_child(recipe_hint)
         craft_table_button = Button.new()
