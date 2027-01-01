@@ -2863,6 +2863,55 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     flower_instance.material_override = _wind_material("", Color.WHITE, 0.035, 0.9)
     add_child(flower_instance)
 
+
+    # Samambaias de sub-bosque em lote GPU: folhas arqueadas e variação de escala.
+    var fern_mesh := QuadMesh.new()
+    fern_mesh.size = Vector2(0.22, 0.78)
+    var fern_batch := MultiMesh.new()
+    fern_batch.transform_format = MultiMesh.TRANSFORM_3D
+    fern_batch.use_colors = true
+    fern_batch.mesh = fern_mesh
+    fern_batch.instance_count = 1800
+    for fern_index in range(fern_batch.instance_count):
+        var fern_x := rng.randf_range(-100.0, 100.0)
+        var fern_z := rng.randf_range(-108.0, 108.0)
+        if absf(fern_z + 22.0) < 8.0 or Vector2(fern_x, fern_z).length() < 12.0:
+            fern_z += 14.0
+        var fern_height := rng.randf_range(0.65, 1.35)
+        var fern_angle := rng.randf_range(0.0, TAU)
+        var fern_basis := Basis(Vector3.UP, fern_angle).scaled(Vector3(fern_height, fern_height, fern_height))
+        var fern_position := Vector3(fern_x, _terrain_height(fern_x, fern_z) + 0.38 * fern_height, fern_z)
+        fern_batch.set_instance_transform(fern_index, Transform3D(fern_basis, fern_position))
+        fern_batch.set_instance_color(fern_index, Color(
+            rng.randf_range(0.58, 0.88),
+            rng.randf_range(0.78, 1.08),
+            rng.randf_range(0.52, 0.78),
+            0.92
+        ))
+    var fern_instance := MultiMeshInstance3D.new()
+    fern_instance.name = "Samambaias_SubBosque_GPU"
+    fern_instance.multimesh = fern_batch
+    fern_instance.material_override = _wind_material("res://assets/leaves.svg", Color(0.48, 0.78, 0.34, 0.92), 0.075, 0.82)
+    add_child(fern_instance)
+
+    # Troncos caídos e musgosos quebram a repetição do chão da floresta.
+    for log_index in range(22):
+        var log := MeshInstance3D.new()
+        var log_mesh := CylinderMesh.new()
+        log_mesh.top_radius = rng.randf_range(0.20, 0.34)
+        log_mesh.bottom_radius = log_mesh.top_radius * rng.randf_range(0.92, 1.12)
+        log_mesh.height = rng.randf_range(2.2, 4.8)
+        log_mesh.radial_segments = 8
+        log.mesh = log_mesh
+        var log_x := rng.randf_range(-96.0, 96.0)
+        var log_z := rng.randf_range(-108.0, 108.0)
+        if absf(log_z + 22.0) < 9.0 or Vector2(log_x, log_z).length() < 13.0:
+            log_z += 18.0
+        log.position = Vector3(log_x, _terrain_height(log_x, log_z) + log_mesh.top_radius * 0.72, log_z)
+        log.rotation = Vector3(rng.randf_range(-0.10, 0.10), rng.randf_range(0.0, TAU), PI * 0.5 + rng.randf_range(-0.12, 0.12))
+        log.material_override = _asset_material("res://assets/bark.svg", Color(0.19, 0.13, 0.075), 0.98)
+        add_child(log)
+
 func _update_biome_hud() -> void:
     if not is_instance_valid(player) or not is_instance_valid(biome_label):
         return
