@@ -5120,7 +5120,8 @@ func _physics_process(delta: float) -> void:
         hair_root.rotation.x += hair_angular_velocity.x * delta
         hair_root.rotation.z += hair_angular_velocity.y * delta
     _update_footstep_dust(delta)
-    touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
+    if move_touch_index == -1:
+        touch_move = touch_move.move_toward(Vector2.ZERO, delta * 1.8)
 
 
 func _detect_ground_surface() -> String:
