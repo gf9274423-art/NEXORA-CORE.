@@ -662,6 +662,11 @@ func _capture_multiplayer_world() -> Dictionary:
         "body_temperature": body_temperature,
         "day_clock": day_clock,
         "weather_index": weather_index,
+        "wetness_level": wetness_level,
+        "night_state": night_state,
+        "collected": collected,
+        "cleared_vegetation": cleared_vegetation,
+        "civilization_level": civilization_level,
         "buildings": [],
         "farms": [],
         "prepared_ground": prepared_ground.map(func(cell): return [cell.x, cell.y]),
@@ -834,8 +839,10 @@ func _save_multiplayer_world(next_action: String = "save_world") -> void:
     if not network_is_host or room_code.is_empty() or network_player_id.is_empty():
         return
     var snapshot: Dictionary = _capture_multiplayer_world()
+    snapshot["schema_version"] = 2
+    snapshot["saved_at"] = Time.get_unix_time_from_system()
     _network_request("/multiplayer/rooms/%s/world" % room_code, HTTPClient.METHOD_POST,
-        {"player_id": network_player_id, "world_data": snapshot}, next_action)
+        {"player_id": network_player_id, "host_token": network_host_token, "world_data": snapshot}, next_action)
 
 func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool = true) -> void:
     if snapshot.is_empty():
@@ -864,6 +871,11 @@ func _apply_multiplayer_world(snapshot: Dictionary, apply_player_position: bool 
     _rebuild_underground_system()
     day_clock = float(snapshot.get("day_clock", day_clock))
     weather_index = int(snapshot.get("weather_index", weather_index))
+    wetness_level = float(snapshot.get("wetness_level", wetness_level))
+    night_state = bool(snapshot.get("night_state", night_state))
+    collected = int(snapshot.get("collected", collected))
+    cleared_vegetation = int(snapshot.get("cleared_vegetation", cleared_vegetation))
+    civilization_level = int(snapshot.get("civilization_level", civilization_level))
     for old_piece in get_tree().get_nodes_in_group("survival_buildings"):
         old_piece.queue_free()
     for building in snapshot.get("buildings", []):
