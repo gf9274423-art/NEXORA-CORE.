@@ -16,6 +16,7 @@ from nexora_evolution import router as evolution_router, assess_upgrade
 from nexora_terminal import router as terminal_router
 from nexora_accounts import router as accounts_router, current_user
 from nexora_operations import router as operations_router, create_startup_backup
+from nexora_tripo import router as tripo_router
 
 try:
     from google import genai
@@ -36,6 +37,7 @@ app.include_router(evolution_router)
 app.include_router(terminal_router)
 app.include_router(accounts_router)
 app.include_router(operations_router)
+app.include_router(tripo_router)
 
 
 def db_connect():
