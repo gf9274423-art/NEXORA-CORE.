@@ -5355,31 +5355,31 @@ func _build_touch_controls() -> void:
     joystick_base = ColorRect.new()
     joystick_base.name = "JoystickBase"
     joystick_base.color = Color(0.10, 0.13, 0.16, 0.38)
-    joystick_base.size = Vector2(132, 132)
+    joystick_base.size = Vector2(184, 184)
     joystick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-    joystick_base.position = Vector2(34, -166)
+    joystick_base.position = Vector2(28, -224)
     joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
     layer.add_child(joystick_base)
     joystick_knob = ColorRect.new()
     joystick_knob.name = "JoystickKnob"
     joystick_knob.color = Color(0.78, 0.84, 0.88, 0.72)
-    joystick_knob.size = Vector2(54, 54)
-    joystick_knob.position = Vector2(39, 39)
+    joystick_knob.size = Vector2(76, 76)
+    joystick_knob.position = Vector2(54, 54)
     joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
     joystick_base.add_child(joystick_knob)
     jump_button = Button.new()
     jump_button.text = "PULAR"
-    jump_button.custom_minimum_size = Vector2(112, 64)
+    jump_button.custom_minimum_size = Vector2(156, 88)
     jump_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    jump_button.position = Vector2(-132, -104)
-    jump_button.add_theme_font_size_override("font_size", 18)
+    jump_button.position = Vector2(-174, -124)
+    jump_button.add_theme_font_size_override("font_size", 22)
     layer.add_child(jump_button)
     jump_button.pressed.connect(_jump)
     crouch_button = Button.new()
     crouch_button.text = "AGACHAR"
-    crouch_button.custom_minimum_size = Vector2(116, 52)
+    crouch_button.custom_minimum_size = Vector2(148, 66)
     crouch_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    crouch_button.position = Vector2(-270, -104)
+    crouch_button.position = Vector2(-166, -204)
     layer.add_child(crouch_button)
     crouch_button.pressed.connect(_toggle_crouch)
 
@@ -5438,28 +5438,34 @@ func _unhandled_input(event: InputEvent) -> void:
     var split := viewport_size.x * 0.48
     if event is InputEventScreenTouch:
         if event.pressed:
-            if event.position.x <= viewport_size.x * 0.42 and event.position.y >= viewport_size.y - 250.0 and move_touch_index == -1:
+            if event.position.x <= viewport_size.x * 0.48 and event.position.y >= viewport_size.y - 290.0 and move_touch_index == -1:
                 move_touch_index = event.index
-                touch_origin = Vector2(100.0, viewport_size.y - 100.0)
+                touch_origin = Vector2(120.0, viewport_size.y - 132.0)
                 touch_active = true
-                touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)
+                touch_move = ((event.position - touch_origin) / 76.0).limit_length(1.0)
                 _update_joystick_visual()
-            elif event.position.x > split and look_touch_index == -1:
+                get_viewport().set_input_as_handled()
+            elif event.position.x >= viewport_size.x * 0.52 and look_touch_index == -1:
                 look_touch_index = event.index
+                get_viewport().set_input_as_handled()
         else:
             if event.index == move_touch_index:
                 move_touch_index = -1
                 touch_active = false
                 touch_move = Vector2.ZERO
                 _update_joystick_visual()
+                get_viewport().set_input_as_handled()
             if event.index == look_touch_index:
                 look_touch_index = -1
+                get_viewport().set_input_as_handled()
     elif event is InputEventScreenDrag:
         if event.index == look_touch_index:
             look_delta += event.relative
+            get_viewport().set_input_as_handled()
         elif event.index == move_touch_index and touch_active:
-            touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)
+            touch_move = ((event.position - touch_origin) / 76.0).limit_length(1.0)
             _update_joystick_visual()
+            get_viewport().set_input_as_handled()
     elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
         look_delta += event.relative
     elif event is InputEventKey and event.pressed and not event.echo:
@@ -5473,7 +5479,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _update_joystick_visual() -> void:
     if not is_instance_valid(joystick_knob):
         return
-    joystick_knob.position = Vector2(39, 39) + touch_move * 36.0
+    joystick_knob.position = Vector2(54, 54) + touch_move * 48.0
 
 func _physics_process(delta: float) -> void:
     var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
