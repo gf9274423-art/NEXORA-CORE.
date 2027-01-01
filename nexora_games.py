@@ -2218,9 +2218,9 @@ void fragment() {
 
         # Veios de minério coletáveis; o estado coletado acompanha o mundo salvo.
         var mined: Array = site.get("mined_ores", [])
-        var ore_names := ["Carvão", "Ferro", "Cobre", "Ouro", "Cristal", "Prata", "Enxofre", "Diamante"]
-        var ore_colors := [Color(0.12, 0.12, 0.13), Color(0.62, 0.58, 0.52), Color(0.72, 0.34, 0.16), Color(0.92, 0.70, 0.18), Color(0.24, 0.72, 0.88), Color(0.72, 0.76, 0.82), Color(0.88, 0.76, 0.22), Color(0.35, 0.92, 0.95)]
-        var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5, 13.0, 16.0, 20.0]
+        var ore_names := ["Carvão", "Ferro", "Cobre", "Ouro", "Cristal", "Prata", "Enxofre", "Diamante", "Petróleo"]
+        var ore_colors := [Color(0.12, 0.12, 0.13), Color(0.62, 0.58, 0.52), Color(0.72, 0.34, 0.16), Color(0.92, 0.70, 0.18), Color(0.24, 0.72, 0.88), Color(0.72, 0.76, 0.82), Color(0.88, 0.76, 0.22), Color(0.35, 0.92, 0.95), Color(0.035, 0.028, 0.022)]
+        var ore_depths := [4.5, 5.5, 7.0, 9.0, 10.5, 13.0, 16.0, 20.0, 22.0]
         var ore_count := ore_names.size()
         for ore_index in range(ore_count):
             if depth < ore_depths[ore_index]:
