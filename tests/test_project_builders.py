@@ -272,7 +272,7 @@ def test_survival_grass_and_tree_leaves_use_time_based_wind_shader(tmp_path, mon
     assert "sin(phase + VERTEX.y * 2.8)" in script
     assert "TIME * wind_frequency" in script
     assert "grass_material := _wind_material" in script
-    assert 'crown.material_override = _wind_material("res://assets/leaves.svg"' in script
+    assert 'crown.material_override = _wind_material("res://assets/foliage_pbr.jpg"' in script
 
 
 def test_survival_rain_gradually_wets_terrain_and_rocks(tmp_path, monkeypatch):
