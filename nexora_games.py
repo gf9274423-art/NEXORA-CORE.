@@ -4668,6 +4668,8 @@ var camera: Camera3D
 var touch_move := Vector2.ZERO
 var touch_origin := Vector2.ZERO
 var touch_active := false
+var move_touch_index := -1
+var look_touch_index := -1
 var joystick_base: ColorRect
 var joystick_knob: ColorRect
 var look_delta := Vector2.ZERO
@@ -5031,21 +5033,35 @@ func _unhandled_input(event: InputEvent) -> void:
     var viewport_size := get_viewport().get_visible_rect().size
     var split := viewport_size.x * 0.48
     if event is InputEventScreenTouch:
-        if event.pressed and event.position.x <= minf(220.0, split) and event.position.y >= viewport_size.y - 250.0:
-            touch_origin = Vector2(100.0, viewport_size.y - 100.0)
-            touch_active = true
-            touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)
-            _update_joystick_visual()
-        elif not event.pressed:
-            touch_active = false
-            touch_move = Vector2.ZERO
-            _update_joystick_visual()
+        if event.pressed:
+            if event.position.x <= viewport_size.x * 0.42 and event.position.y >= viewport_size.y - 250.0 and move_touch_index == -1:
+                move_touch_index = event.index
+                touch_origin = Vector2(100.0, viewport_size.y - 100.0)
+                touch_active = true
+                touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)
+                _update_joystick_visual()
+            elif event.position.x > split and look_touch_index == -1:
+                look_touch_index = event.index
+        else:
+            if event.index == move_touch_index:
+                move_touch_index = -1
+                touch_active = false
+                touch_move = Vector2.ZERO
+                _update_joystick_visual()
+            if event.index == look_touch_index:
+                look_touch_index = -1
     elif event is InputEventScreenDrag:
-        if event.position.x > split:
+        if event.index == look_touch_index:
             look_delta += event.relative
-        elif touch_active:
+        elif event.index == move_touch_index and touch_active:
             touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)
             _update_joystick_visual()
+    elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+        look_delta += event.relative
+    elif event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode == KEY_ESCAPE:
+            get_viewport().set_input_as_handled()
+
 
 func _update_joystick_visual() -> void:
     if not is_instance_valid(joystick_knob):
