@@ -997,7 +997,8 @@ func _build_lobby() -> void:
     panel.custom_minimum_size = Vector2(minf(520.0, screen_width - 36.0), 0)
     var panel_style := StyleBoxFlat.new()
     panel_style.bg_color = Color(0.035, 0.043, 0.045, 0.98)
-    panel_style.border_color = Color(0.31, 0.34, 0.34, 1.0)    panel_style.set_border_width_all(1)
+    panel_style.border_color = Color(0.31, 0.34, 0.34, 1.0)
+    panel_style.set_border_width_all(1)
     panel_style.set_corner_radius_all(18)
     panel_style.content_margin_left = 22.0
     panel_style.content_margin_right = 22.0
