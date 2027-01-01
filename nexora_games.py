@@ -360,6 +360,7 @@ var world_terrain_material: Material
 var world_terrain_size := 90.0
 var world_terrain_segments := 320
 var underground_root: Node3D
+var underground_rock_texture: Texture2D
 var terrain_noise: FastNoiseLite
 
 func _ready() -> void:
@@ -2085,7 +2086,12 @@ func _add_underground_box(parent: Node3D, node_name: String, box_size: Vector3, 
     var box_mesh := BoxMesh.new()
     box_mesh.size = box_size
     visual.mesh = box_mesh
-    visual.material_override = _material(tint)
+    var rock_material := StandardMaterial3D.new()
+    rock_material.albedo_color = tint
+    rock_material.albedo_texture = _get_underground_rock_texture()
+    rock_material.roughness = 0.96
+    rock_material.uv1_triplanar = true
+    visual.material_override = rock_material
     body.add_child(visual)
     var collision := CollisionShape3D.new()
     var box_shape := BoxShape3D.new()
@@ -2094,6 +2100,22 @@ func _add_underground_box(parent: Node3D, node_name: String, box_size: Vector3, 
     body.add_child(collision)
     parent.add_child(body)
     return body
+
+func _get_underground_rock_texture() -> Texture2D:
+    if is_instance_valid(underground_rock_texture):
+        return underground_rock_texture
+    var noise := FastNoiseLite.new()
+    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    noise.frequency = 0.075
+    noise.fractal_octaves = 4
+    noise.fractal_gain = 0.52
+    var texture := NoiseTexture2D.new()
+    texture.noise = noise
+    texture.width = 256
+    texture.height = 256
+    texture.seamless = true
+    underground_rock_texture = texture
+    return underground_rock_texture
 
 func _rebuild_underground_system() -> void:
     if is_instance_valid(underground_root):
@@ -2314,6 +2336,41 @@ void fragment() {
             rock_collision.shape = rock_shape
             rock_body.add_child(rock_collision)
             underground_root.add_child(rock_body)
+
+        # Cristais naturais em pequenos agrupamentos, com colisão física.
+        for crystal_cluster in range(4):
+            var cluster_in_side := crystal_cluster % 2 == 1
+            var cluster_x := side_x if cluster_in_side else chamber_x
+            var cluster_z := center_z + (-side_depth * 0.34 if crystal_cluster < 2 else side_depth * 0.34)
+            for crystal_index in range(5):
+                var crystal_body := StaticBody3D.new()
+                crystal_body.name = "Cave_Crystal_%d_%d_%d" % [site_index, crystal_cluster, crystal_index]
+                crystal_body.position = Vector3(cluster_x + cave_rng.randf_range(-0.65, 0.65), floor_y + 0.48, cluster_z + cave_rng.randf_range(-0.55, 0.55))
+                var crystal_visual := MeshInstance3D.new()
+                var crystal_mesh := CylinderMesh.new()
+                crystal_mesh.top_radius = 0.015
+                crystal_mesh.bottom_radius = cave_rng.randf_range(0.10, 0.19)
+                crystal_mesh.height = cave_rng.randf_range(0.55, 1.25)
+                crystal_mesh.radial_segments = 6
+                crystal_visual.mesh = crystal_mesh
+                crystal_visual.position.y = crystal_mesh.height * 0.5
+                crystal_visual.rotation = Vector3(cave_rng.randf_range(-0.18, 0.18), cave_rng.randf_range(0.0, TAU), cave_rng.randf_range(-0.18, 0.18))
+                var crystal_material := StandardMaterial3D.new()
+                crystal_material.albedo_color = [Color(0.18, 0.66, 0.82), Color(0.35, 0.48, 0.88), Color(0.24, 0.78, 0.72)][crystal_index % 3]
+                crystal_material.metallic = 0.22
+                crystal_material.roughness = 0.24
+                crystal_material.emission_enabled = true
+                crystal_material.emission = crystal_material.albedo_color * 0.16
+                crystal_visual.material_override = crystal_material
+                crystal_body.add_child(crystal_visual)
+                var crystal_collision := CollisionShape3D.new()
+                var crystal_shape := CylinderShape3D.new()
+                crystal_shape.radius = crystal_mesh.bottom_radius * 0.72
+                crystal_shape.height = crystal_mesh.height
+                crystal_collision.shape = crystal_shape
+                crystal_collision.position.y = crystal_mesh.height * 0.5
+                crystal_body.add_child(crystal_collision)
+                underground_root.add_child(crystal_body)
 
         # Estalactites e estalagmites nas bordas das câmaras, sem fechar a rota.
         for formation_index in range(12):
