@@ -2760,7 +2760,7 @@ func _build_world() -> void:
             trunk.material_override = _asset_material("res://assets/bark_pbr.jpg", Color(0.28, 0.19, 0.12), 0.98)
             # Godot já aplica frustum culling por GeometryInstance3D;
             # visibility_range_end acrescenta descarte por distância no Android.
-            trunk.visibility_range_end = 82.0
+            trunk.visibility_range_end = 48.0
             trunk.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
             prop.add_child(trunk)
             # Seis espécies visuais distintas: copa arredondada, conífera,
@@ -2807,7 +2807,7 @@ func _build_world() -> void:
                 var leaf_color: Color = leaf_tones[tree_species]
                 leaf_color = leaf_color.lightened(rng.randf_range(0.0, 0.12))
                 crown.material_override = _asset_material("res://assets/foliage_pbr.jpg", leaf_color, 0.96)
-                crown.visibility_range_end = 58.0
+                crown.visibility_range_end = 48.0
                 crown.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
                 prop.add_child(crown)
 
@@ -2851,9 +2851,42 @@ func _build_world() -> void:
             leaf_instance.name = "Folhas_Individuais"
             leaf_instance.multimesh = leaf_batch
             leaf_instance.material_override = _asset_material("res://assets/foliage_pbr.jpg", Color.WHITE, 0.94)
-            leaf_instance.visibility_range_end = 52.0
+            leaf_instance.visibility_range_end = 42.0
             leaf_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
             prop.add_child(leaf_instance)
+
+            # LOD distante: um tronco e uma copa de baixa geometria substituem
+            # a árvore detalhada, reduzindo draw calls e vértices no celular.
+            var distant_lod := Node3D.new()
+            distant_lod.name = "Arvore_LOD_Distante"
+            var distant_trunk := MeshInstance3D.new()
+            var distant_trunk_mesh := CylinderMesh.new()
+            distant_trunk_mesh.top_radius = 0.13
+            distant_trunk_mesh.bottom_radius = 0.19
+            distant_trunk_mesh.height = trunk_mesh.height
+            distant_trunk_mesh.radial_segments = 5
+            distant_trunk.mesh = distant_trunk_mesh
+            distant_trunk.position.y = trunk_mesh.height * 0.5
+            distant_trunk.material_override = trunk.material_override
+            distant_trunk.visibility_range_begin = 46.0
+            distant_trunk.visibility_range_end = 125.0
+            distant_trunk.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+            distant_lod.add_child(distant_trunk)
+
+            var distant_crown := MeshInstance3D.new()
+            var distant_crown_mesh := SphereMesh.new()
+            distant_crown_mesh.radius = 1.05
+            distant_crown_mesh.height = 2.0
+            distant_crown_mesh.radial_segments = 6
+            distant_crown_mesh.rings = 3
+            distant_crown.mesh = distant_crown_mesh
+            distant_crown.position.y = trunk_mesh.height + 0.8
+            distant_crown.material_override = _asset_material("res://assets/foliage_pbr.jpg", leaf_tones[tree_species], 0.96)
+            distant_crown.visibility_range_begin = 46.0
+            distant_crown.visibility_range_end = 125.0
+            distant_crown.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+            distant_lod.add_child(distant_crown)
+            prop.add_child(distant_lod)
         elif str(design.get("environment", "nature")) == "city":
             var building := MeshInstance3D.new()
             var building_mesh := BoxMesh.new()
