@@ -2276,18 +2276,10 @@ void fragment() {
             ore_shape.radius = 0.85
             ore_collision.shape = ore_shape
             ore_area.add_child(ore_collision)
-            ore_area.body_entered.connect(func(body: Node3D):
-                if body != player or not is_instance_valid(inventory):
-                    return
-                inventory.call("add_item", ore_name, 1)
-                var updated_mined: Array = excavation_sites[site_index].get("mined_ores", [])
-                updated_mined.append(ore_id)
-                excavation_sites[site_index]["mined_ores"] = updated_mined
-                ore_area.queue_free()
-                win_label.text = "Minério coletado: " + ore_name
-                _refresh_inventory_ui()
-                _save_multiplayer_world()
-            )
+            ore_area.add_to_group("mineable_ores")
+            ore_area.set_meta("ore_name", ore_name)
+            ore_area.set_meta("ore_id", ore_id)
+            ore_area.set_meta("site_index", site_index)
             underground_root.add_child(ore_area)
 
         # Formações rochosas irregulares para quebrar a geometria retangular da câmara.
@@ -2343,6 +2335,48 @@ void fragment() {
             formation.material_override = _material(Color(0.38, 0.36, 0.32))
             underground_root.add_child(formation)
 
+func _mine_targeted_ore() -> void:
+    if not survival_enabled:
+        return
+    if inventory.call("get_count", "Picareta") <= 0:
+        win_label.text = "Você precisa de uma picareta para minerar."
+        return
+    if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
+        win_label.text = "Somente o anfitrião pode minerar neste mundo."
+        return
+    if not room_code.is_empty() and not network_is_host:
+        win_label.text = "Somente o anfitrião pode minerar neste mundo."
+        return
+    var active_camera := get_viewport().get_camera_3d()
+    if active_camera == null:
+        win_label.text = "Câmera indisponível."
+        return
+    var viewport_size := get_viewport().get_visible_rect().size
+    var screen_center := viewport_size * 0.5
+    var ray_origin := active_camera.project_ray_origin(screen_center)
+    var ray_end := ray_origin + active_camera.project_ray_normal(screen_center) * 4.5
+    var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_end)
+    query.collide_with_areas = true
+    var hit := get_world_3d().direct_space_state.intersect_ray(query)
+    var target = hit.get("collider")
+    if not (target is Area3D) or not target.is_in_group("mineable_ores"):
+        win_label.text = "Mire em um veio de minério próximo para minerar."
+        return
+    var ore_name := str(target.get_meta("ore_name", "Minério"))
+    var ore_id := str(target.get_meta("ore_id", ""))
+    var site_index := int(target.get_meta("site_index", -1))
+    if site_index < 0 or site_index >= excavation_sites.size():
+        win_label.text = "Este veio não pertence mais a uma escavação ativa."
+        return
+    inventory.call("add_item", ore_name, 1)
+    var updated_mined: Array = excavation_sites[site_index].get("mined_ores", [])
+    if not updated_mined.has(ore_id):
+        updated_mined.append(ore_id)
+    excavation_sites[site_index]["mined_ores"] = updated_mined
+    target.queue_free()
+    win_label.text = "Minério minerado: " + ore_name
+    _refresh_inventory_ui()
+    _save_multiplayer_world()
 func _dig_ground() -> void:
     if not survival_enabled:
         return
@@ -4788,6 +4822,11 @@ func _build_hud() -> void:
         dig_button.custom_minimum_size.y = 44
         dig_button.pressed.connect(_dig_ground)
         column.add_child(dig_button)
+        var mine_button := Button.new()
+        mine_button.text = "MINERAR VEIO • USAR PICARETA"
+        mine_button.custom_minimum_size.y = 44
+        mine_button.pressed.connect(_mine_targeted_ore)
+        column.add_child(mine_button)
         wall_button = Button.new()
         wall_button.text = "CONSTRUIR PAREDE"
         wall_button.pressed.connect(_build_wall)
