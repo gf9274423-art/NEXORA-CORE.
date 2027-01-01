@@ -3011,7 +3011,8 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
     var litter_palette := [
         Color(0.31, 0.20, 0.095), Color(0.43, 0.29, 0.13),
         Color(0.22, 0.25, 0.10), Color(0.52, 0.39, 0.19)
-    ]    for litter_index in range(litter_batch.instance_count):
+    ]
+    for litter_index in range(litter_batch.instance_count):
         var litter_x := rng.randf_range(-106.0, 106.0)
         var litter_z := rng.randf_range(-110.0, 110.0)
         if absf(litter_z + 22.0) < 9.0 or Vector2(litter_x, litter_z).length() < 13.0:
