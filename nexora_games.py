@@ -2758,6 +2758,21 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
             trunk.position.y = height * 0.5
             trunk.material_override = _asset_material("res://assets/bark.svg", Color(0.25, 0.16, 0.09), 0.98)
             tree.add_child(trunk)
+            # Raízes tabulares expostas dão escala e ancoragem visual às árvores tropicais.
+            for root_index in range(5):
+                var root := MeshInstance3D.new()
+                var root_mesh := CylinderMesh.new()
+                root_mesh.top_radius = 0.035
+                root_mesh.bottom_radius = rng.randf_range(0.16, 0.24)
+                root_mesh.height = rng.randf_range(1.15, 1.75)
+                root_mesh.radial_segments = 6
+                root.mesh = root_mesh
+                var root_angle := TAU * float(root_index) / 5.0 + rng.randf_range(-0.18, 0.18)
+                root.position = Vector3(cos(root_angle) * 0.48, root_mesh.height * 0.24, sin(root_angle) * 0.48)
+                root.rotation.z = cos(root_angle) * 0.82
+                root.rotation.x = sin(root_angle) * 0.82
+                root.material_override = _asset_material("res://assets/bark.svg", Color(0.22, 0.14, 0.075), 0.98)
+                tree.add_child(root)
             # Galhos inclinados saem do tronco em alturas diferentes, evitando a silhueta de cilindro simples.
             for branch_index in range(7):
                 var branch := MeshInstance3D.new()
@@ -2781,9 +2796,37 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
                 var crown_angle := TAU * float(crown_index) / 10.0
                 crown.position = Vector3(cos(crown_angle) * rng.randf_range(0.35, 1.0), height * 0.70 + rng.randf_range(-0.15, 1.15), sin(crown_angle) * rng.randf_range(0.35, 1.0))
                 crown.scale = Vector3(rng.randf_range(0.82, 1.22), rng.randf_range(0.78, 1.28), rng.randf_range(0.82, 1.22))
-                crown.material_override = _wind_material("res://assets/leaves.svg", Color(rng.randf_range(0.035, 0.10), rng.randf_range(0.22, 0.39), rng.randf_range(0.055, 0.15)), 0.12, 0.72)
+                crown.material_override = _wind_material("res://assets/leaves.svg", Color(rng.randf_range(0.035, 0.10), rng.randf_range(0.22, 0.39), rng.randf_range(0.055, 0.15)), 0.19, 0.58)
                 tree.add_child(crown)
             add_child(tree)
+
+    # Flores silvestres em lotes MultiMesh: variedade de cor sem centenas de nós extras.
+    var flower_mesh := SphereMesh.new()
+    flower_mesh.radius = 0.075
+    flower_mesh.height = 0.11
+    flower_mesh.radial_segments = 6
+    flower_mesh.rings = 4
+    var flower_batch := MultiMesh.new()
+    flower_batch.transform_format = MultiMesh.TRANSFORM_3D
+    flower_batch.use_colors = true
+    flower_batch.mesh = flower_mesh
+    flower_batch.instance_count = 900
+    for flower_index in range(flower_batch.instance_count):
+        var flower_x := rng.randf_range(-104.0, 104.0)
+        var flower_z := rng.randf_range(-104.0, 104.0)
+        if absf(flower_z + 22.0) < 8.0 or Vector2(flower_x, flower_z).length() < 12.0:
+            flower_z += 15.0
+        var flower_scale := rng.randf_range(0.65, 1.35)
+        var flower_position := Vector3(flower_x, _terrain_height(flower_x, flower_z) + 0.12, flower_z)
+        var flower_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(1.0, flower_scale, 1.0))
+        flower_batch.set_instance_transform(flower_index, Transform3D(flower_basis, flower_position))
+        var flower_palette := [Color(0.92, 0.78, 0.34), Color(0.88, 0.48, 0.55), Color(0.78, 0.76, 0.91), Color(0.94, 0.88, 0.72)]
+        flower_batch.set_instance_color(flower_index, flower_palette[flower_index % flower_palette.size()])
+    var flower_instance := MultiMeshInstance3D.new()
+    flower_instance.name = "Flores_Silvestres_GPU"
+    flower_instance.multimesh = flower_batch
+    flower_instance.material_override = _wind_material("", Color.WHITE, 0.035, 0.9)
+    add_child(flower_instance)
 
 func _update_biome_hud() -> void:
     if not is_instance_valid(player) or not is_instance_valid(biome_label):
