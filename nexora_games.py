@@ -4010,7 +4010,8 @@ func _craft_pickaxe() -> void:
 
 func _nearby_world_nodes(group_name: String, max_distance: float) -> Array:
     var found: Array = []
-    for node in get_tree().get_nodes_in_group(group_name):        if is_instance_valid(node) and node.global_position.distance_to(player.global_position) <= max_distance:
+    for node in get_tree().get_nodes_in_group(group_name):
+        if is_instance_valid(node) and node.global_position.distance_to(player.global_position) <= max_distance:
             found.append(node)
     return found
 
