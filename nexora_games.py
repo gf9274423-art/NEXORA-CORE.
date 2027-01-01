@@ -1479,6 +1479,7 @@ func _on_inventory_slot_pressed(slot_index: int) -> void:
     if inventory.call("equip_item", item_name):
         inventory_label.text = item_name + " equipado!"
         _refresh_inventory_ui()
+        _save_inventory_progress()
     else:
         inventory_label.text = item_name + "  •  quantidade: " + str(inventory.call("get_count", item_name))
 
@@ -4521,7 +4522,8 @@ func _prepare_ground() -> void:
     patch.name = "TerraPreparada"
     add_child(patch)
     win_label.text = "Terra preparada! Agora construa sobre este pedaço."
-    
+    _save_inventory_progress()
+
 func _is_ground_prepared(position: Vector3) -> bool:
     var cell := Vector2i(roundi(position.x / 3.5), roundi(position.z / 3.5))
     return prepared_ground.has(cell)
@@ -4579,6 +4581,7 @@ func _place_building_piece(piece_name: String, size: Vector3, color: Color, cost
     add_child(piece)
     win_label.text = "%s construída." % piece_name
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _build_wall() -> void:
     _place_building_piece("Parede", Vector3(3.2, 2.5, 0.22), Color(0.40, 0.25, 0.14), 4)
@@ -4610,6 +4613,7 @@ func _craft_vehicle(vehicle_type: String, wood_cost: int, stone_cost: int) -> vo
     inventory.call("add_item", vehicle_type, 1)
     win_label.text = "%s fabricado! Toque em MONTAR para usar." % vehicle_type
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _toggle_vehicle() -> void:
     if not is_instance_valid(player):
@@ -4624,6 +4628,7 @@ func _toggle_vehicle() -> void:
         active_vehicle_type = ""
         vehicle_durability = 100.0
         win_label.text = "Você saiu do veículo."
+        _save_inventory_progress()
         return
     for vehicle_type in ["Carro", "Barco", "Avião de madeira"]:
         if inventory.call("get_count", vehicle_type) > 0:
@@ -4656,6 +4661,7 @@ func _toggle_vehicle() -> void:
     if active_vehicle_type == "Carro":
         win_label.text = "Carro montado! Controles de movimento agora dirigem o veículo."
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _update_vehicle_condition(delta: float) -> void:
     if not is_instance_valid(active_vehicle):
