@@ -150,19 +150,39 @@ jobs:
             exit 1
           fi
 
-      - name: Preparar assinatura do APK final
+      - name: Preparar assinatura privada e estável do APK
         shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          test -s "$HOME/.android/debug.keystore"
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" || { echo "Falta o segredo ANDROID_KEYSTORE_BASE64."; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "Falta o segredo ANDROID_KEYSTORE_PASSWORD."; exit 1; }
+          test -n "$KEY_ALIAS" || { echo "Falta o segredo ANDROID_KEY_ALIAS."; exit 1; }
+          test -n "$KEY_PASSWORD" || { echo "Falta o segredo ANDROID_KEY_PASSWORD."; exit 1; }
+          python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          raw = base64.b64decode(os.environ["KEYSTORE_B64"], validate=True)
+          if not raw:
+              raise SystemExit("Keystore vazio.")
+          path = Path.home() / ".android" / "nexora-release.p12"
+          path.write_bytes(raw)
+          print("Keystore privado preparado.")
+          PY
+          keytool -list -keystore "$HOME/.android/nexora-release.p12" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
           python3 - <<'PY'
           from pathlib import Path
           import os
           preset = Path(os.environ["PROJECT_PATH"]) / "export_presets.cfg"
           lines = preset.read_text(encoding="utf-8").splitlines()
           settings = [
-              'keystore/release="' + str(Path.home() / ".android/debug.keystore") + '"',
-              'keystore/release_user="androiddebugkey"',
-              'keystore/release_password="android"',
+              'keystore/release="' + str(Path.home() / ".android/nexora-release.p12") + '"',
+              'keystore/release_user="' + os.environ["KEY_ALIAS"] + '"',
+              'keystore/release_password="' + os.environ["KEY_PASSWORD"] + '"',
           ]
           keys = ("keystore/release=", "keystore/release_user=", "keystore/release_password=")
           lines = [line for line in lines if not line.startswith(keys)]
@@ -170,10 +190,9 @@ jobs:
               section = lines.index("[preset.0.options]")
           except ValueError:
               raise SystemExit("Seção [preset.0.options] não encontrada no export_presets.cfg")
-          insert_at = section + 1
-          lines[insert_at:insert_at] = settings
+          lines[section + 1:section + 1] = settings
           preset.write_text("\n".join(lines) + "\n", encoding="utf-8")
-          print("Assinatura release configurada:", Path.home() / ".android/debug.keystore")
+          print("Assinatura privada persistente configurada.")
           PY
           grep -q '^keystore/release=' "$PROJECT_PATH/export_presets.cfg"
       - name: Compilar APK final Android assinado
