@@ -1780,8 +1780,8 @@ void vertex() {
 }
 void fragment() {
     vec4 texel = use_texture ? texture(albedo_texture, UV) : vec4(1.0);
-    ALBEDO = texel.rgb * tint.rgb;
-    ALPHA = texel.a * tint.a;
+    ALBEDO = texel.rgb * tint.rgb * COLOR.rgb;
+    ALPHA = texel.a * tint.a * COLOR.a;
     ROUGHNESS = 0.96;
 }
 """
@@ -2911,6 +2911,79 @@ func _build_amazon_river_forest(rng: RandomNumberGenerator) -> void:
         log.rotation = Vector3(rng.randf_range(-0.10, 0.10), rng.randf_range(0.0, TAU), PI * 0.5 + rng.randf_range(-0.12, 0.12))
         log.material_override = _asset_material("res://assets/bark.svg", Color(0.19, 0.13, 0.075), 0.98)
         add_child(log)
+
+    # Serapilheira: folhas caídas quebram a aparência uniforme do solo da mata.
+    var litter_mesh := PlaneMesh.new()
+    litter_mesh.size = Vector2(0.34, 0.22)
+    var litter_batch := MultiMesh.new()
+    litter_batch.transform_format = MultiMesh.TRANSFORM_3D
+    litter_batch.use_colors = true
+    litter_batch.mesh = litter_mesh
+    litter_batch.instance_count = 2600
+    var litter_palette := [
+        Color(0.31, 0.20, 0.095), Color(0.43, 0.29, 0.13),
+        Color(0.22, 0.25, 0.10), Color(0.52, 0.39, 0.19)
+    ]
+    for litter_index in range(litter_batch.instance_count):
+        var litter_x := rng.randf_range(-106.0, 106.0)
+        var litter_z := rng.randf_range(-110.0, 110.0)
+        if absf(litter_z + 22.0) < 9.0 or Vector2(litter_x, litter_z).length() < 13.0:
+            litter_z += 17.0
+        var litter_scale := rng.randf_range(0.55, 1.65)
+        var litter_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(litter_scale, 1.0, litter_scale))
+        var litter_position := Vector3(litter_x, _terrain_height(litter_x, litter_z) + 0.035, litter_z)
+        litter_batch.set_instance_transform(litter_index, Transform3D(litter_basis, litter_position))
+        litter_batch.set_instance_color(litter_index, litter_palette[litter_index % litter_palette.size()])
+    var litter_instance := MultiMeshInstance3D.new()
+    litter_instance.name = "Serapilheira_Folhas_Caidas_GPU"
+    litter_instance.multimesh = litter_batch
+    litter_instance.material_override = _wind_material("", Color.WHITE, 0.012, 0.7)
+    add_child(litter_instance)
+
+    # Pequenos cogumelos em grupos dispersos no sub-bosque.
+    var mushroom_stem_mesh := CylinderMesh.new()
+    mushroom_stem_mesh.top_radius = 0.045
+    mushroom_stem_mesh.bottom_radius = 0.065
+    mushroom_stem_mesh.height = 0.20
+    mushroom_stem_mesh.radial_segments = 6
+    var mushroom_cap_mesh := SphereMesh.new()
+    mushroom_cap_mesh.radius = 0.13
+    mushroom_cap_mesh.height = 0.12
+    mushroom_cap_mesh.radial_segments = 7
+    mushroom_cap_mesh.rings = 4
+    var mushroom_stems := MultiMesh.new()
+    mushroom_stems.transform_format = MultiMesh.TRANSFORM_3D
+    mushroom_stems.mesh = mushroom_stem_mesh
+    mushroom_stems.instance_count = 150
+    var mushroom_caps := MultiMesh.new()
+    mushroom_caps.transform_format = MultiMesh.TRANSFORM_3D
+    mushroom_caps.mesh = mushroom_cap_mesh
+    mushroom_caps.instance_count = 150
+    for mushroom_index in range(150):
+        var mushroom_x := rng.randf_range(-102.0, 102.0)
+        var mushroom_z := rng.randf_range(-108.0, 108.0)
+        if absf(mushroom_z + 22.0) < 9.0 or Vector2(mushroom_x, mushroom_z).length() < 14.0:
+            mushroom_z += 18.0
+        var mushroom_ground := _terrain_height(mushroom_x, mushroom_z)
+        var mushroom_height := rng.randf_range(0.10, 0.25)
+        var mushroom_angle := rng.randf_range(0.0, TAU)
+        var mushroom_scale := rng.randf_range(0.65, 1.25)
+        var mushroom_base := Vector3(mushroom_x, mushroom_ground, mushroom_z)
+        var mushroom_stem_position := mushroom_base + Vector3(0.0, mushroom_height * 0.5, 0.0)
+        var mushroom_cap_position := mushroom_base + Vector3(0.0, mushroom_height, 0.0)
+        var mushroom_basis := Basis(Vector3.UP, mushroom_angle).scaled(Vector3.ONE * mushroom_scale)
+        mushroom_stems.set_instance_transform(mushroom_index, Transform3D(mushroom_basis, mushroom_stem_position))
+        mushroom_caps.set_instance_transform(mushroom_index, Transform3D(mushroom_basis, mushroom_cap_position))
+    var mushroom_stem_instance := MultiMeshInstance3D.new()
+    mushroom_stem_instance.name = "Cogumelos_Hastes_GPU"
+    mushroom_stem_instance.multimesh = mushroom_stems
+    mushroom_stem_instance.material_override = _asset_material("", Color(0.78, 0.70, 0.52), 0.92)
+    add_child(mushroom_stem_instance)
+    var mushroom_cap_instance := MultiMeshInstance3D.new()
+    mushroom_cap_instance.name = "Cogumelos_Chapeus_GPU"
+    mushroom_cap_instance.multimesh = mushroom_caps
+    mushroom_cap_instance.material_override = _asset_material("", Color(0.58, 0.28, 0.16), 0.88)
+    add_child(mushroom_cap_instance)
 
 func _update_biome_hud() -> void:
     if not is_instance_valid(player) or not is_instance_valid(biome_label):
