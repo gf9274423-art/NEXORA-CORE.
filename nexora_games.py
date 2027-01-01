@@ -2612,30 +2612,49 @@ func _build_world() -> void:
             prop.add_child(tree_collision)
             trunk.material_override = _asset_material("res://assets/bark_pbr.jpg", Color(0.28, 0.19, 0.12), 0.98)
             prop.add_child(trunk)
-            # Copa em vários volumes e galhos visíveis para quebrar a aparência de árvore geométrica.
-            for branch_index in range(8):
-                var branch := MeshInstance3D.new()
-                var branch_mesh := CylinderMesh.new()
-                branch_mesh.top_radius = 0.035
-                branch_mesh.bottom_radius = 0.085
-                branch_mesh.height = rng.randf_range(0.85, 1.35)
-                branch.mesh = branch_mesh
-                var branch_angle := TAU * float(branch_index) / 6.0
-                branch.position = Vector3(cos(branch_angle) * 0.32, trunk_mesh.height * rng.randf_range(0.55, 0.82), sin(branch_angle) * 0.32)
-                branch.rotation.z = -0.85
-                branch.rotation.y = -branch_angle
-                branch.material_override = _asset_material("res://assets/bark_pbr.jpg", Color(0.25, 0.16, 0.10), 0.98)
-                prop.add_child(branch)
-            for crown_index in range(12):
+            # Seis espécies visuais distintas: copa arredondada, conífera,
+            # copa larga, palmeira, árvore alta e copa em camadas.
+            var tree_species := rng.randi_range(0, 5)
+            var leaf_tones := [
+                Color(0.075, 0.27, 0.095), Color(0.12, 0.31, 0.12),
+                Color(0.16, 0.36, 0.13), Color(0.22, 0.39, 0.16),
+                Color(0.085, 0.22, 0.075), Color(0.19, 0.33, 0.105)
+            ]
+            var crown_count := 10 if tree_species == 2 else (7 if tree_species == 3 else 12)
+            for crown_index in range(crown_count):
                 var crown := MeshInstance3D.new()
-                var crown_mesh := SphereMesh.new()
-                crown_mesh.radius = rng.randf_range(0.62, 1.12)
-                crown_mesh.height = crown_mesh.radius * rng.randf_range(1.45, 2.0)
+                var crown_mesh: PrimitiveMesh
+                var crown_radius := rng.randf_range(0.62, 1.12)
+                if tree_species == 1 or tree_species == 5:
+                    var cone := ConeMesh.new()
+                    cone.bottom_radius = crown_radius
+                    cone.height = crown_radius * 1.9
+                    crown_mesh = cone
+                elif tree_species == 3:
+                    var palm_leaf := CylinderMesh.new()
+                    palm_leaf.top_radius = 0.025
+                    palm_leaf.bottom_radius = 0.075
+                    palm_leaf.height = rng.randf_range(1.3, 2.1)
+                    crown_mesh = palm_leaf
+                else:
+                    var rounded := SphereMesh.new()
+                    rounded.radius = crown_radius
+                    rounded.height = crown_radius * (1.35 if tree_species == 2 else rng.randf_range(1.45, 2.0))
+                    crown_mesh = rounded
                 crown.mesh = crown_mesh
-                var crown_angle := TAU * float(crown_index) / 9.0
-                crown.position = Vector3(cos(crown_angle) * rng.randf_range(0.25, 0.72), trunk_mesh.height + rng.randf_range(0.25, 1.1), sin(crown_angle) * rng.randf_range(0.25, 0.72))
+                var crown_angle := TAU * float(crown_index) / float(crown_count)
+                if tree_species == 3:
+                    crown.position = Vector3(cos(crown_angle) * 0.9, trunk_mesh.height + 0.35, sin(crown_angle) * 0.9)
+                    crown.rotation.z = cos(crown_angle) * 0.9
+                    crown.rotation.x = sin(crown_angle) * 0.9
+                elif tree_species == 1 or tree_species == 5:
+                    crown.position = Vector3(cos(crown_angle) * 0.18, trunk_mesh.height + float(crown_index % 3) * 0.55 + 0.45, sin(crown_angle) * 0.18)
+                else:
+                    crown.position = Vector3(cos(crown_angle) * rng.randf_range(0.25, 0.72), trunk_mesh.height + rng.randf_range(0.25, 1.1), sin(crown_angle) * rng.randf_range(0.25, 0.72))
                 crown.scale = Vector3(rng.randf_range(0.86, 1.18), rng.randf_range(0.82, 1.22), rng.randf_range(0.86, 1.18))
-                crown.material_override = _asset_material("res://assets/foliage_pbr.jpg", Color(rng.randf_range(0.055, 0.12), rng.randf_range(0.19, 0.34), rng.randf_range(0.055, 0.13)), 0.96)
+                var leaf_color: Color = leaf_tones[tree_species]
+                leaf_color = leaf_color.lightened(rng.randf_range(0.0, 0.12))
+                crown.material_override = _asset_material("res://assets/foliage_pbr.jpg", leaf_color, 0.96)
                 prop.add_child(crown)
         elif str(design.get("environment", "nature")) == "city":
             var building := MeshInstance3D.new()
