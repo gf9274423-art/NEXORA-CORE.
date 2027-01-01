@@ -137,6 +137,8 @@ jobs:
 
       - name: Executar teste do mundo 3D com renderizador OpenGL
         shell: bash
+        env:
+          NEXORA_CI_SMOKE_TEST: "1"
         run: |
           apt-get update
           apt-get install -y xvfb libgl1-mesa-dri
