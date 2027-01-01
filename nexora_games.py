@@ -5324,10 +5324,6 @@ func _process(delta: float) -> void:
     _animate_body(delta, direction.length() > 0.2)
 
 
-var footstep_dust_timer := 0.0
-var footstep_previous_position := Vector3.ZERO
-var footstep_surface := "terra"
-
 func _detect_ground_surface() -> String:
     var space := get_world_3d().direct_space_state
     var query := PhysicsRayQueryParameters3D.create(
