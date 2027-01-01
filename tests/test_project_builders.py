@@ -933,6 +933,11 @@ def test_survival_cave_formations_preserve_exploration_paths_and_add_stalactites
     assert 'formation.name = "Cave_Stalactite_%d_%d"' in source
     assert "formation.rotation.x = PI" in source
     assert "formation_mesh.radial_segments = 7" in source
+    assert "func _get_underground_rock_texture() -> Texture2D:" in source
+    assert "rock_material.uv1_triplanar = true" in source
+    assert "texture.seamless = true" in source
+    assert "Cave_Crystal_%d_%d_%d" in source
+    assert "crystal_body.add_child(crystal_collision)" in source
 
 
 def test_survival_generator_packages_photographic_bark_and_foliage_textures(tmp_path, monkeypatch):
