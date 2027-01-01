@@ -253,7 +253,9 @@ def test_survival_game_generates_expanded_open_world_map(tmp_path, monkeypatch):
     assert result["design"]["map_profile"] == "open_world_survival"
     script = (tmp_path / result["game"] / "scripts" / "main.gd").read_text(encoding="utf-8")
     assert "world_terrain_segments = (96 if OS.has_environment(\"NEXORA_CI_SMOKE_TEST\") else 320) if str(design.get(\"genre\", \"\")) == \"sobrevivência\" else 72" in script
-    assert "Vector2(176.0, 12.0)" in script
+    assert "func _river_center_z(x: float)" in script
+    assert "var river_segments := 112" in script
+    assert "_river_center_z(x0)" in script and "_river_center_z(x1)" in script
     assert "for i in range(10 if OS.has_environment(\"NEXORA_CI_SMOKE_TEST\") else 64):" in script
     assert "Vector3(-88.0, 0.0, -82.0)" in script
 
@@ -714,7 +716,8 @@ def test_survival_has_mobile_graphics_presets_animated_water_and_smooth_lighting
     assert "VERTEX.y += (wave_a + wave_b + long_wave) * wave_height" in script
     assert "moving_glint" in script
     assert "ocean_mesh.subdivide_width = 96" in script
-    assert "water_mesh.subdivide_width = 112" in script
+    assert "var water_surface := SurfaceTool.new()" in script
+    assert "var river_width_steps := 8" in script
     assert "world_sun.rotation_degrees.x = sun_angle" in script
     assert "smoothstep(0.0, 1.0, absf(day_clock - 600.0) / 600.0)" in script
     assert 'var animal_skeleton := Skeleton3D.new()' in script
