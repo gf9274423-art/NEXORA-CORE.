@@ -748,8 +748,11 @@ def test_survival_mobile_controls_include_fixed_virtual_joystick_and_camera_drag
     assert 'joystick_base.name = "JoystickBase"' in script
     assert 'joystick_knob.name = "JoystickKnob"' in script
     assert 'func _update_joystick_visual()' in script
-    assert 'event.position.x > split' in script
-    assert 'touch_move = ((event.position - touch_origin) / 58.0).limit_length(1.0)' in script
+    assert 'event.position.x >= viewport_size.x * 0.52' in script
+    assert 'event.position.x <= viewport_size.x * 0.48' in script
+    assert 'touch_move = ((event.position - touch_origin) / 76.0).limit_length(1.0)' in script
+    assert 'joystick_base.size = Vector2(184, 184)' in script
+    assert 'jump_button.custom_minimum_size = Vector2(156, 88)' in script
 
 
 
