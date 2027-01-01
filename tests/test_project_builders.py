@@ -897,7 +897,8 @@ def test_survival_world_builds_deep_visible_soil_and_rock_strata():
     assert "CSGCombiner3D" not in source
     assert "world_terrain_mesh.mesh.create_trimesh_shape()" in source
     assert "excavation_sites" in source
-    assert "safety_collision.disabled = str(design.get(\"genre\", \"\")) == \"sobrevivência\"" in source
+    assert "safety_collision.disabled = false" in source
+    assert "safety_collision.position.y = -30.5" in source
 
 
 def test_survival_excavation_persists_and_rebuilds_surface_and_underground_collision():
