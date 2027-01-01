@@ -1495,6 +1495,7 @@ func _craft_refinery() -> void:
     inventory.call("add_item", "Refinaria", 1)
     win_label.text = "Refinaria montada! Agora você pode processar petróleo."
     _refresh_inventory_ui()
+    _save_inventory_progress()
     _save_multiplayer_world()
 
 func _refine_petroleum(fuel_type: String) -> void:
@@ -1512,6 +1513,7 @@ func _refine_petroleum(fuel_type: String) -> void:
         inventory.call("add_item", "Diesel", 3)
         win_label.text = "Refino concluído: 3 unidades de diesel."
     _refresh_inventory_ui()
+    _save_inventory_progress()
     _save_multiplayer_world()
 
 func _craft_armor_set() -> void:
@@ -1524,6 +1526,7 @@ func _craft_armor_set() -> void:
         inventory.call("add_item", piece, 1)
     inventory_label.text = "Conjunto criado! Toque nas peças para equipar."
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _setup_gameplay_systems() -> void:
     inventory = Node.new()
@@ -4343,6 +4346,18 @@ func _build_settlement() -> void:
 func _has_resources(wood: int, stone: int) -> bool:
     return inventory.call("get_count", "Madeira") >= wood and inventory.call("get_count", "Pedra") >= stone
 
+func _save_inventory_progress() -> void:
+    if not is_instance_valid(inventory):
+        return
+    SAVE_SCRIPT.save_session(
+        str(design.get("title", "NEXORA SURVIVAL")),
+        inventory.call("to_dict"),
+        collected,
+        str(design.get("world_id", "main"))
+    )
+    _save_local_survival_world()
+    _save_multiplayer_world()
+
 func _craft_table() -> void:
     if inventory.call("get_count", "Mesa de trabalho") > 0:
         win_label.text = "Você já tem uma mesa de trabalho."
@@ -4362,6 +4377,7 @@ func _craft_table() -> void:
     add_child(table)
     win_label.text = "Mesa de trabalho construída! Agora você pode fabricar ferramentas."
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _craft_axe() -> void:
     if inventory.call("get_count", "Mesa de trabalho") <= 0:
@@ -4378,6 +4394,7 @@ func _craft_axe() -> void:
     inventory.call("add_item", "Machado", 1)
     win_label.text = "Machado fabricado."
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _craft_pickaxe() -> void:
     if inventory.call("get_count", "Mesa de trabalho") <= 0:
@@ -4394,6 +4411,7 @@ func _craft_pickaxe() -> void:
     inventory.call("add_item", "Picareta", 1)
     win_label.text = "Picareta fabricada."
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 
 func _nearby_world_nodes(group_name: String, max_distance: float) -> Array:
@@ -4419,6 +4437,7 @@ func _craft_sickle() -> void:
     inventory.call("add_item", "Foice", 1)
     win_label.text = "Foice fabricada."
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _craft_hoe() -> void:
     if inventory.call("get_count", "Mesa de trabalho") <= 0:
@@ -4435,6 +4454,7 @@ func _craft_hoe() -> void:
     inventory.call("add_item", "Enxada", 1)
     win_label.text = "Enxada fabricada."
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _fell_nearby_tree() -> void:
     if inventory.call("get_count", "Machado") <= 0:
@@ -4460,6 +4480,7 @@ func _fell_nearby_tree() -> void:
     inventory.call("add_item", "Fibra", 2)
     win_label.text = "Árvore derrubada! +5 madeiras, +2 fibras. O toco ficou no local."
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _clear_nearby_brush() -> void:
     if inventory.call("get_count", "Foice") <= 0:
@@ -4479,6 +4500,7 @@ func _clear_nearby_brush() -> void:
     cleared_vegetation += removed
     win_label.text = "Mato limpo! +%d fibras." % (removed * 2)
     _refresh_inventory_ui()
+    _save_inventory_progress()
 
 func _prepare_ground() -> void:
     if inventory.call("get_count", "Enxada") <= 0:
@@ -4922,6 +4944,10 @@ func _build_hud() -> void:
         diesel_button.text = "REFINAR DIESEL • 2 PETRÓLEOS"
         diesel_button.pressed.connect(_refine_petroleum.bind("Diesel"))
         column.add_child(diesel_button)
+        var recipe_hint := Label.new()
+        recipe_hint.text = "RECEITAS • Mesa: 4 madeiras + 2 pedras | Machado: 3 madeiras + 2 pedras | Picareta: 2 madeiras + 3 pedras | Foice: 2 madeiras + 2 pedras | Enxada: 3 madeiras + 1 pedra"
+        recipe_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        column.add_child(recipe_hint)
         craft_table_button = Button.new()
         craft_table_button.text = "CRIAR MESA DE TRABALHO"
         craft_table_button.pressed.connect(_craft_table)
