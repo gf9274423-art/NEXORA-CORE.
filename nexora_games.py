@@ -2626,7 +2626,8 @@ func _build_world() -> void:
                 var crown_mesh: PrimitiveMesh
                 var crown_radius := rng.randf_range(0.62, 1.12)
                 if tree_species == 1 or tree_species == 5:
-                    var cone := ConeMesh.new()
+                    var cone := CylinderMesh.new()
+                    cone.top_radius = 0.0
                     cone.bottom_radius = crown_radius
                     cone.height = crown_radius * 1.9
                     crown_mesh = cone
