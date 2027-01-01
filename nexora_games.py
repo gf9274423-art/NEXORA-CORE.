@@ -2657,6 +2657,48 @@ func _build_world() -> void:
                 leaf_color = leaf_color.lightened(rng.randf_range(0.0, 0.12))
                 crown.material_override = _asset_material("res://assets/foliage_pbr.jpg", leaf_color, 0.96)
                 prop.add_child(crown)
+
+            # Folhas individuais em forma oval, com textura PBR e variação
+            # de escala/rotação. MultiMesh mantém o custo baixo no Android.
+            var leaf_mesh := SphereMesh.new()
+            leaf_mesh.radius = 0.13
+            leaf_mesh.height = 0.42
+            leaf_mesh.radial_segments = 6
+            leaf_mesh.rings = 3
+            var leaf_batch := MultiMesh.new()
+            leaf_batch.transform_format = MultiMesh.TRANSFORM_3D
+            leaf_batch.use_colors = true
+            leaf_batch.mesh = leaf_mesh
+            var individual_leaf_count := 28 if tree_species == 3 else (56 if tree_species == 2 or tree_species == 4 else 44)
+            leaf_batch.instance_count = individual_leaf_count
+            var canopy_height := trunk_mesh.height + 0.85
+            var canopy_radius := 1.05 if tree_species == 2 else (0.72 if tree_species == 3 else 0.88)
+            for leaf_index in range(individual_leaf_count):
+                var leaf_angle := rng.randf_range(0.0, TAU)
+                var leaf_ring := sqrt(rng.randf()) * canopy_radius
+                var leaf_position := Vector3(
+                    cos(leaf_angle) * leaf_ring,
+                    canopy_height + rng.randf_range(-0.72, 0.82),
+                    sin(leaf_angle) * leaf_ring
+                )
+                var leaf_rotation := Vector3(
+                    rng.randf_range(-0.85, 0.85),
+                    leaf_angle + rng.randf_range(-0.6, 0.6),
+                    rng.randf_range(-0.8, 0.8)
+                )
+                var leaf_scale := Vector3(
+                    rng.randf_range(0.72, 1.18),
+                    rng.randf_range(0.72, 1.22),
+                    rng.randf_range(0.72, 1.12)
+                )
+                var leaf_basis := Basis.from_euler(leaf_rotation).scaled(leaf_scale)
+                leaf_batch.set_instance_transform(leaf_index, Transform3D(leaf_basis, leaf_position))
+                leaf_batch.set_instance_color(leaf_index, leaf_tones[tree_species].lightened(rng.randf_range(0.0, 0.16)))
+            var leaf_instance := MultiMeshInstance3D.new()
+            leaf_instance.name = "Folhas_Individuais"
+            leaf_instance.multimesh = leaf_batch
+            leaf_instance.material_override = _asset_material("res://assets/foliage_pbr.jpg", Color.WHITE, 0.94)
+            prop.add_child(leaf_instance)
         elif str(design.get("environment", "nature")) == "city":
             var building := MeshInstance3D.new()
             var building_mesh := BoxMesh.new()
