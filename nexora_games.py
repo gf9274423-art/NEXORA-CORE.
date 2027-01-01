@@ -1815,7 +1815,7 @@ void vertex() {
     float wind = sin(wind_phase) * wind_strength * shell_layer * height_mask;
     VERTEX += NORMAL * shell_length * shell_layer;
     VERTEX.x += wind;
-    VERT.z += cos(wind_phase * 0.83) * wind_strength * 0.45 * shell_layer * height_mask;
+    VERTEX.z += cos(wind_phase * 0.83) * wind_strength * 0.45 * shell_layer * height_mask;
 }
 void fragment() {
     float noise_value = texture(fur_noise, UV * 18.0).r;
