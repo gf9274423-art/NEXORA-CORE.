@@ -654,7 +654,11 @@ def test_survival_multiplayer_saves_shared_world_and_restores_buildings(tmp_path
     assert '"farms": []' in script
     assert 'snapshot["farms"].append' in script
     assert 'snapshot.get("farms", [])' in script
-    assert "var apply_owner_state := network_is_host or (multiplayer.multiplayer_peer != null and multiplayer.is_server())" in script
+    assert "var apply_owner_state := (room_code.is_empty() and multiplayer.multiplayer_peer == null) or network_is_host or (multiplayer.multiplayer_peer != null and multiplayer.is_server())" in script
+    assert "func _save_local_survival_world" in script
+    assert "func _load_local_survival_world" in script
+    assert "local_save_timer >= 10.0" in script
+    assert "user://nexora_survival_%s_world.json" in script
     assert "RETOMAR MEU MUNDO SALVO" in script
     assert "world_save_timer >= 5.0" in script
     assert "world_load_timer >= 5.0" in script
